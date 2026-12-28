@@ -3,9 +3,9 @@
 <p align="center"><img src="docs/demo.gif" width="100%" alt="Lucy appears smoking, takes a call from David, thinks about a request, plugs in and works, and turns red at an error"></p>
 
 <p align="center">
-  <a href="https://www.youtube.com/shorts/FGVDdKFVapg"><img src="docs/shorts-en.jpg" width="36%" alt="Watch the short in English on YouTube"></a>
-  <a href="https://www.youtube.com/shorts/N5JT3FxLb98"><img src="docs/shorts-kr.jpg" width="36%" alt="Watch the short in Korean on YouTube"></a>
-  <br>Watch with sound: <a href="https://www.youtube.com/shorts/FGVDdKFVapg">English</a> · <a href="https://www.youtube.com/shorts/N5JT3FxLb98">한국어</a>
+  <a href="https://www.youtube.com/shorts/DleR2lnp7zE"><img src="docs/shorts-en.jpg" width="36%" alt="Watch the short in English on YouTube"></a>
+  <a href="https://www.youtube.com/shorts/yfh4Fdmwit0"><img src="docs/shorts-kr.jpg" width="36%" alt="Watch the short in Korean on YouTube"></a>
+  <br>Watch with sound: <a href="https://www.youtube.com/shorts/DleR2lnp7zE">English</a> · <a href="https://www.youtube.com/shorts/yfh4Fdmwit0">한국어</a>
 </p>
 
 An OpenCode Desktop plugin. Lucy stands on your screen and shows what the session is doing. Everything runs on your Mac.
@@ -89,3 +89,9 @@ Also used: NASA's [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) for the moon a
 - [`avatar/`](avatar/README.md): Lucy model
 - [`avatar/characters/`](avatar/README.md#characters): other characters (Future work)
 - [`tools/record.py`](tools/record.py): makes the pictures on this page
+
+## Support
+
+<a href="https://buymeacoffee.com/leehyeonbeen"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="50"></a>
+
+This supports work on the plugin's code, not the character or her model. The plugin is free, and nothing is given in return.
