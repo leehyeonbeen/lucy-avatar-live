@@ -757,8 +757,9 @@ module.exports = plugin.defineWindow((ctx) => {
     else if (chat) send({ do: "done" });
   });
 
-  // Everything is said in the order it was written, each after the one before; nothing is left out and nothing is cut off. The words
-  // for it are asked for at once, so that they are there when its turn comes.
+  // Replies are always said; late notes are dropped, or they pile up and play all at once.
+  const NOTE_WAIT = 5000; // milliseconds
+  const notes = new Set(); // still droppable, oldest first
   let turn = Promise.resolve();
   let waiting = 0; // texts whose words are not there yet
   let replies = 0; // of these, the replies: notes are said while she works on
@@ -775,13 +776,28 @@ module.exports = plugin.defineWindow((ctx) => {
     turn = new Promise((resolve) => (done = resolve));
     waiting++;
     if (reply) replies++;
+    const mine = { left: false };
+    const left = new Promise((resolve) => (mine.leave = () => { mine.left = true; notes.delete(mine); resolve(); }));
+    if (reply) for (const note of [...notes]) note.leave();
+    else notes.add(mine);
     task.spawn(async () => {
       try {
-        const asked = words(prompt, where);
+        let there = false;
+        const asked = words(prompt, where).catch((err) => ({ ok: false, error: String((err && err.message) || err) })).then((res) => {
+          there = true;
+          const text = res.ok && (res.json.data || res.json).text;
+          if (text && notes.has(mine)) for (const note of [...notes]) {
+            if (note === mine) break;
+            note.leave();
+          }
+          return { res, text };
+        });
+        if (!reply) setTimeout(() => there || mine.leave(), NOTE_WAIT);
         await before;
-        const res = await asked;
-        if ((chat || reading) === where) say(res, res.ok && (res.json.data || res.json).text);
+        const got = await Promise.race([asked, left]);
+        if (!mine.left && (chat || reading) === where) say(got.res, got.text);
       } finally {
+        notes.delete(mine);
         waiting--;
         if (reply) replies--;
         done();

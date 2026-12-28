@@ -4,11 +4,12 @@ Quick test of the voice alone (after install.sh --voice): local/voice/speak "Hel
 
 Reads one JSON command per line from stdin and exits when stdin closes:
   {"do": "read", "text": ...}   read a text, after any being read; with "note": true it is not the
-                                reply yet, so Talk keeps waiting
+                                reply yet, so Talk keeps waiting, and it is left out if another text
+                                comes before it is heard
   {"do": "stop"}                stop reading
   {"do": "talk"} / {"do": "quiet"}   start / end listening
   {"do": "done"}                there is nothing to read, so listen again
-Writes {"status": ...}, {"begun": true} as a text is first heard, {"caption": sentence} as each sentence is, {"hearing": text so far} and {"said": whole turn}
+Writes {"status": ...}, {"begun": true} as a text is first heard or left out, {"caption": sentence} as each sentence is, {"hearing": text so far} and {"said": whole turn}
 lines to stdout.
 """
 import base64
@@ -105,12 +106,12 @@ END_FRAMES = 94  # 3 s without voice ends it
 KEEP_FRAMES = 16  # 0.5 s from before the start, so the first word is whole
 LIVE_FRAMES = 25  # how often the text so far is written, 0.8 s
 
-lines = queue.Queue()  # (generation, text, whether it is a note); None as the text ends a reply
-made = queue.Queue()  # the same as sound: (generation, language, samples, note); None as the samples ends a reply
+lines = queue.Queue()  # (generation, text, whether it is a note, its number); None as the text ends a reply
+made = queue.Queue()  # the same as sound: (generation, text, samples, note, number); None as the samples ends a reply
 said_done = threading.Event()  # the reply being waited for has been read
 talking = threading.Event()
 one_talk = threading.Lock()  # off and on again quickly must not open two microphones
-state = {"status": "", "generation": 0, "player": None, "making": False, "hush": 0.0}  # making: a reply is being made into sound; hush: until when the room still rings with her voice
+state = {"status": "", "generation": 0, "player": None, "making": False, "hush": 0.0, "newest": 0}  # newest: the number of the last text to read; making: a reply is being made into sound; hush: until when the room still rings with her voice
 HUSH = 0.4  # seconds after her last sound in which the microphone is not listened to
 
 
@@ -223,6 +224,11 @@ class SyncedPlayer:
     def _ensure(self):
         if self.stream is None:
             import sounddevice as sd
+            if one_talk.acquire(blocking=False):  # not while Talk listens: it would lose its microphone
+                try:
+                    read_devices()
+                finally:
+                    one_talk.release()
             self.stream = sd.OutputStream(
                 samplerate=speak.RATE, channels=1, dtype="float32",
                 blocksize=self.BLOCK, callback=self._callback,
@@ -342,14 +348,21 @@ def stop_reading():
             player.process.kill()
 
 
+def outdated(note, number):
+    return note and number < state["newest"]
+
+
 def make(model):
     """Turns queued texts into sound for as long as the program runs, ahead of what is being heard."""
     while True:
-        generation, text, note = lines.get()
+        generation, text, note, number = lines.get()
         if generation != state["generation"]:
             continue
         if text is None:
-            made.put((generation, None, None, note))
+            made.put((generation, None, None, note, number))
+            continue
+        if outdated(note, number):
+            write({"begun": True})
             continue
         state["making"] = not note  # a reply; notes are said while the work goes on
         if not note and state["status"] in ("ready", "listening"):
@@ -360,7 +373,7 @@ def make(model):
                 break
             if not isinstance(audio, str):  # a sentence's text comes before its sound
                 said.append(audio)
-            made.put((generation, text, audio, note))
+            made.put((generation, text, audio, note, number))
         state["making"] = False
         keep(text, said)
 
@@ -368,8 +381,9 @@ def make(model):
 def play():
     """Plays what was made, one text after the other."""
     last = words = None
+    skip = False
     while True:
-        generation, text, audio, note = made.get()
+        generation, text, audio, note, number = made.get()
         if generation != state["generation"]:
             continue
         player = state["player"]
@@ -377,9 +391,12 @@ def play():
             words = audio
             continue
         if audio is not None:
-            if text is not last:
-                last = text
+            if number != last:
+                last = number
+                skip = outdated(note, number)  # never mid-sentence
                 write({"begun": True})
+            if skip:
+                continue
             if player is None:
                 player = state["player"] = HikariPlayer(text) if Hikari.up() else SyncedPlayer(speak.language(text))
             status("speaking")
@@ -495,6 +512,14 @@ def transcribe(samples):
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
+def read_devices():
+    """Reads the sound devices again, to notice headphones connected later. Closes open streams."""
+    import sounddevice as sd
+
+    sd._terminate()
+    sd._initialize()
+
+
 def microphone():
     """Returns the number of the microphone to listen with, or None for the one chosen in macOS.
 
@@ -503,9 +528,7 @@ def microphone():
     """
     import sounddevice as sd
 
-    # The list of devices is made once, so without this a change in macOS would go unnoticed.
-    sd._terminate()
-    sd._initialize()
+    read_devices()
     report = subprocess.run(["system_profiler", "SPAudioDataType", "-json"], capture_output=True, text=True).stdout
     chosen, own = {}, {}
     for group in json.loads(report or '{"SPAudioDataType": []}')["SPAudioDataType"]:
@@ -580,14 +603,15 @@ def obey(commands):
         note = bool(command.get("note"))
         if todo == "read":
             if text := speakable(command["text"]):
-                lines.put((state["generation"], text, note))
+                state["newest"] += 1
+                lines.put((state["generation"], text, note, state["newest"]))
         elif todo == "talk":
             talking.set()
             threading.Thread(target=run_talk, daemon=True).start()
         elif todo == "quiet":
             talking.clear()
         if todo in ("read", "done"):
-            lines.put((state["generation"], None, note))
+            lines.put((state["generation"], None, note, state["newest"]))
         if todo == "stop" and not talking.is_set():
             status("ready")
 
