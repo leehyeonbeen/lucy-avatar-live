@@ -1,0 +1,8 @@
+id = "opencode-lucy-avatar"
+name = "Lucy Avatar"
+version = "0.6.0"
+contract = "1.22"
+entry = "init.js"
+description = "Read any reply aloud, or talk hands-free with the open session, local or remote, with a floating 3D avatar you can also chat with. Audio stays on this Mac."
+capabilities = ["process", "server-write", "windows"]
+os = ["macos"]

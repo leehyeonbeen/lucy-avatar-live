@@ -1,0 +1,91 @@
+# opencode-lucy-avatar
+
+<p align="center"><img src="docs/demo.gif" width="100%" alt="Lucy appears smoking, takes a call from David, thinks about a request, plugs in and works, and turns red at an error"></p>
+
+<p align="center">
+  <a href="https://www.youtube.com/shorts/FGVDdKFVapg"><img src="docs/shorts-en.jpg" width="36%" alt="Watch the short in English on YouTube"></a>
+  <a href="https://www.youtube.com/shorts/N5JT3FxLb98"><img src="docs/shorts-kr.jpg" width="36%" alt="Watch the short in Korean on YouTube"></a>
+  <br>Watch with sound: <a href="https://www.youtube.com/shorts/FGVDdKFVapg">English</a> · <a href="https://www.youtube.com/shorts/N5JT3FxLb98">한국어</a>
+</p>
+
+An OpenCode Desktop plugin. Lucy stands on your screen and shows what the session is doing. Everything runs on your Mac.
+
+- **Lucy** is amber while the session thinks, teal while it works, red when something fails.
+- **Read** (voice mode, optional) says the point of each reply aloud.
+- **Talk** (voice mode, optional) is a hands-free conversation with the session.
+- Voice mode supports **English** and **Korean**.
+
+## What she does
+
+**103 motions** and **50 touch reactions**, all in her right-click menu.
+
+
+|              |                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| **Thinking** | ![Plans, a cube, a pen, a crouch](docs/think.gif)                                          |
+| **Working**  | ![A web search, an edit, agents sent out, a deep dive](docs/work.gif)                      |
+| **Waiting**  | ![A crouch with a cigarette, a braindance, a heart, a drink of water](docs/breaks.gif)     |
+| **Speaking** | ![A slide, a secret, a snap, a thumbs up](docs/talk.gif)                                   |
+| **Touched**  | ![Clicks: a sore head, the wire drawn, a poke back, a startled jump](docs/touch.gif)       |
+
+## Controls
+
+
+| You             | She                                                         |
+| --------------- | ----------------------------------------------------------- |
+| Drag            | moves                                                       |
+| Right-drag      | turns around                                                |
+| Scroll or pinch | grows or shrinks                                            |
+| Click           | reacts, more firmly each time                               |
+| Right-click     | opens her menu:**Talk to her**, every motion, size, quality |
+| `/lucy-avatar`  | hides or shows                                              |
+
+**Talk to her** opens a small chat window, with no tools. She speaks with the model of the session; another can be chosen there. How she talks is in [`personality.md`](characters/lucy/personality.md).
+
+## System requirements
+
+Made for one machine and tested only there.
+
+
+|                  | Tested with                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| Computer         | Apple Silicon Mac: M5 Max, 128 GB, macOS 27.2                                                                |
+| OpenCode Desktop | 2.6.6                                                                                                        |
+| Disk             | 0.1 GB; 6 GB more with Read and Talk                                                                         |
+| Tools            | Node 24, Xcode command line tools; for Read and Talk also uv 0.11, ffmpeg 9,[Hex](https://anoma.ly/hex/) 3.9 |
+
+## Install
+
+```bash
+brew install node
+xcode-select --install
+./install.sh
+```
+
+- The avatar alone installs nothing outside this folder and OpenCode's config folder.
+- It asks whether to add **Read** and **Talk**; `./install.sh --voice` adds them later. They install:
+  - with Homebrew, if missing: [uv](https://docs.astral.sh/uv/), [ffmpeg](https://ffmpeg.org/) and [Hex](https://anoma.ly/hex/), which hears you in Talk. Give Hex a speech model once.
+  - into this folder: Python packages (mlx-audio, sounddevice) and about 6 GB of voice models (Qwen3-TTS, Silero VAD) from Hugging Face.
+- Then allow **Lucy Avatar** in **Settings > Extensions > Plugins**. After an update, press **Reload** there.
+
+## Model sources
+
+Lucy is a character of *Cyberpunk: Edgerunners*. This is fan work, for personal, non-commercial use only: [CC BY-NC 4.0](LICENSE), except the work of the others named here, which keeps their terms.
+
+[`lucy.vrm`](characters/lucy/lucy.vrm) is made from two models by other people. Their files are not in this repository; [`avatar/README.md`](avatar/README.md#making-lucys-model-again) says how to get them.
+
+
+| Part                      | Original                                                                                                                     | By         | Licence                                                                                                           |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------- |
+| Body, face, hair, clothes | [LUCY (EDGERUNNER)](https://sketchfab.com/3d-models/lucy-edgerunner-1042ed786b0946b6b1aa910cfb37e96c), Sketchfab, 7 Jan 2023 | Adwerd Jr. | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)                                                   |
+| Hands                     | [Lucy \[VRoid\] \[CyberPunk\]](https://booth.pm/en/items/4718874), BOOTH                                                     | Kaoz       | Written in the file: anyone may use it; no commercial, violent or sexual use. Nothing is said about passing it on |
+
+Changed: bones, expressions, a mouth, the hands and hair springs were added, and the page shades her anew.
+
+Also used: NASA's [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) for the moon and a photograph by NASA's [EPIC camera](https://epic.gsfc.nasa.gov/) for the earth.
+
+## More
+
+- [`avatar/`](avatar/README.md): Lucy model
+- [`avatar/characters/`](avatar/README.md#characters): other characters (Future work)
+- [`tools/record.py`](tools/record.py): makes the pictures on this page

@@ -1,0 +1,7 @@
+.DS_Store
+node_modules/
+__pycache__/
+# Scripts for filming her.
+demo/
+# All that is built or downloaded here: the avatar, the voice model and its Python, the downloads her model is made of, her chat.
+local/

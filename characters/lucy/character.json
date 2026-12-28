@@ -1,0 +1,25 @@
+{
+  "name": "Lucy",
+  "credit": "\"LUCY (EDGERUNNER)\" by Adwerd.Jr. (CC BY-NC 4.0), hands from \"Lucy [VRoid] [CyberPunk]\" by Kaoz",
+  "callers": [{ "name": "David Martinez", "picture": "david-martinez.jpg" }],
+  "show": {
+    "standby": ["squat and smoke", "a braindance", "phone call", "stretch", "stand", "glitch", "stand", "stand"],
+    "thinking": ["choose a plan", "cube", "explain it to a duck", "twirl a pen"],
+    "coding": ["type", "swipe", "deep dive", "type", "monowire", "work with her double"],
+    "speaking": ["open right", "one thing", "shape it", "both open"]
+  },
+  "loose": "^tools",
+  "tint": "^(skin([1-4]|[6-9]|10)|hand)",
+  "iris": { "material": "skin5", "discs": [[280, 330, 212, 260], [716, 694, 212, 260]] },
+  "sweat": { "runs": [[[0.047, 0.036, 0.0934], [0.048, 0.022, 0.093], [0.045, 0.008, 0.0908], [0.035, -0.004, 0.0938], [0.023, -0.014, 0.0971], [0.013, -0.0199, 0.0994]], [[-0.05, 0.04, 0.091], [-0.051, 0.024, 0.0918], [-0.048, 0.01, 0.0898], [-0.039, -0.003, 0.092], [-0.027, -0.014, 0.0951], [-0.0151, -0.0199, 0.099]]], "still": [[0.038, 0.03, 0.0992, 0.007], [-0.042, 0.018, 0.098, 0.0062], [-0.029, -0.008, 0.0977, 0.0076], [0.008, -0.018, 0.1016, 0.0062], [0.049, 0.014, 0.0893, 0.0054]] },
+  "finish": { "face": "^Head:skin3", "hair": "^(Hair1|Scalp)", "suit": "^suit2", "tights": "^leg($|_)", "cloth": "^(jacket|shorts|arm)", "skin": "^(Head:skin4|shoulder|hip|body6|leg1|leftHand skin|rightHand skin|leftHand_skin|rightHand_skin)", "leather": "^(boot|belt|tools)" },
+  "tuck": ["^(hip|leg1)$", 0.012],
+  "eyeDepth": 0.03,
+  "mouth": [-0.009, 0.001, 0.102],
+  "lips": [0, -0.003, 0.116],
+  "cable": {
+    "deck": [0.074, 0.11, 0.108], "leave": [-0.35, 0.85, 0.35], "box": [[0.043, 0.001, 0.078], [0.132, 0.114, 0.138]],
+    "port": [-0.031, 0.036, 0.006], "out": [-0.72, -0.35, 0.42],
+    "route": [["hips", 0.085, 0.18, 0.14], ["chest", -0.02, -0.08, 0.13], ["chest", -0.07, 0.05, 0.125], ["chest", -0.095, 0.15, 0.075]]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "avatar-chat-page",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@pixiv/three-vrm": "^3.7.0",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
