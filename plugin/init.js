@@ -181,9 +181,8 @@ module.exports = plugin.defineWindow((ctx) => {
     avatarShow(avatarWanted(), false);
   }
 
-  // Whom she follows: where the user is. That is her chat window while it is in front, and then she only lives in the chat; else the
-  // session on screen, and while that rests she rests too; and when no session is on screen, whichever runs.
-  const focus = () => (avatar.inChat ? null : onScreen || [...avatar.sessions].sort((a, b) => b[1].at - a[1].at)[0]?.[0] || null);
+  // Whom she follows: only the session on screen, and none while the user is in her chat window.
+  const focus = () => (avatar.inChat ? null : onScreen);
   // The place that has Read or Talk on is the one the user is at.
   const voiceHere = () => { const held = chat || reading; return !!held && (held.her ? avatar.inChat : held.id === DRAFT ? !onScreen && !avatar.inChat : held.id === focus()); };
   const avatarDoing = () => avatar.sessions.get(focus())?.doing;
@@ -191,7 +190,7 @@ module.exports = plugin.defineWindow((ctx) => {
   // Events can be missed, or come after a session has ended. The server knows whether this one runs.
   async function avatarCheck() {
     const id = focus();
-    if (!id || !onScreen || !avatar.helperReady || !avatar.visible) return; // of the others only the events are known
+    if (!id || !avatar.helperReady || !avatar.visible) return;
     const res = await Server.RequestAsync("GET", "/api/session/active", null, target(onServer));
     const active = res.ok && res.json && (res.json.data || res.json);
     if (!active || id !== focus()) return;

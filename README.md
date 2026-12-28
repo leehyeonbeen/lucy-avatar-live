@@ -3,9 +3,9 @@
 <p align="center"><img src="docs/demo.gif" width="100%" alt="Lucy appears smoking, takes a call from David, thinks about a request, plugs in and works, and turns red at an error"></p>
 
 <p align="center">
-  <a href="https://www.youtube.com/shorts/DleR2lnp7zE"><img src="docs/shorts-en.jpg" width="36%" alt="Watch the short in English on YouTube"></a>
-  <a href="https://www.youtube.com/shorts/yfh4Fdmwit0"><img src="docs/shorts-kr.jpg" width="36%" alt="Watch the short in Korean on YouTube"></a>
-  <br>Watch with sound: <a href="https://www.youtube.com/shorts/DleR2lnp7zE">English</a> · <a href="https://www.youtube.com/shorts/yfh4Fdmwit0">한국어</a>
+  <a href="https://www.youtube.com/shorts/33iqJHb8ZFc"><img src="docs/shorts-en.jpg" width="36%" alt="Watch the short in English on YouTube"></a>
+  <a href="https://www.youtube.com/shorts/Nv6D92iJFVQ"><img src="docs/shorts-kr.jpg" width="36%" alt="Watch the short in Korean on YouTube"></a>
+  <br>Watch with sound: <a href="https://www.youtube.com/shorts/33iqJHb8ZFc">English</a> · <a href="https://www.youtube.com/shorts/Nv6D92iJFVQ">한국어</a>
 </p>
 
 An OpenCode Desktop plugin. Lucy stands on your screen and shows what the session is doing. Everything runs on your Mac.
