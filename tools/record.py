@@ -17,23 +17,34 @@ WORK = STAND + "avatar.play('coding','type');avatar.simulate(9);"
 # A click on a part of her, as the mouse would make it: the strokes where it lands and her flinch, and then the reaction that is wanted.
 # (across, down) is where on the spot, 0 to 1; the reaction may be one that belongs to another part.
 CLICK = lambda spot, across, down, part, n: ("{const at=[];for(let y=.05;y<.95;y+=.005)for(let x=.3;x<.7;x+=.005)if(avatar.touched(x,y)[0]==='%s')at.push([x,y]);const range=(k,p)=>{const v=at.map((q)=>q[k]),a=Math.min(...v);return a+(Math.max(...v)-a)*p};"
-                                       "const X=range(0,%f),Y=range(1,%f),far=(q)=>Math.hypot(q[0]-X,q[1]-Y),[x,y]=at.reduce((a,b)=>far(b)<far(a)?b:a);avatar.click(x,y);avatar.touch('%s',%d);"
-                                       "window.webkit.messageHandlers.avatar.postMessage({type:'clicked',x,y})}" % (spot, across, down, part, n))
-# name: cells side by side, each (caption, what happens before, [(seconds, what starts it, what is done for every picture), ...]); talks: her lips move
+                                       "const X=range(0,%f),Y=range(1,%f),far=(q)=>Math.hypot(q[0]-X,q[1]-Y),[x,y]=at.reduce((a,b)=>far(b)<far(a)?b:a);avatar.click(x,y);avatar.touch('%s',%s);"
+                                       "window.webkit.messageHandlers.avatar.postMessage({type:'clicked',x,y})}" % (spot, across, down, part, json.dumps(n)))
+# name: eight cells, four in a row, each (caption, what happens before, [(seconds, what starts it, what is done for every picture), ...]); talks: her lips move
 SCENES = {
-    "think": dict(wide=190, cells=[("choose a plan", STAND, [(7.5, "avatar.play('thinking','choose a plan');avatar.simulate(1.5)", "")]), ("turn a cube", STAND, [(7.5, "avatar.play('thinking','cube')", "")]),
-                                   ("twirl a pen", STAND, [(7.5, "avatar.play('thinking','twirl a pen')", "")]), ("crouch and think", STAND, [(7.5, "avatar.play('thinking','crouch and think')", "")])]),
-    # The deep dive is long: its beginning, and then the part where something finds her.
+    "think": dict(wide=190, cells=[("choose a plan", STAND, [(7.5, "avatar.play('thinking','choose a plan');avatar.simulate(1.5)", "")]), ("go through her notes", STAND, [(7.5, "avatar.play('thinking','go through her notes');avatar.simulate(1)", "")]),
+                                   ("turn a cube", STAND, [(7.5, "avatar.play('thinking','cube')", "")]), ("twirl a pen", STAND, [(7.5, "avatar.play('thinking','twirl a pen')", "")]),
+                                   ("explain it to a duck", STAND, [(7.5, "avatar.play('thinking','explain it to a duck')", "")]), ("crouch and think", STAND, [(7.5, "avatar.play('thinking','crouch and think')", "")]),
+                                   ("hands on her hips", STAND, [(7.5, "avatar.play('thinking','hands on her hips')", "")]), ("a closer look", STAND, [(7.5, "avatar.play('thinking','a closer look')", "")])]),
+    # The deep dive is long: its beginning, and then the part where something finds her. Her copy and the wires take a moment to come.
     "work": dict(wide=190, cells=[("search the web", WORK, [(7.5, "avatar.play('coding','globe')", "")]), ("edit a file", WORK, [(7.5, "avatar.play('coding','assemble')", "")]),
-                                  ("send out agents", WORK, [(7.5, "avatar.play('coding','dispatch')", "")]), ("deep dive", WORK, [(4, "avatar.play('coding','deep dive')", ""), (3.5, "avatar.simulate(6.5)", "")])]),
-    "breaks": dict(wide=190, cells=[("crouch and smoke", STAND, [(7.5, "avatar.play('standby','squat and smoke');avatar.simulate(1.2)", "")]), ("braindance", STAND, [(7.5, "avatar.play('standby','a braindance')", "")]),
-                                    ("draw a heart", STAND, [(7.5, "avatar.play('standby','draw a heart')", "")]), ("drink water", STAND, [(7.5, "avatar.play('standby','drink water')", "")])]),
+                                  ("breach", WORK, [(7.5, "avatar.play('coding','breach')", "")]), ("work with her double", WORK, [(7.5, "avatar.play('coding','work with her double');avatar.simulate(2.5)", "")]),
+                                  ("monowire", WORK, [(7.5, "avatar.play('coding','monowire');avatar.simulate(0.6)", "")]), ("deep dive", WORK, [(4, "avatar.play('coding','deep dive')", ""), (3.5, "avatar.simulate(6.5)", "")]),
+                                  ("send out agents", WORK, [(7.5, "avatar.play('coding','dispatch')", "")]), ("open a large screen", WORK, [(7.5, "avatar.play('coding','expand')", "")])]),
+    "breaks": dict(wide=190, cells=[("crouch and smoke", STAND, [(7.5, "avatar.play('standby','squat and smoke');avatar.simulate(1.2)", "")]), ("flick her lighter", STAND, [(7.5, "avatar.play('standby','flick her lighter');avatar.simulate(1)", "")]),
+                                    ("fidget spinner", STAND, [(7.5, "avatar.play('standby','fidget spinner');avatar.simulate(1)", "")]), ("braindance", STAND, [(7.5, "avatar.play('standby','a braindance')", "")]),
+                                    ("draw a heart", STAND, [(7.5, "avatar.play('standby','draw a heart')", "")]), ("drink water", STAND, [(7.5, "avatar.play('standby','drink water')", "")]),
+                                    ("gaze at the moon", STAND, [(7.5, "avatar.play('standby','gaze at the moon')", "")]), ("blow a bubble", STAND, [(7.5, "avatar.play('standby','blow a bubble')", "")])]),
     # Twice the pictures a second: a click and her flinch are over in a quarter of a second.
-    "touch": dict(wide=190, fps=20, cells=[("a knock on the head", STAND, [(1, "", ""), (5, CLICK("hair", 0.6, 0.55, "hair", 0), "")]), ("hands off", STAND, [(1, "", ""), (5, CLICK("hand", 1, 0.5, "hips", 2), "")]),
-                                   ("poke back", STAND, [(1, "", ""), (5, CLICK("face", 0.6, 0.6, "face", 3), "")]), ("startled", STAND, [(1, "", ""), (5, CLICK("arm", 1, 0.4, "hips", 0), "")])]),
+    "touch": dict(wide=190, fps=20, cells=[("a knock on the head", STAND, [(1, "", ""), (5, CLICK("hair", 0.6, 0.55, "hair", "ow"), "")]), ("hands off", STAND, [(1, "", ""), (5, CLICK("hand", 1, 0.5, "hips", "the wire comes out"), "")]),
+                                           ("poke back", STAND, [(1, "", ""), (5, CLICK("face", 0.6, 0.6, "face", "poke back"), "")]), ("startled", STAND, [(1, "", ""), (5, CLICK("belly", 0.6, 0.5, "belly", "ticklish"), "")]),
+                                           ("smack it", STAND, [(1, "", ""), (5, CLICK("hand", 0.5, 0.5, "hand", "smack it"), "")]), ("kick it off", STAND, [(1, "", ""), (5, CLICK("leg", 0.5, 0.5, "leg", "kick it off"), "")]),
+                                           ("an elbow", STAND, [(1, "", ""), (5, CLICK("shoulder", 0.5, 0.5, "back", "an elbow"), "")]), ("the heel", STAND, [(1, "", ""), (5, CLICK("foot", 0.5, 0.5, "foot", "the heel"), "")])]),
     "talk": dict(wide=190, talks=True, cells=[("show a slide", STAND, [(6, "avatar.play('speaking','show a slide')", "")]), ("a secret", STAND, [(6, "avatar.play('speaking','a secret')", "")]),
-                                              ("snap", STAND, [(6, "avatar.play('speaking','snap her fingers')", "")]), ("thumbs up", STAND, [(6, "avatar.play('speaking','thumbs up')", "")])]),
+                                              ("snap", STAND, [(6, "avatar.play('speaking','snap her fingers')", "")]), ("thumbs up", STAND, [(6, "avatar.play('speaking','thumbs up')", "")]),
+                                              ("first and second", STAND, [(6, "avatar.play('speaking','first and second')", "")]), ("brush it aside", STAND, [(6, "avatar.play('speaking','brush it aside')", "")]),
+                                              ("underline it", STAND, [(6, "avatar.play('speaking','underline it')", "")]), ("who knows", STAND, [(6, "avatar.play('speaking','who knows')", "")])]),
 }
+ACROSS = 4  # cells in a row
 
 
 def pointer(sheet, x, y, seconds):
@@ -113,8 +124,8 @@ def make(name):
     with ThreadPoolExecutor(len(scene["cells"])) as pool:
         cells = list(pool.map(lambda cell: record(cell, scene.get("talks", False), scene.get("fps", FPS)), scene["cells"]))
     wide = scene["wide"]
-    w, h = cells[0][1][0].size
-    box = (int(w * 0.2), int(h * 0.08), int(w * 0.8), h)
+    cut = lambda picture: (int(picture.width * 0.2), int(picture.height * 0.08), int(picture.width * 0.8), picture.height)
+    box = cut(cells[0][1][0])
     high = round(wide * (box[3] - box[1]) / (box[2] - box[0]))
     label = 26 if cells[0][0] else 0  # a strip for the caption
     back = Image.new("RGBA", (wide, high))
@@ -123,14 +134,18 @@ def make(name):
         ImageDraw.Draw(back).line((0, y, wide, y), fill=(17 + 14 * y // high, 19 + 14 * y // high, 28 + 20 * y // high, 255))
     with tempfile.TemporaryDirectory() as folder:
         for n in range(min(len(pictures) for _, pictures, _ in cells)):
-            sheet = Image.new("RGB", (wide * len(cells), high + label), (17, 19, 28))
+            rows = -(-len(cells) // ACROSS)
+            sheet = Image.new("RGB", (wide * ACROSS, (high + label) * rows), (17, 19, 28))
             for k, (caption, pictures, click) in enumerate(cells):
                 picture = back.copy()
+                w, h = pictures[n].size
+                box = cut(pictures[n])  # its own size: one window may come out larger than the rest
                 picture.alpha_composite(pictures[n].crop(box).resize((wide, high), Image.LANCZOS))
                 if click:
                     pointer(picture, (click[1] * w - box[0]) * wide / (box[2] - box[0]), (click[2] * h - box[1]) * high / (box[3] - box[1]), (n - click[0]) / scene.get("fps", FPS))
-                sheet.paste(picture.convert("RGB"), (wide * k, 0))
-                ImageDraw.Draw(sheet).text((wide * k + wide / 2, high + 12), caption, font=FONT, fill=(214, 220, 236), anchor="mm")
+                x, y = wide * (k % ACROSS), (high + label) * (k // ACROSS)
+                sheet.paste(picture.convert("RGB"), (x, y))
+                ImageDraw.Draw(sheet).text((x + wide / 2, y + high + 12), caption, font=FONT, fill=(214, 220, 236), anchor="mm")
             sheet.save(os.path.join(folder, "%04d.png" % n))
         out = os.path.join(DOCS, name + ".gif")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(scene.get("fps", FPS)), "-i", os.path.join(folder, "%04d.png"), "-vf",

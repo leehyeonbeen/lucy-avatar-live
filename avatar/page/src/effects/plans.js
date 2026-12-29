@@ -1,6 +1,7 @@
 // Small models that turn before the options of the menu. Five of them are drawn by lot each time the menu opens.
 import * as THREE from "three";
 import { blocks } from "./blocks.js";
+import { gain } from "../shared.js";
 
 const V3 = THREE.Vector3, Quat = THREE.Quaternion, UP = new V3(0, 1, 0), MOST = 26;
 const range = (n, make) => Array.from({ length: n }, (_, i) => make(i));
@@ -34,7 +35,7 @@ export class Plans {
     const main = new THREE.Color(colours.main), soft = new THREE.Color(colours.soft), hot = new THREE.Color("#ffffff"), m = new THREE.Matrix4(), none = new V3();
     for (let n = 0; n < 5; n++) {
       const p = panels["option" + n], seen = info.view === n, plan = PLANS[info.plans[n]];
-      this.heat[n] += ((seen ? 1 : 0) - this.heat[n]) * (1 - Math.exp(-dt * 7)); this.spin[n] += dt * (0.55 + 1.5 * this.heat[n]);
+      this.heat[n] += ((seen ? 1 : 0) - this.heat[n]) * gain(dt, 7); this.spin[n] += dt * (0.55 + 1.5 * this.heat[n]);
       // Once she has touched it, the model draws together into the mark on the card.
       const left = seen ? Math.max(0, 1 - info.picked / 0.22) : 1, size = p.at && plan ? p.at[5] * 0.56 * (1 + 0.16 * this.heat[n]) * left * (p.clear ?? 1) * shown : 0;
       const spot = p.at && this.screens.card(p.at, 0, 0.1, 0.05 + 0.02 * this.heat[n]), whole = new Quat().setFromEuler(new THREE.Euler(0.42, this.spin[n] + n, 0)); if (spot) whole.premultiply(spot.turn);

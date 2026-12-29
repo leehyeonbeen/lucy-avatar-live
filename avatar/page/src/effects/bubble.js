@@ -1,11 +1,12 @@
 // The thought bubble over her head: three dots that rise and fall one after another while a model is thinking,
 // or the face of someone she thinks of.
 import * as THREE from "three";
+import { canvas, gain } from "../shared.js";
 
 export class Bubble {
   constructor(scene, body) {
     this.body = body; this.size = 0; this.speed = 0; this.face = 0; this.picture = null;
-    this.canvas = Object.assign(document.createElement("canvas"), { width: 330, height: 256 });
+    this.canvas = canvas(330, 256);
     this.map = new THREE.CanvasTexture(this.canvas); this.map.colorSpace = THREE.SRGBColorSpace;
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
     this.sprite.center.set(0.2, 0); this.sprite.renderOrder = 30; this.sprite.visible = false; // grows from the end near her head
@@ -39,7 +40,7 @@ export class Bubble {
 
   update(dt, time, on, camera, picture) {
     if (picture?.complete && picture.naturalWidth) this.picture = picture; else picture = null;
-    this.face += ((picture ? 1 : 0) - this.face) * (1 - Math.exp(-dt * (this.size < 0.1 ? 90 : 6)));
+    this.face += ((picture ? 1 : 0) - this.face) * gain(dt, this.size < 0.1 ? 90 : 6);
     this.speed += (((on ? 1 : 0) - this.size) * 260 - this.speed * 22) * dt; this.size += this.speed * dt; // pops up with a little bounce
     this.sprite.visible = this.size > 0.03;
     if (!this.sprite.visible) return;

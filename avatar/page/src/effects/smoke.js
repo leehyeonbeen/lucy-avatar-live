@@ -1,5 +1,6 @@
 // Cigarette between the first two fingers of her right hand, its smoke, and her breath.
 import * as THREE from "three";
+import { canvas, facing, position, gain } from "../shared.js";
 
 const POINTS = 130, LIFE = 2.9; // of a thread of smoke; seconds
 
@@ -7,7 +8,7 @@ const POINTS = 130, LIFE = 2.9; // of a thread of smoke; seconds
 class Thread {
   constructor(scene, seed) {
     this.seed = seed; this.points = []; this.wait = 0; this.last = null;
-    const c = Object.assign(document.createElement("canvas"), { width: 32, height: 1 }), g = c.getContext("2d"), soft = g.createLinearGradient(0, 0, 32, 0), shape = new THREE.BufferGeometry(), index = [];
+    const c = canvas(32, 1), g = c.getContext("2d"), soft = g.createLinearGradient(0, 0, 32, 0), shape = new THREE.BufferGeometry(), index = [];
     [[0, 0], [0.25, 0.35], [0.5, 1], [0.75, 0.35], [1, 0]].forEach(([at, a]) => soft.addColorStop(at, `rgba(255,255,255,${a})`)); g.fillStyle = soft; g.fillRect(0, 0, 32, 1);
     shape.setAttribute("position", new THREE.BufferAttribute(new Float32Array(POINTS * 6), 3)); shape.setAttribute("color", new THREE.BufferAttribute(new Float32Array(POINTS * 8).fill(1), 4));
     shape.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(POINTS * 4).map((_, i) => (i % 4 === 2 ? 1 : i % 2 ? 0.5 : 0)), 2));
@@ -51,7 +52,7 @@ export class Smoke {
     part(0.0046, 0.0725, 0.012, "#2a2028", true); part(0.0034, 0.022, -0.012, "#d9914f"); part(0.0034, 0.043, 0.0205, "#f6f3ee");
     this.ember = part(0.0036, 0.005, 0.0445, "#ff6a2a");
     scene.add(this.stick);
-    const c = Object.assign(document.createElement("canvas"), { width: 64, height: 64 }), g = c.getContext("2d"), soft = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    const c = canvas(64, 64), g = c.getContext("2d"), soft = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     soft.addColorStop(0, "rgba(255,255,255,0.8)"); soft.addColorStop(0.5, "rgba(245,245,250,0.32)"); soft.addColorStop(1, "rgba(240,240,250,0)");
     g.fillStyle = soft; g.fillRect(0, 0, 64, 64);
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
@@ -64,20 +65,20 @@ export class Smoke {
   }
 
   update(dt, time, pose, camera) {
-    let tip = null; this.level += ((pose.cigarette ? 1 : 0) - this.level) * (1 - Math.exp(-dt * 6));
+    let tip = null; this.level += ((pose.cigarette ? 1 : 0) - this.level) * gain(dt, 6);
     this.stick.visible = this.level > 0.05;
-    const hand = this.body.bone("rightHand"), turn = hand.getWorldQuaternion(new THREE.Quaternion());
+    const side = pose.mirror ? "left" : "right", hand = this.body.bone(side + "Hand"), turn = facing(hand);
     if (this.stick.visible) {
-      const at = this.body.bone("rightIndexIntermediate").getWorldPosition(new THREE.Vector3()).add(this.body.bone("rightMiddleIntermediate").getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
+      const at = position(this.body.bone(side + "IndexIntermediate")).add(position(this.body.bone(side + "MiddleIntermediate"))).multiplyScalar(0.5);
       this.stick.position.copy(at); this.stick.quaternion.copy(turn); this.stick.scale.setScalar(this.level);
-      const drag = pose.right.from === "head" ? 1 : 0;
+      const drag = pose[side].from === "head" ? 1 : 0;
       this.ember.material.color.setRGB(1, 0.32 + 0.4 * drag, 0.1 + 0.25 * drag);
       tip = new THREE.Vector3(0, 0.047, 0).applyQuaternion(turn).add(at);
     }
     for (const thread of this.threads) thread.update(dt, time, tip, camera);
     if (pose.exhale && pose.cigarette) { // a sigh is only air
-      const head = this.body.bone("head"), look = head.getWorldQuaternion(new THREE.Quaternion());
-      if (Math.random() < dt * 40) this.puff(new THREE.Vector3(...this.body.character.mouth).add(new THREE.Vector3(0, -0.004, 0.01)).applyQuaternion(look).add(head.getWorldPosition(new THREE.Vector3())), new THREE.Vector3((Math.random() - 0.5) * 0.13, -0.02 + Math.random() * 0.08, 0.3 + Math.random() * 0.14).applyQuaternion(look), 2.4 + Math.random(), 0.019, 0.8);
+      const head = this.body.bone("head"), look = facing(head);
+      if (Math.random() < dt * 40) this.puff(new THREE.Vector3(...this.body.character.mouth).add(new THREE.Vector3(0, -0.004, 0.01)).applyQuaternion(look).add(position(head)), new THREE.Vector3((Math.random() - 0.5) * 0.13, -0.02 + Math.random() * 0.08, 0.3 + Math.random() * 0.14).applyQuaternion(look), 2.4 + Math.random(), 0.019, 0.8);
     }
     for (const p of this.puffs) {
       if (p.age > p.life) { p.s.visible = false; continue; }

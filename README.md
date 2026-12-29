@@ -8,37 +8,37 @@
   <br>Watch with sound: <a href="https://www.youtube.com/shorts/33iqJHb8ZFc">English</a> · <a href="https://www.youtube.com/shorts/Nv6D92iJFVQ">한국어</a>
 </p>
 
-An OpenCode Desktop plugin. Lucy stands on your screen and shows what the session is doing. Everything runs on your Mac.
+An OpenCode Desktop plugin. Lucy stands on your screen and shows what the session is doing. Can run locally.
 
-- **Lucy** is amber while the session thinks, teal while it works, red when something fails.
+- **Lucy** is amber while the session thinks, teal while it works, red when something fails. On a long wait she gets bored.
 - **Read** (voice mode, optional) says the point of each reply aloud.
 - **Talk** (voice mode, optional) is a hands-free conversation with the session.
 - Voice mode supports **English** and **Korean**.
 
 ## What she does
 
-**103 motions** and **50 touch reactions**, all in her right-click menu.
+**109 motions** and **98 touch reactions**, all in her right-click menu.
 
 
-|              |                                                                                            |
-| ------------ | ------------------------------------------------------------------------------------------ |
-| **Thinking** | ![Plans, a cube, a pen, a crouch](docs/think.gif)                                          |
-| **Working**  | ![A web search, an edit, agents sent out, a deep dive](docs/work.gif)                      |
-| **Waiting**  | ![A crouch with a cigarette, a braindance, a heart, a drink of water](docs/breaks.gif)     |
-| **Speaking** | ![A slide, a secret, a snap, a thumbs up](docs/talk.gif)                                   |
-| **Touched**  | ![Clicks: a sore head, the wire drawn, a poke back, a startled jump](docs/touch.gif)       |
+|              |                                                                                        |
+| ------------ | -------------------------------------------------------------------------------------- |
+| **Thinking** | ![Plans, notes, a cube, a pen, a duck, a crouch, a heat map, a closer look](docs/think.gif) |
+| **Working**  | ![A web search, an edit, a breach, her double, the monowire, a deep dive, agents, a large screen](docs/work.gif) |
+| **Waiting**  | ![A cigarette, a lighter, a spinner, a braindance, a heart, water, the moon, a bubble](docs/breaks.gif) |
+| **Speaking** | ![A slide, a secret, a snap, a thumbs up, first and second, brushed aside, underlined, who knows](docs/talk.gif) |
+| **Touched**  | ![Clicks: a sore head, the wire drawn, a poke back, a start, a smack, a kick, an elbow, a heel](docs/touch.gif) |
 
 ## Controls
 
 
-| You             | She                                                         |
-| --------------- | ----------------------------------------------------------- |
-| Drag            | moves                                                       |
-| Right-drag      | turns around                                                |
-| Scroll or pinch | grows or shrinks                                            |
-| Click           | reacts, more firmly each time                               |
-| Right-click     | opens her menu:**Talk to her**, every motion, size, quality |
-| `/lucy-avatar`  | hides or shows                                              |
+| You             | She                                                                                    |
+| --------------- | -------------------------------------------------------------------------------------- |
+| Drag            | moves                                                                                  |
+| Right-drag      | turns around                                                                           |
+| Scroll or pinch | grows or shrinks                                                                       |
+| Click           | reacts, angrier each time; with voice mode she sometimes talks back                    |
+| Right-click     | opens her menu: **Talk to her**, every motion, size, quality, voice languages, speed   |
+| `/lucy-avatar`  | hides or shows                                                                         |
 
 **Talk to her** opens a small chat window, with no tools. She speaks with the model of the session; another can be chosen there. How she talks is in [`personality.md`](characters/lucy/personality.md).
 
@@ -87,8 +87,8 @@ Also used: NASA's [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) for the moon a
 ## More
 
 - [`avatar/`](avatar/README.md): Lucy model
-- [`avatar/characters/`](avatar/README.md#characters): other characters (Future work)
-- [`tools/record.py`](tools/record.py): makes the pictures on this page
+- [`characters/`](avatar/README.md#characters): other characters (Future work)
+- [`tools/record.py`](tools/record.py): makes the five GIFs on this page
 
 ## Support
 

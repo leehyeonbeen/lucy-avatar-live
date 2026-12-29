@@ -21,6 +21,7 @@ A running avatar takes over a changed page by itself. A changed `Overlay.swift`,
 | `avatar/page/src/body.js` | springs, joints, hands that stay out of the body, face |
 | `avatar/page/src/finish.js` | how hair, skin, suit, cloth and leather take light. Which part is what stands in `character.json` under `finish` |
 | `avatar/page/src/rig.js` | fits any VRM model to the body |
+| `avatar/page/src/shared.js` | small helpers the body and the effects have in common |
 | `avatar/page/src/effects/` | all that appears around her: screens, cable, smoke, bubbles, the monowire, the moon and more |
 | `characters/` | who she is: settings, model, personality |
 | `tools/` | only for making things again: her model, two pictures, and the GIFs of the README |
@@ -47,12 +48,14 @@ All motions work with any model: it is scaled to one height, and hands keep out 
 | --- | --- |
 | `credit` | who made the model, and its licence |
 | `callers` | who calls: `[{ "name": "...", "picture": "file.jpg" }]`. The picture is square and lies next to the model |
-| `motions` | `{ "skip": ["smoke"], "weight": { "phone call": 4 } }`: leave motions out, or make them more likely than the usual 1 to 5 |
+| `motions` | `{ "skip": ["smoke"], "weight": { "phone call": 4 } }`: leave motions out, or make some more likely; by itself each is as likely as the others (1) |
+| `says` | what she may say when she is clicked: for a reaction in `TOUCH` of `motions.js`, and for `thinking` and `working`, a list of `["English", "Korean"]`. The voice stays silent at Korean of two or three syllables. `./install.sh` makes the sound of new ones beforehand; until then a line is its first take, which is less even |
 | `finish` | which parts are hair, skin, suit, tights, cloth and leather, as patterns of their names |
 | `iris` | light in the eyes: the material of the irises, and where they are in its 1024 x 1024 texture, `[x, y, width / 2, height / 2]` |
 | `eyeDepth` | metres from the eye bone to the front of the eye, for the glow around it; 0.03 if left out |
 | `mouth` | where the lips are, seen from the head bone: `[left, up, ahead]` in metres, for cigarette and breath; `[0, 0, 0.11]` if left out |
 | `lips` | where the mouth of a bottle is set on the lips; a little below and ahead of `mouth` if left out |
+| `blush` | where a cheek is, in metres from the head bone, and how wide it blushes: `[left, up, ahead, width]`; no blush if left out |
 | `sweat` | where sweat is on the face, in metres from the head bone: `runs`, the ways beads take as points on the skin, and `still`, beads that stay, each `[left, up, ahead, width]`; no sweat if left out |
 | `tint` | pattern of the material names that take on the colour of the screens |
 | `loose` | pattern of the parts that hang on the body and do not keep hands away, such as a bag |

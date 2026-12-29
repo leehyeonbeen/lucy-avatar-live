@@ -1,6 +1,7 @@
 // The moon far above her and a few stars, while she gazes at the sky.
 import * as THREE from "three";
-import picture from "../../assets/moon.webp"; // made by assets/moon.py from NASA's maps
+import picture from "../../assets/moon.webp"; // made by tools/moon.py from NASA's maps
+import { canvas, gain } from "../shared.js";
 
 const SIZE = 420;
 
@@ -8,7 +9,7 @@ export class Moon {
   constructor(scene) {
     this.level = 0; this.side = -1;
     const sprite = (size, draw, order) => {
-      const c = Object.assign(document.createElement("canvas"), { width: size, height: size }); draw(c.getContext("2d"));
+      const c = canvas(size, size); draw(c.getContext("2d"));
       const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, toneMapped: false })); s.renderOrder = order; s.visible = false; scene.add(s); return s;
     };
@@ -23,7 +24,7 @@ export class Moon {
 
   update(dt, time, pose) {
     if (pose.moon) this.side = pose.moon;
-    this.level += ((pose.moon ? 1 : 0) - this.level) * (1 - Math.exp(-dt * 1.2));
+    this.level += ((pose.moon ? 1 : 0) - this.level) * gain(dt, 1.2);
     const on = this.level > 0.02; this.disc.visible = this.glow.visible = on; for (const { s } of this.stars) s.visible = on;
     if (!on) return;
     this.disc.position.set(this.side * 0.2, 1.84 + 0.02 * this.level, -0.45); this.disc.scale.setScalar(0.19); this.disc.material.opacity = this.level;

@@ -1,14 +1,15 @@
 // A short electric crackle: jagged arcs around a point and sparks flying off it.
 import * as THREE from "three";
+import { canvas } from "../shared.js";
 
 export class Sparks {
   // covered: what is nearer to the viewer hides it, as her head does for a crackle behind it; size: how wide the arcs reach, m
   constructor(scene, covered = false, size = 0.26) {
     this.age = 9; this.at = new THREE.Vector3();
-    this.canvas = Object.assign(document.createElement("canvas"), { width: 192, height: 192 }); this.map = new THREE.CanvasTexture(this.canvas); this.map.colorSpace = THREE.SRGBColorSpace;
+    this.canvas = canvas(192, 192); this.map = new THREE.CanvasTexture(this.canvas); this.map.colorSpace = THREE.SRGBColorSpace;
     const sprite = (map) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: covered, depthWrite: false, toneMapped: false })); s.renderOrder = 20; s.visible = false; scene.add(s); return s; };
     this.arcs = sprite(this.map); this.arcs.scale.set(size, size, 1);
-    const c = Object.assign(document.createElement("canvas"), { width: 64, height: 12 }), g = c.getContext("2d"), streak = g.createLinearGradient(0, 0, 64, 0);
+    const c = canvas(64, 12), g = c.getContext("2d"), streak = g.createLinearGradient(0, 0, 64, 0);
     streak.addColorStop(0, "rgba(120,220,255,0)"); streak.addColorStop(0.7, "rgba(190,240,255,0.9)"); streak.addColorStop(1, "#ffffff"); g.fillStyle = streak; g.beginPath(); g.ellipse(34, 6, 30, 4, 0, 0, 7); g.fill();
     const line = new THREE.CanvasTexture(c);
     this.bits = Array.from({ length: 16 }, () => ({ s: sprite(line), v: new THREE.Vector3(), life: 0 }));

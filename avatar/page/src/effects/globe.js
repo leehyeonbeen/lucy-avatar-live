@@ -1,10 +1,11 @@
 // A globe of dots between her hands while the web is searched. spin in a pose makes it turn faster.
 import * as THREE from "three";
+import { canvas, position, gain } from "../shared.js";
 
 export class Globe {
   constructor(scene, body, screens) {
     this.body = body; this.screens = screens; this.level = 0; this.turn = 0; this.speed = 0.5; this.at = null;
-    const c = Object.assign(document.createElement("canvas"), { width: 1024, height: 512 }), g = c.getContext("2d");
+    const c = canvas(1024, 512), g = c.getContext("2d");
     g.fillStyle = "rgba(255,255,255,0.1)"; g.fillRect(0, 0, 1024, 512); g.strokeStyle = "rgba(255,255,255,0.5)"; g.lineWidth = 3;
     for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo((i * 1024) / 12, 0); g.lineTo((i * 1024) / 12, 512); g.stroke(); }
     for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(0, (i * 512) / 6); g.lineTo(1024, (i * 512) / 6); g.stroke(); }
@@ -18,12 +19,12 @@ export class Globe {
   }
 
   update(dt, time, pose) {
-    this.level += ((pose.globe ? 1 : 0) - this.level) * (1 - Math.exp(-dt * 5));
+    this.level += ((pose.globe ? 1 : 0) - this.level) * gain(dt, 5);
     this.group.visible = this.level > 0.02;
     if (!this.group.visible) { this.at = null; return; }
-    const chest = this.body.bone("chest").getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.055 + Math.sin(time * 1.3) * 0.005, 0.3));
-    this.at = this.at ? this.at.lerp(chest, 1 - Math.exp(-dt * 8)) : chest; this.group.position.copy(this.at);
-    this.speed += ((pose.spin || 0.5) - this.speed) * (1 - Math.exp(-dt * (pose.spin ? 9 : 1.6))); this.turn += this.speed * dt;
+    const chest = position(this.body.bone("chest")).add(new THREE.Vector3(0, 0.055 + Math.sin(time * 1.3) * 0.005, 0.3));
+    this.at = this.at ? this.at.lerp(chest, gain(dt, 8)) : chest; this.group.position.copy(this.at);
+    this.speed += ((pose.spin || 0.5) - this.speed) * gain(dt, pose.spin ? 9 : 1.6); this.turn += this.speed * dt;
     this.near.rotation.y = this.far.rotation.y = this.turn; this.belt.rotation.set(1.35 + Math.sin(time * 0.7) * 0.12, 0, time * 0.4);
     this.group.scale.setScalar(this.level * (0.96 + 0.04 * Math.sin(time * 2.2)));
     const c = this.screens.colours; this.near.material.color.set(c.soft); this.far.material.color.set(c.main); this.belt.material.color.set(c.hot);

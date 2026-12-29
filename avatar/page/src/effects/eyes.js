@@ -2,8 +2,9 @@
 // her face and hair, and a soft flare that comes and goes.
 import * as THREE from "three";
 import { PALETTES } from "./palettes.js";
+import { canvas, facing, position, gain } from "../shared.js";
 
-const paper = (w, h, draw) => { const c = Object.assign(document.createElement("canvas"), { width: w, height: h }); draw(c.getContext("2d")); return new THREE.CanvasTexture(c); };
+const paper = (w, h, draw) => { const c = canvas(w, h); draw(c.getContext("2d")); return new THREE.CanvasTexture(c); };
 // Pictures of light are drawn on black and used as transparency; faint white on clear would come out speckled.
 const glow = (w, h, draw) => paper(w, h, (g) => { g.fillStyle = "#000000"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "lighter"; draw(g); });
 const fade = (g, r, x, y, stops) => { const f = g.createRadialGradient(x, y, 0, x, y, r); stops.forEach(([at, a]) => f.addColorStop(at, `rgba(255,255,255,${a})`)); g.fillStyle = f; };
@@ -85,19 +86,19 @@ export class Eyes {
   }
 
   update(dt, time, camera, pose) {
-    this.dream += ((pose.wreath === 2 ? 1 : 0) - this.dream) * (1 - Math.exp(-dt * 2.2)); if (this.dream < 0.004) this.dream = 0; // in a braindance they shine by themselves
+    this.dream += ((pose.wreath === 2 ? 1 : 0) - this.dream) * gain(dt, 2.2); if (this.dream < 0.004) this.dream = 0; // in a braindance they shine by themselves
     const away = this.dream > this.screens.level, k = Math.max(this.screens.level, this.dream), c = away ? PALETTES.dream : this.screens.colours, now = away ? "dream" : this.screens.scheme + this.screens.layout;
     if (now !== this.scheme) { if (k > 0.3) this.flash = 1; this.scheme = now; } // new screens light up her eyes for a moment
     this.flash *= Math.exp(-dt * 2.6);
     if (this.map && (k > 0 || this.lit > 0) && (time - this.drawn > 1 / 20 || time < this.drawn)) { this.draw(time, k, c); this.drawn = time; this.lit = k; }
     const breath = 0.78 + 0.16 * Math.sin(time * 2.1) + 0.06 * Math.sin(time * 5.3), light = k * breath;
     for (const m of this.skin) m.color.setRGB(...m.userData.plain.toArray().map((v, i) => v * (1 + (c.tint[i] - 1) * light)));
-    const open = 1 - Math.min(1, this.body.vrm.expressionManager.getValue("blink") || 0), turn = this.body.bone("head").getWorldQuaternion(new THREE.Quaternion());
+    const open = 1 - Math.min(1, this.body.vrm.expressionManager.getValue("blink") || 0), turn = facing(this.body.bone("head"));
     this.lamp.lampColour.value.set(c.main).lerp(new THREE.Color(c.soft), 0.35); this.lamp.lampPower.value = Math.min(0.8, (0.52 * light + 0.28 * this.flash * k) * open);
     this.lamp.lampWide.value = 0.11 + 0.62 * this.dream; if (away) this.lamp.lampPower.value = 0.6 * this.dream * breath; // the clasps shine on her face as well, also when her eyes are shut
     const towards = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2), seen = Math.max(0, Math.min(1, new THREE.Vector3(0, 0, 1).applyQuaternion(turn).dot(towards) * 2.5 - 0.4)); // a flare belongs to the lens: gone when the eyes face away
     for (const { bone, i, halo, streak, star } of this.eyes) {
-      const at = bone.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, this.body.character.eyeDepth ?? 0.03).applyQuaternion(turn));
+      const at = position(bone).add(new THREE.Vector3(0, 0, this.body.character.eyeDepth ?? 0.03).applyQuaternion(turn));
       this.lamp[i ? "lampB" : "lampA"].value.copy(at);
       const on = k > 0.02 && open > 0.05; halo.visible = streak.visible = star.visible = on;
       if (!on) continue;

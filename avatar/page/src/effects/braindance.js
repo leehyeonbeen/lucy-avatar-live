@@ -1,7 +1,8 @@
 // A braindance: a jointed clasp sits on each temple beside her eyes, which light up, and what she sees hangs around them as a
 // small band of light: the surface of the moon with the earth above it.
 import * as THREE from "three";
-import picture from "../../assets/braindance.webp"; // made by assets/braindance.py from a photograph by NASA
+import picture from "../../assets/braindance.webp"; // made by tools/braindance.py from a photograph by NASA
+import { canvas, facing, position, gain } from "../shared.js";
 
 const V3 = THREE.Vector3, BAND = { x: 0.262, z: 0.225, tall: 0.158, up: 0.05, reach: 1.34 }; // around her head: its radii, height, level and how far it goes round to each side
 // Seen from the front, metres from the bone of her head to her left: from above the end of the brow, past the eye, to the cheekbone.
@@ -33,7 +34,7 @@ export class Braindance {
 
   // How far forward her head and hair come at a point of her face, seen from the bone.
   surface() {
-    const head = this.body.bone("head"), at = head.getWorldPosition(new V3()), turn = head.getWorldQuaternion(new THREE.Quaternion()), ray = new THREE.Raycaster(), meshes = [];
+    const head = this.body.bone("head"), at = position(head), turn = facing(head), ray = new THREE.Raycaster(), meshes = [];
     this.body.vrm.scene.traverse((o) => { if (o.isMesh && /^(Head|Hair1)$/.test(o.parent.name) || o.isMesh && /^(Head|Hair1)(_\d+)?$/.test(o.name)) meshes.push(o); });
     return (x, y) => { ray.set(new V3(x, y, 0.4).applyQuaternion(turn).add(at), new V3(0, 0, -1).applyQuaternion(turn)); const hit = ray.intersectObjects(meshes, false)[0]; return hit && hit.distance < 0.42 ? 0.4 - hit.distance : 0.06; };
   }
@@ -66,24 +67,24 @@ export class Braindance {
     }
     const mesh = (at, more, colour) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); if (colour) g.setAttribute("color", new THREE.Float32BufferAttribute(colour, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, ...more })); m.frustumCulled = false; this.clasps.add(m); return m; };
     this.parts = [mesh(solid.edge, { color: "#1b0f20" }), mesh(solid.at, { vertexColors: true }, solid.colour)]; this.parts.forEach((m, i) => (m.renderOrder = 6 + i));
-    const c = Object.assign(document.createElement("canvas"), { width: 64, height: 64 }), soft = c.getContext("2d"), fade = soft.createRadialGradient(32, 32, 0, 32, 32, 32); [[0, 0.95], [0.25, 0.42], [0.6, 0.1], [1, 0]].forEach(([t, v]) => fade.addColorStop(t, `rgba(255,255,255,${v})`)); soft.fillStyle = "#000000"; soft.fillRect(0, 0, 64, 64); soft.fillStyle = fade; soft.fillRect(0, 0, 64, 64); const glow = new THREE.CanvasTexture(c); // used as transparency; faint colour on clear comes out speckled
+    const c = canvas(64, 64), soft = c.getContext("2d"), fade = soft.createRadialGradient(32, 32, 0, 32, 32, 32); [[0, 0.95], [0.25, 0.42], [0.6, 0.1], [1, 0]].forEach(([t, v]) => fade.addColorStop(t, `rgba(255,255,255,${v})`)); soft.fillStyle = "#000000"; soft.fillRect(0, 0, 64, 64); soft.fillStyle = fade; soft.fillRect(0, 0, 64, 64); const glow = new THREE.CanvasTexture(c); // used as transparency; faint colour on clear comes out speckled
     this.halos = halos.map(([at, size]) => { const h = new THREE.Sprite(new THREE.SpriteMaterial({ alphaMap: glow, color: GLOW, transparent: true, depthWrite: false, toneMapped: false })); h.position.copy(at); h.scale.setScalar(size); h.renderOrder = 8; this.clasps.add(h); return h; });
     this.lamps = shine.map((g) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: GLOW, transparent: true, toneMapped: false })); m.renderOrder = 8; this.clasps.add(m); return m; });
   }
 
   // pose.wreath: 1 she has them on, 2 and is somewhere else
   update(dt, time, pose) {
-    this.on += ((pose.wreath ? 1 : 0) - this.on) * (1 - Math.exp(-dt * 9)); this.level += ((pose.wreath === 2 ? 1 : 0) - this.level) * (1 - Math.exp(-dt * (pose.wreath === 2 ? 1.5 : 4)));
+    this.on += ((pose.wreath ? 1 : 0) - this.on) * gain(dt, 9); this.level += ((pose.wreath === 2 ? 1 : 0) - this.level) * gain(dt, pose.wreath === 2 ? 1.5 : 4);
     this.clasps.visible = this.on > 0.04; this.band.visible = this.level > 0.012;
     if (this.clasps.visible) {
       if (!this.parts) this.build();
-      const head = this.body.bone("head"); this.clasps.position.copy(head.getWorldPosition(new V3())); this.clasps.quaternion.copy(head.getWorldQuaternion(new THREE.Quaternion())); this.clasps.scale.set(1 + 0.22 * (1 - this.on), 1, 1 + 0.08 * (1 - this.on)); // they close in on her temples
+      const head = this.body.bone("head"); this.clasps.position.copy(position(head)); this.clasps.quaternion.copy(facing(head)); this.clasps.scale.set(1 + 0.22 * (1 - this.on), 1, 1 + 0.08 * (1 - this.on)); // they close in on her temples
       for (const m of this.parts) m.material.opacity = Math.min(1, this.on * 1.3); this.lamps.forEach((m, i) => { const power = 0.45 + 0.55 * this.level * (0.75 + 0.25 * Math.sin(time * 5 - i * 1.3)); m.material.opacity = this.on; m.material.color.set(GLOW).multiplyScalar(0.35 + 0.65 * power).lerp(WHITE, 0.14 * this.level * power); });
       for (const h of this.halos) h.material.opacity = 0.62 * this.on * (0.25 + 0.75 * this.level) * (0.85 + 0.15 * Math.sin(time * 5));
     }
     for (const d of this.dust) d.s.visible = this.band.visible; if (!this.band.visible) { this.at = null; return; }
     // It hangs around her head and follows it a little late.
-    const head = this.body.bone("head"), at = head.getWorldPosition(new V3()), turn = head.getWorldQuaternion(new THREE.Quaternion()), k = 1 - Math.exp(-dt * 9); if (!this.at) { this.at = at.clone(); this.turn.copy(turn); } this.at.lerp(at, k); this.turn.slerp(turn, k);
+    const head = this.body.bone("head"), at = position(head), turn = facing(head), k = gain(dt, 9); if (!this.at) { this.at = at.clone(); this.turn.copy(turn); } this.at.lerp(at, k); this.turn.slerp(turn, k);
     this.band.position.copy(new V3(0, BAND.up, 0).applyQuaternion(this.turn).add(this.at)); this.band.quaternion.copy(this.turn); this.band.scale.setScalar(0.94 + 0.06 * this.level);
     this.look.time.value = time; this.look.level.value = this.level; this.look.torn.value = (this.level < 0.8 && Math.sin(time * 47) * Math.sin(time * 19) > 0.2) || Math.sin(time * 1.3) * Math.sin(time * 3.7) > 0.93 ? 1 : 0; // like a bad picture as it comes and goes
     for (const d of this.dust) { const t = (d.from + time * 0.06) % 1; d.s.position.copy(new V3(Math.sin(d.a) * BAND.x * 1.06, BAND.up + (t - 0.5) * BAND.tall * 1.9, Math.cos(d.a) * BAND.z * 1.06).applyQuaternion(this.turn).add(this.at)); d.s.scale.setScalar(d.size); d.s.material.opacity = this.level * Math.sin(Math.PI * t) * 0.8; }

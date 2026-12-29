@@ -2,19 +2,18 @@
 // so the hips start, the chest and head follow and the hands arrive last.
 import * as THREE from "three";
 import { Rig } from "./rig.js";
+import { facing, position, gain } from "./shared.js";
 
 const V3 = THREE.Vector3, Quat = THREE.Quaternion;
-const IDENTITY = new Quat();
 const FINGERS = ["Index", "Middle", "Ring", "Little"], JOINTS = [["Proximal", 1.25], ["Intermediate", 1.6], ["Distal", 1.0]];
 const BALL = new V3(0, -0.092, 0.105); // from the ankle to the ball of the foot, which stays down when the heel lifts
 // Where her feet stand: right, ahead in metres and turned in radians. Flat and close together, unlike the model's.
 const FEET = { left: [0.086, 0.0, 0.36], right: [-0.088, 0.035, -0.16] };
+const FLATTER = 1.1; // her level mouth goes a little beyond its shape when she is cross; from 1.2 on its corners become fangs
 const LIDS = 0.18; // how far her lids hang when nothing moves her
-export const FACES = ["aa", "ih", "ou", "ee", "oh", "happy", "angry", "surprised", "blink", "think", "wink", "wince", "flat", "short"];
+const FACES = ["aa", "ih", "ou", "ee", "oh", "happy", "angry", "surprised", "blink", "think", "wink", "wince", "flat", "short"];
 
-export const turned = (x, y, z) => new Quat().setFromEuler(new THREE.Euler(x, y, z, "YXZ"));
-const position = (node) => node.getWorldPosition(new V3());
-const facing = (node) => node.getWorldQuaternion(new Quat());
+const turned = (x, y, z) => new Quat().setFromEuler(new THREE.Euler(x, y, z, "YXZ"));
 const mirror = (v, side) => new V3(side === "left" ? v[0] : -v[0], v[1], v[2]);
 
 function spring(hz, damping, start) { return { x: [...start], v: start.map(() => 0), goal: [...start], hz, damping }; }
@@ -83,10 +82,16 @@ class Shell {
 // The next step of a turn that has a way to go: quicker the longer it is, never faster than most, and always the short way round.
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // How a touch pushes her: speeds given to the head [down, turn, tilt], the spine [forward, turn, tilt] and the hips [aside, up, ahead].
+// Only the first three startle her, and her thigh a little: there also the shoulders [up], the hand on that side and the other one [outwards, up, ahead], and her
+// face. Anywhere else she hardly stirs.
 const SHOVES = {
-  hair: [[6, 0, 2.4], [2, 0, 0.7], [0, -0.5, 0]], face: [[-0.8, -6.5, 2], [0, -1.3, 0.4], [-0.08, 0, -0.1]], chest: [[2.2, 0, 0], [-3, -1.3, 0], [0, 0, -0.4]], back: [[-2.6, 0, 0], [2.6, 0.8, 0], [0, 0, -0.4]],
-  arm: [[0, 1.5, 0.8], [0, -3, 1.1], [-0.18, 0, 0]], hand: [[0.6, 0, 0.4], [0.3, -1.5, 0.4], [-0.06, 0, 0]], belly: [[1.6, 0, 0], [3.6, 0, 0.5], [0, -0.12, -0.5]], hips: [[1.2, 0, 0], [3, 0, 0], [0, 0.1, -0.65]],
-  deck: [[1, 0.8, 0], [0.8, -1, 0.8], [-0.3, 0, -0.1]], leg: [[1, 0, 0], [0.6, 0, 1.4], [-0.4, -0.18, 0]], foot: [[1.6, 0, 0], [1, 0, 0], [0, 0.35, 0]],
+  chest: [[2.8, 0, 0], [-3.8, -1.8, 0], [0, 0, -0.7], 2.6, [-0.7, 2.4, 0.9], [-0.7, 2.1, 0.9]], // shrinks back, shoulders and arms up
+  belly: [[3, 0, 0], [6, 0, 0.8], [0, -0.25, -1], 1.2, [-1, 0.6, 1.1], [-0.9, 0.5, 1]], // folds over it
+  hips: [[1.6, 0, 0], [4.6, 0, 0], [0, 0.4, -1.4], 1.6, [-1.1, 0.3, 0.7], [-1.1, 0.3, 0.7]], // leaps back from the hips
+  thigh: [[1.2, 0, 0], [3, 0.4, 0.5], [-0.25, 0.1, -0.8], 0.8, [-0.4, 0.1, 0.9], [-0.3, 0.2, 0.6]], // draws it back; it does not show in her face
+  hair: [[3, 0, 1.2], [1, 0, 0.3], [0, -0.25, 0]], face: [[-0.4, -3, 1], [0, -0.6, 0.2], [-0.04, 0, -0.05]], back: [[-1.2, 0, 0], [1.2, 0.4, 0], [0, 0, -0.2]],
+  shoulder: [[0, 0.8, 0.5], [0, -1.6, 0.5], [-0.08, 0, 0]], arm: [[0, 0.7, 0.4], [0, -1.4, 0.5], [-0.08, 0, 0]], hand: [[0.3, 0, 0.2], [0.15, -0.7, 0.2], [-0.03, 0, 0]], deck: [[0.5, 0.4, 0], [0.4, -0.5, 0.4], [-0.14, 0, -0.05]],
+  leg: [[0.5, 0, 0], [0.3, 0, 0.7], [-0.2, -0.09, 0]], foot: [[0.7, 0, 0], [0.5, 0, 0], [0, 0.14, 0]],
 };
 // Follows a goal without overshooting and without a jerk, however the goal jumps. s: { x, v }, quick: how fast, in radians a second
 function chase(s, goal, quick, dt) {
@@ -94,7 +99,7 @@ function chase(s, goal, quick, dt) {
 }
 const WRIST = 1.35; // how far a wrist bends, in radians
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const ease = (gap, dt, quick, most) => Math.max(-dt * most, Math.min(dt * most, wrap(gap) * (1 - Math.exp(-dt * quick))));
+const ease = (gap, dt, quick, most) => Math.max(-dt * most, Math.min(dt * most, wrap(gap) * gain(dt, quick)));
 
 // Rotation that turns the T-pose hand so its fingers point along one direction with the palm along another.
 function handTurn(side, fingers, palm) {
@@ -127,7 +132,7 @@ export class Body {
         at: null, elbow: spring(1.5, 1, [0.4, 0, -1]), curl: spring(2.2, 1, [0.4, 0.4, 0.4, 0.4, 0.2]), slow: new Quat(), turn: new Quat(),
       };
     }
-    this.air = 0; this.shake = { left: 0, right: 0 };
+    this.air = 0; this.shake = { left: 0, right: 0 }; this.steps = { left: 0, right: 0 }; this.raised = { left: 0, right: 0 }; this.started = 9;
     this.hair = [...(vrm.springBoneManager?.joints || [])].map((joint) => ({ joint, weight: joint.settings.gravityPower, down: joint.settings.gravityDir.clone() }));
     // From her right wrist to the filter of a cigarette between the first two fingers, in the T-pose.
     const joint = (name) => position(this.bone(name)).sub(position(this.bone("rightHand"))).applyQuaternion(facing(this.bone("rightHand")).invert());
@@ -139,6 +144,7 @@ export class Body {
     this.head = spring(1.55, 0.82, [0, 0, 0]); this.gaze = spring(5, 1, [0, 0]);
     this.along = spring(1.7, 1, [0, 0, 0, 0, 0]); // see goAlong()
     this.face = spring(2.6, 1, FACES.map(() => 0));
+    for (const bind of vrm.expressionManager.getExpression("flat")?.binds || []) bind.weight *= FLATTER;
     this.lookTarget = new THREE.Object3D();
     this.blinkAt = 1.5; this.sway = 1; this.saccade = [0, 0, 0]; this.chestLook = 0;
   }
@@ -241,17 +247,17 @@ export class Body {
 
   update(pose, dt, time, live) {
     const speed = pose.speed || 1, bone = (name) => this.bone(name);
-    this.sway += ((pose.sway ?? 1) - this.sway) * (1 - Math.exp(-dt * 2));
+    this.sway += ((pose.sway ?? 1) - this.sway) * gain(dt, 2);
     const shift = (Math.sin(time * 0.52) * 0.75 + Math.sin(time * 0.23 + 1) * 0.25) * this.sway;
     const breath = Math.sin(time * 1.65), drift = Math.sin(time * 0.31) * this.sway;
 
     // Floating: she leaves the floor, and her hair drifts upwards.
-    this.air += ((pose.float || 0) - this.air) * (1 - Math.exp(-dt * 1.6));
+    this.air += ((pose.float || 0) - this.air) * gain(dt, 1.6);
     this.height = this.air * (0.13 + Math.sin(time * 1.4) * 0.014);
     // The strand between her fingers goes with them.
-    const busy = ["left", "right"].find((side) => pose[side].fiddle), pinch = busy && this.bone(busy + "IndexDistal")?.getWorldPosition(new V3());
+    const busy = ["left", "right"].find((side) => pose[side].fiddle), pinch = busy && position(this.bone(busy + "IndexDistal"));
     for (const { joint, weight, down } of this.hair) {
-      const way = pinch && pinch.clone().sub(joint.bone.getWorldPosition(new V3())), near = way ? Math.max(0, 1 - way.length() / 0.12) : 0;
+      const way = pinch && pinch.clone().sub(position(joint.bone)), near = way ? Math.max(0, 1 - way.length() / 0.12) : 0;
       joint.settings.gravityPower = weight - this.air * 0.3 + near * 0.9; joint.settings.gravityDir.copy(near ? down.clone().lerp(way.normalize(), Math.min(1, near * 1.6)).normalize() : down);
     }
     const hips = follow(this.hips, pose.hips, dt, speed), lean = follow(this.lean, pose.turn, dt, speed);
@@ -259,7 +265,7 @@ export class Body {
     bone("hips").position.set(this.home.x + hips[0] + shift * 0.012, this.home.y + this.height + hips[1] - 0.007 - Math.abs(shift) * 0.002, this.home.z + hips[2] + drift * 0.004);
     bone("hips").quaternion.copy(this.stand.hips).premultiply(turned(lean[0], lean[1] + drift * 0.03, lean[2] + shift * 0.022));
     const bendBack = (name, share, x, y, z) => bone(name).quaternion.copy(this.stand[name]).multiply(turned(spine[0] * share + x, spine[1] * share + y, spine[2] * share + z));
-    this.chestLook += (live.look[0] * (pose.follow ?? 1) - this.chestLook) * (1 - Math.exp(-dt * 5)); // her chest turns with her head, never alone
+    this.chestLook += (live.look[0] * (pose.follow ?? 1) - this.chestLook) * gain(dt, 5); // her chest turns with her head, never alone
     bendBack("spine", 0.42, breath * 0.004, 0, -shift * 0.012);
     bendBack("chest", 0.38, -breath * 0.011 + along[0] * 0.6, drift * 0.02 + this.chestLook * 0.05 + along[1] * 0.6, -shift * 0.014 + along[2] * 0.6);
     bendBack("upperChest", 0.2, -breath * 0.008 + along[0] * 0.4, along[1] * 0.4, along[2] * 0.4);
@@ -283,11 +289,12 @@ export class Body {
   // foot: up, out, ahead in metres, heel lift and turn in radians, and how far the knee points outwards.
   stepFeet(pose, dt, time, speed) {
     for (const side of ["left", "right"]) {
-      this.shake[side] += ((pose.jiggle === side ? 1 : 0) - this.shake[side]) * (1 - Math.exp(-dt * 7));
+      this.shake[side] += ((pose.jiggle === side ? 1 : 0) - this.shake[side]) * gain(dt, 7);
       const f = follow(this.legs[side], pose[side + "Foot"], dt, speed), foot = this.bone(side + "Foot"), rest = this.feet[side];
-      const turn = turned(0, side === "left" ? f[4] : -f[4], 0).multiply(rest.turn), step = Math.hypot(this.legs[side].v[1], this.legs[side].v[2]); // a foot that moves over leaves the floor
+      const turn = turned(0, side === "left" ? f[4] : -f[4], 0).multiply(rest.turn), pace = this.steps[side] += (Math.hypot(this.legs[side].v[1], this.legs[side].v[2]) - this.steps[side]) * gain(dt, 16), step = pace * (1 - smooth(0.02, 0.12, f[0])); // a foot that moves over leaves the floor, but not in one picture: her knee, nearly straight, would jump. One in the air has left it already
       const heel = Math.max(0, f[3]) + Math.min(0.3, step * 1.1) + this.air * 0.95 + 0.11 * this.shake[side] * (1 + Math.sin(time * 22)), tipped = turn.clone().multiply(turned(heel, 0, 0));
-      const at = new V3(0, this.height, 0).add(rest.at).add(mirror([f[1], f[0] + Math.max(Math.min(0.03, step * 0.09), 0.02 * smooth(0.012, 0.06, step)), f[2]], side)); // even a slow one is a small step, not a slide
+      this.raised[side] += (Math.max(Math.min(0.03, step * 0.09), 0.02 * smooth(0.012, 0.06, step)) - this.raised[side]) * gain(dt, 12); // even a slow one is a small step, not a slide
+      const at = new V3(0, this.height, 0).add(rest.at).add(mirror([f[1], f[0] + this.raised[side], f[2]], side));
       at.add(BALL.clone().applyQuaternion(turn)).sub(BALL.clone().applyQuaternion(tipped));
       for (const part of ["UpperLeg", "LowerLeg"]) this.bone(side + part).quaternion.copy(this.stand[side + part]);
       this.bone(side + "UpperLeg").updateWorldMatrix(true, true);
@@ -305,7 +312,7 @@ export class Body {
     const lookX = pose.look[0] + live.look[0] * share, lookY = pose.look[1] + live.look[1] * share;
     const nod = live.talk * (Math.sin(time * 2.1) * 0.018 + live.voice * 0.035);
     const h = follow(this.head, [pose.head[0] + live.faceDown - lookY * 0.5, pose.head[1] + lookX * 0.55, pose.head[2]], dt, speed);
-    const along = this.along.x, wanted = turned(h[0] + nod + Math.sin(time * 0.47) * 0.008 + along[0] * 0.7, h[1] + live.talk * Math.sin(time * 1.3) * 0.02 + along[1] * 0.6, h[2] - 0.035 + Math.sin(time * 0.6) * 0.018 + along[2] * 0.7);
+    const along = this.along.x, wanted = turned(h[0] + nod + Math.sin(time * 0.47) * 0.008 + along[0] * 0.7, h[1] + live.talk * Math.sin(time * 1.3) * 0.02 + along[1] * 0.6, h[2] + Math.sin(time * 0.6) * 0.018 + along[2] * 0.7);
     const head = this.bone("head"), neck = this.bone("neck"), below = facing(neck.parent);
     neck.quaternion.copy(below.clone().invert().multiply(below.clone().slerp(wanted, 0.5)));
     neck.updateWorldMatrix(false, true);
@@ -325,7 +332,7 @@ export class Body {
     const from = p.from === "knee" ? side + "LowerLeg" : p.from, around = this.turnOf(from), phase = side === "left" ? 1.7 : 0;
     // A cigarette goes between her lips, at a corner of her mouth; the mouth of a bottle is set on them, in the middle.
     const mouth = this.character.mouth, onLips = this.character.lips || [0, mouth[1] - 0.004, mouth[2] + 0.014];
-    const goal = position(this.bone(from)).add((p.hold ? new V3(...(p.hold === "bottle" ? onLips : mouth)) : mirror(p.at, side)).applyQuaternion(around));
+    const goal = position(this.bone(from)).add((p.hold ? ((m) => new V3(side === "left" ? -m[0] : m[0], m[1], m[2]))(p.hold === "bottle" ? onLips : mouth) : mirror(p.at, side)).applyQuaternion(around));
     if (p.work) goal.add(new V3(Math.sin(time * 1.9 + phase) * 0.018, Math.sin(time * 3.1 + phase * 2) * 0.012, Math.sin(time * 2.3 + phase) * 0.01).multiplyScalar(p.work));
     if (p.path) goal.add(new V3(Math.sin(time * p.path[2]) * p.path[0], Math.cos(time * p.path[2]) * p.path[1], 0)); // goes round, or to and fro
     if (p.heart) goal.add(heart(0, h.own ??= byHand())); else h.begun = h.asked = h.heart = h.own = undefined; // she draws a heart, from its dip
@@ -338,7 +345,8 @@ export class Body {
     } else if (p.hold) {
       // The way there is laid out for the hand as it will be turned in the end; turning on the way it would make the goal wander.
       const far = h.at ? smooth(0.02, 0.09, h.hold ?? 1) : 0, turn = h.turn.clone().slerp(around.clone().multiply(handTurn(side, p.fingers, p.palm)), far);
-      goal.sub((p.hold === "bottle" ? this.bottle.mouth : this.filter).clone().applyQuaternion(turn)); h.hold = h.at ? goal.clone().sub(base).distanceTo(new V3(...h.at.x)) : 1;
+      const held = (p.hold === "bottle" ? this.bottle.mouth : this.filter).clone().multiply(new V3(side === "left" ? -1 : 1, 1, 1));
+      goal.sub(held.clone().applyQuaternion(turn)); h.hold = h.at ? goal.clone().sub(base).distanceTo(new V3(...h.at.x)) : 1;
     }
     goal.sub(base);
     if (!pose.wire) { // an arm does not reach far out to her side
@@ -372,13 +380,16 @@ export class Body {
     // Past the shoulder the hand swings around in front of it. Straight past it the arm would fold up and the elbow whirl around.
     const reach = at.clone().sub(top), near = p.hold || p.stay ? 0.12 : 0.2, least = h.least = (h.least ?? near) + Math.max(-dt * 0.3, Math.min(dt * 0.12, near - (h.least ?? near))) * speed; // changes slowly, or the hand would be thrown
     if (reach.length() < least) at.copy(top).add(reach.add(mirror([0.03, 0, 0.11], side).applyQuaternion(body).multiplyScalar(1 - reach.length() / least)).setLength(least));
-    const touches = !!(p.hold || p.stay); h.apart = Math.max(0, Math.min(1, (h.apart ?? (touches ? 0 : 1)) + dt * (touches ? -3.5 : 1.6) * speed)); // neither is a hand that leaves her head thrown off it
-    const rests = p.rests && last.distanceTo(new V3(...h.at.x)) < 0.06, clear = this.escape(at, rests ? 0.016 : 0.03, side, h.apart); // it is laid on her when it is there, not on the way
+    // A hand that is to touch her head may do so once it is nearly there, and one that rests on her is laid on her there; on the way both keep off.
+    // All of it changes little by little with the way that is left: where it was switched at a line, the hand trembled on that line.
+    const left = last.distanceTo(new V3(...h.at.x)), apart = p.hold || p.stay ? smooth(0.06, 0.14, left) : 1; h.apart ??= apart;
+    h.apart += Math.max(-dt * 3.5 * speed, Math.min(dt * 1.6 * speed, apart - h.apart)); // neither is a hand that leaves her head thrown off it
+    const rests = p.rests ? 1 - smooth(0.015, 0.06, left) : 0, gap = (on, off) => off + (on - off) * rests, far = 0.012 * smooth(0.04, 0.12, left), clear = this.escape(at, gap(0.016, 0.03), side, h.apart);
     if (clear) at.add(clear);
     at.sub(base); h.eased ||= { x: at.clone(), v: new V3() }; chase(h.eased, at, 30 * speed, dt); // the way around her may change sides at once, the hand may not
     at.copy(h.eased.x).add(base);
     // Once the bottle is at her lips it stays there while it is tilted; the hand goes round its mouth without a delay.
-    const lips = last.clone().add(base); h.kiss = p.hold === "bottle" && (h.kiss > 0 || at.distanceTo(lips) < 0.025) ? Math.min(1, (h.kiss || 0) + dt * 5) : 0; at.lerp(lips, h.kiss);
+    const lips = last.clone().add(base); h.kiss = p.hold === "bottle" && (h.kiss > 0 || at.distanceTo(lips) < 0.045) ? Math.min(1, (h.kiss || 0) + dt * 3) : 0; at.lerp(lips, h.kiss * h.kiss * (3 - 2 * h.kiss)); // drawn to them softly over the last centimetres, not with a jerk
     if (h.kiss === 1) { h.at = spring(1.3, 0.8, last.toArray()); h.eased.x.copy(last); h.eased.v.set(0, 0, 0); } // from here it goes on when the bottle leaves them
     // Where the elbow points is given for the hand at its place. On the way there it turns along with the arm, as if the arm went by her front;
     // the same direction all the way would lie on the other side of the arm for a while, and the elbow would go over the top.
@@ -390,7 +401,7 @@ export class Body {
     // so, but nothing else of her: there only the elbow makes room.
     const tips = (h.tips || [[0.07, 0, 0], [0.13, 0, 0]].map(([x]) => new V3(side === "left" ? x : -x, 0, 0))).map((t) => t.clone().applyQuaternion(h.turn));
     for (let n = 0; n < 10; n++) {
-      const fore = [[arm.joint.clone().lerp(arm.end, 0.7), 0.036], [arm.joint.clone().lerp(arm.end, 0.35), 0.042]], parts = [[arm.end, rests ? 0.016 : 0.03], ...tips.map((t) => [arm.end.clone().add(t), rests ? 0.002 : 0.014]), ...fore];
+      const fore = [[arm.joint.clone().lerp(arm.end, 0.7), 0.036], [arm.joint.clone().lerp(arm.end, 0.35), 0.042]], parts = [[arm.end, gap(0.016, 0.03)], ...tips.map((t) => [arm.end.clone().add(t), gap(0.002, 0.014 + far)]), ...(h.thumb ? [[arm.end.clone().add(h.thumb.clone().applyQuaternion(h.turn)), -0.008]] : []), ...fore]; // the outlines are a little wide: held off like a finger, the thumb would keep a resting hand away from her
       const furthest = (list, but) => list.map(([q, gap]) => this.escape(q, gap, side, but)).reduce((x, y) => (y && (!x || y.length() > x.length()) ? y : x), null);
       const push = furthest(parts, h.apart), aside = h.apart < 1 && furthest(fore, 1), bump = this.escape(arm.joint, 0.045, side);
       if (!push && !aside && !bump) break;
@@ -418,27 +429,29 @@ export class Body {
       h.wound = twist; twist *= 0.6;
     } else h.wound = undefined;
     // On a long way the hand first goes along with the forearm. With the pose it will have at the end, its wrist would be bent back as long as the arm hangs.
-    const carries = p.hold || pose.bottle || pose.cigarette || pose.wire || pose.cube || pose.globe || pose.duck === side || pose.pen === side, way = last.distanceTo(new V3(...h.at.x));
-    const goalThere = carries ? 1 : 1 - 0.8 * smooth(0.1, 0.3, way); h.there = h.there === undefined ? goalThere : h.there + (goalThere - h.there) * (1 - Math.exp(-dt * 14)); twist *= h.there;
+    const carries = p.hold || pose.bottle || pose.cigarette || pose.wire || pose.cube || pose.globe || pose.duck === side || pose.pen === side || pose.spinner === side || pose.lighter === side, way = last.distanceTo(new V3(...h.at.x));
+    const goalThere = carries ? 1 : 1 - 0.8 * smooth(0.1, 0.3, way); h.there = h.there === undefined ? goalThere : h.there + (goalThere - h.there) * gain(dt, 14); twist *= h.there;
     // The forearm turns with the hand, more than half of the way, as a real one does, and turns back as slowly.
-    h.twist = h.twist === undefined ? twist : h.twist + Math.max(-dt * speed * 5, Math.min(dt * speed * 5, (twist - h.twist) * (1 - Math.exp(-dt * speed * 7)))); // not the shorter way round: a forearm has to turn back the way it came
+    h.twist = h.twist === undefined ? twist : h.twist + Math.max(-dt * speed * 5, Math.min(dt * speed * 5, (twist - h.twist) * gain(dt, speed * 7))); // not the shorter way round: a forearm has to turn back the way it came
     lower.quaternion.multiply(turned(h.twist, 0, 0)); lower.updateWorldMatrix(false, true); along = facing(lower);
     if (p.fingers) {
       const angle = along.angleTo(wanted); // a wrist does not bend further than this
       if (angle > WRIST) wanted = along.clone().slerp(wanted, WRIST / angle);
       if (h.there < 1) wanted = along.clone().slerp(wanted, h.there);
     } else wanted = along.clone();
-    const quick = 1 - Math.exp(-dt * 11 * speed);
+    const quick = gain(dt, 11 * speed);
     h.slow.slerp(wanted, quick); h.turn.slerp(h.slow, quick);
     const bent = along.angleTo(h.turn); if (bent > WRIST) h.turn.copy(along.clone().slerp(h.turn, WRIST / bent)); // on the way too, when the arm is quicker than the hand
     hand.quaternion.copy(along.invert().multiply(h.turn));
     hand.updateWorldMatrix(false, true);
 
     const curl = Array.isArray(p.curl) ? p.curl : [p.curl * 0.8, p.curl, p.curl * 1.12, p.curl * 1.25];
-    const ease = 1 - Math.exp(-dt * 9); h.taps = (h.taps ?? 0) + ((p.typing || 0) - (h.taps ?? 0)) * ease; h.rolls = (h.rolls ?? 0) + ((p.fiddle || 0) - (h.rolls ?? 0)) * ease; // typing and rolling a strand begin and end gradually
+    const ease = gain(dt, 9); h.taps = (h.taps ?? 0) + ((p.typing || 0) - (h.taps ?? 0)) * ease; h.rolls = (h.rolls ?? 0) + ((p.fiddle || 0) - (h.rolls ?? 0)) * ease; // typing and rolling a strand begin and end gradually
     const c = [...follow(h.curl, [...curl, p.thumb ?? 0.3], dt, speed)], sign = side === "left" ? -1 : 1;
+    h.strokes ||= []; // how far down each finger is that types, 0 to 1, for the keys under it
     FINGERS.forEach((finger, i) => {
-      const tap = Math.max(0, Math.sin(time * 13 + i * 2.1 + phase * 3)) * 0.22 * h.taps + Math.sin(time * 6.2 + i * 0.9) * (i < 2 ? 0.17 : 0.07) * h.rolls + Math.sin(time * 0.9 + i * 0.5 + phase) * 0.025 * Math.max(0, 1 - h.taps - h.rolls);
+      const stroke = Math.max(0, Math.sin(time * 13 + i * 2.1 + phase * 3)) * h.taps; h.strokes[i] = stroke;
+      const tap = stroke * 0.22 + Math.sin(time * 6.2 + i * 0.9) * (i < 2 ? 0.17 : 0.07) * h.rolls + Math.sin(time * 0.9 + i * 0.5 + phase) * 0.025 * Math.max(0, 1 - h.taps - h.rolls);
       for (const [part, amount] of JOINTS) this.bone(side + finger + part)?.quaternion.copy(turned(0, 0, sign * amount * Math.max(0, c[i] + tap)));
     });
     c[4] = Math.max(0, c[4] - Math.sin(time * 6.2 + 0.4) * 0.2 * h.rolls); // rubs against the first finger
@@ -447,8 +460,9 @@ export class Body {
     this.bone(side + "ThumbDistal")?.quaternion.copy(turned(0, -sign * 0.7 * c[4], 0));
     // Where her fingertips are now, seen from the hand, to keep them out of her in the next picture.
     hand.updateWorldMatrix(false, true); const wrist = position(hand), own = facing(hand).invert(), local = (q) => q.sub(wrist).applyQuaternion(own);
-    h.tips = [["Middle", 0.8], ["Index", 0.8], ["Little", 0.8]].flatMap(([finger, more]) => { const last = this.bone(side + finger + "Distal"), before = this.bone(side + finger + "Intermediate"); if (!last || !before) return []; const q = position(last); return [local(q.clone().add(q.clone().sub(position(before)).multiplyScalar(more)))]; });
+    h.tips = [["Middle", 0.8], ["Index", 0.8], ["Ring", 0.8], ["Little", 0.8]].flatMap(([finger, more]) => { const last = this.bone(side + finger + "Distal"), before = this.bone(side + finger + "Intermediate"); if (!last || !before) return []; const q = position(last); return [local(q.clone().add(q.clone().sub(position(before)).multiplyScalar(more)))]; });
     const knuckle = this.bone(side + "MiddleProximal"); if (knuckle) h.tips.push(local(position(knuckle))); if (!h.tips.length) h.tips = null;
+    const thumb = this.bone(side + "ThumbDistal"); h.thumb = thumb && local(position(thumb).multiplyScalar(1.8).addScaledVector(position(this.bone(side + "ThumbProximal")), -0.8));
   }
 
   // A touch: the part gives way at once and the rest swings after it. side: 1 on the viewer's right
@@ -459,9 +473,15 @@ export class Body {
     add(this.spine, 0, k(-y * 3, 0.3), 1); add(this.hips, 1, k(-y * 0.7, 0.05), 0.18); add(this.shrug, 0, k(y * 3, 0.3), 1); add(this.shrug, 1, k(y * 3, 0.3), 1);
   }
 
-  shove(part, side, behind) {
-    const [head, spine, hips] = SHOVES[part] || SHOVES.chest, back = behind ? -1 : 1, turn = [1, side, side];
-    head.forEach((v, i) => { this.head.v[i] += 0.6 * v * turn[i]; }); spine.forEach((v, i) => { this.spine.v[i] += 0.6 * v * turn[i]; }); hips.forEach((v, i) => { this.hips.v[i] += 0.6 * v * [side, 1, back][i]; });
+  shove(part, side, behind, much = 1) { // much: less for one that no longer startles her
+    const [head, spine, hips, shrug, near, far] = SHOVES[part] || SHOVES.chest, back = behind ? -1 : 1, turn = [1, side, side];
+    head.forEach((v, i) => { this.head.v[i] += 0.6 * much * v * turn[i]; }); spine.forEach((v, i) => { this.spine.v[i] += 0.6 * much * v * turn[i]; }); hips.forEach((v, i) => { this.hips.v[i] += 0.6 * much * v * [side, 1, back][i]; });
+    if (!shrug) return;
+    if (part !== "thigh") { this.started = 0; this.startled = much; } for (const i of [0, 1]) this.shrug.v[i] = Math.min(3, this.shrug.v[i] + much * shrug);
+    for (const [name, out] of [["left", 1], ["right", -1]]) {
+      const v = this.hands[name].at?.v; if (!v) continue; // clicked many times in a row, they would fly off
+      (out === side ? near : far).forEach((x, i) => { v[i] = Math.max(-2.6, Math.min(2.6, v[i] + much * x * [out, 1, 1][i])); });
+    }
   }
 
   // For checking: how far the upper arm is rolled about its own length, and the forearm twisted, in degrees.
@@ -496,14 +516,18 @@ export class Body {
     if (time > this.blinkAt + 0.19) this.blinkAt = time + (Math.random() < 0.18 ? 0.12 : 1.8 + Math.random() * 3.6);
     const lid = time > this.blinkAt ? Math.sin(Math.PI * Math.min(1, (time - this.blinkAt) / 0.19)) ** 0.8 : 0;
     const manager = this.vrm.expressionManager, value = Object.fromEntries(FACES.map((name, i) => [name, f[i] + (live.mouth[name] || 0)]));
-    value.blink = value.wink > 0.1 || (value.wince > 0.1 && manager.getExpression("wince")) ? value.blink * Math.max(0, 1 - 2 * Math.max(value.wink, value.wince)) : Math.max(value.blink, lid, LIDS * Math.max(0, 1 - 3 * value.surprised));
-    // Her drawn mouth smiles a little, and more the further her head is bowed, because its corners lie further back than its middle.
+    // Startled, her eyes fly open at once, whatever face she makes, and then that face comes back.
+    this.started += dt; const start = (this.startled || 0) * Math.min(1, this.started / 0.07) * (1 - smooth(0.4, 0.8, this.started));
+    for (const name of ["happy", "angry", "blink", "think", "wink", "wince"]) value[name] *= 1 - start; value.surprised = Math.max(value.surprised, start); value.oh = Math.max(value.oh, 0.5 * start);
+    value.blink = value.wink > 0.1 || (value.wince > 0.1 && manager.getExpression("wince")) ? value.blink * Math.max(0, 1 - 2 * Math.max(value.wink, value.wince)) : Math.max(value.blink, lid * (1 - start), LIDS * Math.max(0, 1 - 3 * value.surprised));
+    // Her drawn mouth smiles a little, and more the further her head is bowed or raised: seen in her window, its corners go up.
     // So it is held level as it is seen, but not all the way when she bows deeply: then it looked like another face. A smile has to be asked for.
     const ahead = new V3(0, 0, 1).applyQuaternion(facing(this.bone("head"))), bowed = Math.asin(Math.max(-1, Math.min(1, -ahead.y)));
-    value.flat = Math.max(0.62, Math.min(0.9, 0.74 + 1.05 * (bowed - 0.14))) * Math.max(0, 1 - value.happy / 0.3) * (1 - Math.min(1, value.wince));
+    const usual = Math.min(1.06, Math.max(0.62, Math.min(0.9, 0.74 + 1.05 * (bowed - 0.14))) + 3 * Math.max(0, 0.05 - bowed)) * Math.max(0, 1 - value.happy / 0.3) * (1 - Math.min(1, value.wince));
+    value.flat = usual + (FLATTER - usual) * Math.min(1, value.flat); // asked for, it does not smile at all
     value.short = Math.max(0, Math.min(0.7, 2.2 * (bowed - 0.12))); // seen from above, her chin would look long
     if (!manager.getExpression("think")) { value.angry += value.think * 0.35; value.ou += value.think * 0.3; } // only Lucy's model has a pondering face, and a wince
     if (!manager.getExpression("wince")) { value.blink = Math.min(1, value.blink + value.wince); value.angry += value.wince * 0.6; value.ee += value.wince * 0.4; }
-    for (const name of FACES) manager.setValue(name === "wink" ? "blinkLeft" : name, Math.max(0, Math.min(1, live.fixed[name] ?? value[name])));
+    for (const name of FACES) manager.setValue(name === "wink" ? "blinkLeft" : name, Math.max(0, Math.min(1, (live.fixed[name] ?? value[name]) / (name === "flat" ? FLATTER : 1))));
   }
 }

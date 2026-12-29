@@ -1,13 +1,14 @@
 // The error as a red window beside her, and the shot that breaks it to pieces.
 import * as THREE from "three";
 import { Sparks } from "./sparks.js";
+import { canvas, gain } from "../shared.js";
 
 const V3 = THREE.Vector3, W = 384, H = 200, WIDE = 0.2, HIGH = 0.104, AT = new V3(-0.225, 1.735, 0.26), COLUMNS = 7, ROWS = 4;
 
 export class Target {
   constructor(scene, body) {
     this.body = body; this.level = 0; this.age = 9; this.sparks = new Sparks(scene); this.sparks.arcs.scale.set(0.2, 0.2, 1);
-    const c = Object.assign(document.createElement("canvas"), { width: W, height: H }), g = c.getContext("2d");
+    const c = canvas(W, H), g = c.getContext("2d");
     g.fillStyle = "rgba(60,4,12,.86)"; g.fillRect(0, 0, W, H); g.fillStyle = "#ff3347"; g.fillRect(0, 0, W, 40); g.strokeStyle = "#ff3347"; g.lineWidth = 6; g.strokeRect(3, 3, W - 6, H - 6);
     g.font = "bold 25px ui-monospace, Menlo, monospace"; g.fillStyle = "#2a0208"; g.fillText("ERROR", 16, 29); g.fillText("×", W - 32, 29); g.font = "bold 58px ui-monospace, Menlo, monospace"; g.fillStyle = "#ff6a78"; g.textAlign = "center"; g.fillText("exit 1", W / 2, 116); g.fillStyle = "rgba(255,106,120,.6)"; for (let i = 0; i < 3; i++) g.fillRect(60, 142 + i * 15, 264 - i * 58, 6);
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
@@ -22,7 +23,7 @@ export class Target {
   // pose.target: it hangs there; pose.shot: it is hit
   update(dt, time, pose) {
     if (pose.shot && !this.hit && this.level > 0.3) { this.age = 0; this.sparks.burst(AT); } this.hit = !!pose.shot; this.sparks.update(dt); this.age += dt;
-    const broken = this.age < 0.95; this.level += ((pose.target && !broken ? 1 : 0) - this.level) * (1 - Math.exp(-dt * 10)); if (broken) this.level = this.age > 0.9 ? 0 : 1;
+    const broken = this.age < 0.95; this.level += ((pose.target && !broken ? 1 : 0) - this.level) * gain(dt, 10); if (broken) this.level = this.age > 0.9 ? 0 : 1;
     this.mesh.visible = this.level > 0.02; if (!this.mesh.visible) return;
     const { uv, position } = this.mesh.geometry.attributes, t = broken ? this.age : 0, kick = Math.exp(-t * 2.2), far = (1 - kick) / 2.2, spin = new V3();
     for (let n = 0; n < this.way.length; n++) {

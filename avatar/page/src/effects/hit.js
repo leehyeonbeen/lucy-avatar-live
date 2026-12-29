@@ -1,12 +1,13 @@
 // Where a finger touches her: some short strokes that fly apart, as in a comic.
 import * as THREE from "three";
+import { canvas } from "../shared.js";
 
 const STROKES = 7, TIME = 0.28;
 
 export class Hit {
   constructor(scene) {
     this.age = 9; this.size = 1;
-    const c = Object.assign(document.createElement("canvas"), { width: 64, height: 16 }), g = c.getContext("2d"); g.fillStyle = "#ffffff"; g.beginPath(); g.moveTo(0, 8); g.quadraticCurveTo(40, 0, 64, 8); g.quadraticCurveTo(40, 16, 0, 8); g.fill();
+    const c = canvas(64, 16), g = c.getContext("2d"); g.fillStyle = "#ffffff"; g.beginPath(); g.moveTo(0, 8); g.quadraticCurveTo(40, 0, 64, 8); g.quadraticCurveTo(40, 16, 0, 8); g.fill();
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
     this.strokes = Array.from({ length: STROKES }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); s.renderOrder = 21; s.visible = false; scene.add(s); return s; });
     this.at = new THREE.Vector3(); this.turn = 0;

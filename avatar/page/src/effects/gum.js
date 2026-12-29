@@ -1,5 +1,6 @@
 // Chewing gum: a bubble grows at her lips and bursts.
 import * as THREE from "three";
+import { facing, position, gain } from "../shared.js";
 
 const V3 = THREE.Vector3;
 
@@ -14,13 +15,13 @@ export class Gum {
 
   // pose.gum: how large the bubble becomes, in metres, or "pop"
   update(dt, time, pose) {
-    const head = this.body.bone("head"), turn = head.getWorldQuaternion(new THREE.Quaternion()), ahead = new V3(0, -0.08, 1).normalize().applyQuaternion(turn), lips = new V3(...this.body.character.mouth).applyQuaternion(turn).add(head.getWorldPosition(new V3()));
+    const head = this.body.bone("head"), turn = facing(head), ahead = new V3(0, -0.08, 1).normalize().applyQuaternion(turn), lips = new V3(...this.body.character.mouth).applyQuaternion(turn).add(position(head));
     if (pose.gum === "pop" && this.size > 0.006) {
       const middle = lips.clone().addScaledVector(ahead, this.size); this.age = 0;
       for (const [i, b] of this.bits.entries()) { const a = (i / this.bits.length) * 6.28 + Math.random() * 0.5; b.v.set(Math.cos(a), Math.sin(a), 0.4).multiplyScalar(0.25 + Math.random() * 0.2); b.m.position.copy(middle).addScaledVector(b.v, 0.07); b.size = this.size * (0.1 + Math.random() * 0.14); }
       this.size = 0;
     }
-    const goal = +pose.gum || 0; this.size += (goal - this.size) * (1 - Math.exp(-dt * (goal > this.size ? 1.5 : 9))); this.group.visible = this.size > 0.003;
+    const goal = +pose.gum || 0; this.size += (goal - this.size) * gain(dt, goal > this.size ? 1.5 : 9); this.group.visible = this.size > 0.003;
     const wobble = 0.03 * Math.sin(time * 9) * Math.min(1, this.size / 0.03);
     this.group.position.copy(lips).addScaledVector(ahead, this.size * 0.93); this.group.quaternion.copy(turn); this.group.scale.set(this.size * (1 + wobble), this.size * (1 - wobble), this.size);
     this.age += dt;

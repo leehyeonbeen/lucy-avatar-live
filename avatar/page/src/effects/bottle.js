@@ -1,5 +1,6 @@
 // A bottle of water in her right hand.
 import * as THREE from "three";
+import { facing, position, gain } from "../shared.js";
 
 const V3 = THREE.Vector3;
 
@@ -18,12 +19,12 @@ export class Bottle {
 
   update(dt, time, pose) {
     if (pose.bottle && this.level < 0.05) this.full = 1;
-    this.level += ((pose.bottle ? 1 : 0) - this.level) * (1 - Math.exp(-dt * 9)); this.group.visible = this.level > 0.04;
+    this.level += ((pose.bottle ? 1 : 0) - this.level) * gain(dt, 9); this.group.visible = this.level > 0.04;
     if (!this.group.visible) return;
-    const hand = this.body.bone("rightHand"), turn = hand.getWorldQuaternion(new THREE.Quaternion());
-    if (pose.right.hold && pose.gulp) this.full = Math.max(0.3, this.full - dt * 0.12);
+    const side = pose.mirror ? "left" : "right", hand = this.body.bone(side + "Hand"), turn = facing(hand);
+    if (pose[side].hold && pose.gulp) this.full = Math.max(0.3, this.full - dt * 0.12);
     this.water.scale.y = this.full; this.water.position.y = -0.086 + 0.05 * this.full;
-    this.group.position.copy(new V3(...this.body.bottle.palm).applyQuaternion(turn).add(hand.getWorldPosition(new V3())));
+    this.group.position.copy(new V3(...this.body.bottle.palm).multiply(new V3(pose.mirror ? -1 : 1, 1, 1)).applyQuaternion(turn).add(position(hand)));
     this.group.quaternion.setFromUnitVectors(new V3(0, 1, 0), new V3(0, 0, 1).applyQuaternion(turn)); this.group.scale.setScalar(this.level);
   }
 }

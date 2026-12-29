@@ -6,13 +6,15 @@ Reads one JSON command per line from stdin and exits when stdin closes:
   {"do": "read", "text": ...}   read a text, after any being read; with "note": true it is not the
                                 reply yet, so Talk keeps waiting, and it is left out if another text
                                 comes before it is heard
+  {"do": "remark", "text": ...} say a few words at once, or not at all if they would come late
   {"do": "stop"}                stop reading
   {"do": "talk"} / {"do": "quiet"}   start / end listening
   {"do": "done"}                there is nothing to read, so listen again
-Writes {"status": ...}, {"begun": true} as a text is first heard or left out, {"caption": sentence} as each sentence is, {"hearing": text so far} and {"said": whole turn}
-lines to stdout.
+  {"do": "speed", "value": N}   how fast she speaks from the next sentence on, 0.8 to 1.2
+  {"do": "models", "english": B, "korean": B}   which voice models are in memory; at the start only English
+Writes {"status": ...}, {"begun": true} as a text is first heard or left out, {"caption": sentence} as each sentence is, {"hearing": text so far},
+{"said": whole turn}, {"lip": level, "wide": ..., "round": ...} while she speaks and {"error": text} lines to stdout.
 """
-import base64
 import collections
 import json
 import os
@@ -23,78 +25,12 @@ import sys
 import tempfile
 import threading
 import time
-import urllib.request
 import wave
 
 import numpy as np
 
 import speak
 
-
-class Hikari:
-    """Optional Hikari desktop stage bridge. Falls back to ffplay when it is off."""
-
-    url = "http://127.0.0.1:8766"
-
-    @classmethod
-    def post(cls, path, payload, timeout=0.5):
-        request = urllib.request.Request(
-            cls.url + path,
-            data=json.dumps(payload).encode(),
-            headers={"content-type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
-                return response.status == 200
-        except Exception:
-            return False
-
-    @classmethod
-    def up(cls):
-        return cls.post("/ping", {}, timeout=0.2)
-
-
-class HikariPlayer:
-    """Streams TTS pieces to the Hikari WebAudio player instead of ffplay."""
-
-    def __init__(self, text):
-        self.text = text
-        self.seq = 0
-        self.started = 0.0
-        self.total = 0.0
-        self.cancelled = threading.Event()
-        self.sent = False
-
-    def play(self, audio):
-        if self.started == 0.0:
-            self.started = time.monotonic()
-        pcm = (np.clip(audio, -1.0, 1.0) * 32767).astype("<i2").tobytes()
-        duration = len(audio) / speak.RATE
-        if not Hikari.post("/chunk", {
-            "seq": self.seq,
-            "sampleRate": speak.RATE,
-            "pcm": base64.b64encode(pcm).decode(),
-            "text": self.text,
-            "durationMs": round(duration * 1000),
-        }, timeout=1.0):
-            raise BrokenPipeError("Hikari bridge unavailable")
-        self.seq += 1
-        self.total += duration
-        self.sent = True
-
-    def finish(self):
-        if self.sent:
-            Hikari.post("/turn/end", {})
-        if self.started:
-            remaining = self.total - (time.monotonic() - self.started)
-            if remaining > 0:
-                self.cancelled.wait(remaining)
-
-    def cancel(self):
-        self.cancelled.set()
-        if self.sent:
-            Hikari.post("/barge_in", {})
 
 # The last things said, newest last, to find out afterwards why one sounded wrong.
 SPOKEN, KEEP = os.path.join(os.environ["VOICE_HOME"], "spoken"), 10
@@ -106,12 +42,12 @@ END_FRAMES = 94  # 3 s without voice ends it
 KEEP_FRAMES = 16  # 0.5 s from before the start, so the first word is whole
 LIVE_FRAMES = 25  # how often the text so far is written, 0.8 s
 
-lines = queue.Queue()  # (generation, text, whether it is a note, its number); None as the text ends a reply
+lines = queue.Queue()  # (generation, text, whether it is a note, or "remark", its number); None as the text ends a reply
 made = queue.Queue()  # the same as sound: (generation, text, samples, note, number); None as the samples ends a reply
-said_done = threading.Event()  # the reply being waited for has been read
 talking = threading.Event()
 one_talk = threading.Lock()  # off and on again quickly must not open two microphones
-state = {"status": "", "generation": 0, "player": None, "making": False, "hush": 0.0, "newest": 0}  # newest: the number of the last text to read; making: a reply is being made into sound; hush: until when the room still rings with her voice
+state = {"status": "", "generation": 0, "player": None, "making": False, "hush": 0.0, "newest": 0, "asked": 0.0, "remark": False}  # asked: when the last remark was; remark: one is being made or heard; newest: the number of the last text to read; making: a reply is being made into sound; hush: until when the room still rings with her voice
+LATE = 1.5  # seconds after which a remark no longer fits what it was about
 HUSH = 0.4  # seconds after her last sound in which the microphone is not listened to
 
 
@@ -208,18 +144,39 @@ def emit_lip(level, force=False, shape=(0.0, 0.0)):
 LIP = LipStream()
 
 
+def trace(word):
+    """Notes in spoken/player.log how a text ended, to look up when its end was not heard.
+
+    Args:
+        word: What happened.
+    """
+    try:  # a note that cannot be written must not stop her voice
+        os.makedirs(SPOKEN, exist_ok=True)
+        name = os.path.join(SPOKEN, "player.log")
+        if os.path.exists(name) and os.path.getsize(name) > 64000:  # its newer half is enough
+            with open(name, encoding="utf8") as file:
+                kept = file.readlines()
+            with open(name, "w", encoding="utf8") as file:
+                file.writelines(kept[len(kept) // 2:])
+        with open(name, "a", encoding="utf8") as file:
+            file.write(time.strftime("%m%d-%H%M%S ") + word + "\n")
+    except Exception:
+        pass
+
+
 class SyncedPlayer:
     """Plays TTS PCM through sounddevice and emits lip levels from the actual output blocks."""
 
     BLOCK = int(0.05 * speak.RATE)
 
-    def __init__(self, language):
+    def __init__(self):
         self.q = queue.Queue()
         self.current = None
         self.lock = threading.Lock()
         self.stream = None
         self.closed = False
         self.queued = 0
+        self.trouble = 0  # times the device asked for sound and was late or had none
 
     def _ensure(self):
         if self.stream is None:
@@ -237,6 +194,8 @@ class SyncedPlayer:
 
     def play(self, audio, caption=None):
         """caption: the sentence that begins with this sound; it is written when the sound is reached."""
+        if self.closed:  # stopped meanwhile: a stream opened now would never be closed
+            return
         a = np.asarray(audio, dtype=np.float32).reshape(-1).copy()
         with self.lock:
             self.queued += len(a)
@@ -245,6 +204,7 @@ class SyncedPlayer:
 
     def _callback(self, outdata, frames, time_info, status):
         need, chunks, words = frames, [], None
+        self.trouble += bool(status)
         with self.lock:
             while need > 0:
                 if self.current is None or len(self.current) == 0:
@@ -264,13 +224,16 @@ class SyncedPlayer:
         data = np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.float32)
         if len(data) < frames:
             data = np.concatenate([data, np.zeros(frames - len(data), dtype=np.float32)])
-        outdata[:, 0] = data
+        outdata[:, 0] = np.clip(data * speak.VOLUME, -1, 1)  # her lips go by the sound as it was made
         rms = float(np.sqrt(np.mean(data ** 2)))
         level = min(1.0, max(0.0, (rms - 0.008) / 0.085)) ** 0.6
         emit_lip(level, shape=vowel(data) if level > 0 else (0.0, 0.0))
 
     def finish(self):
-        silence = np.zeros(int(0.12 * speak.RATE), dtype=np.float32)
+        # What was handed over is not heard yet: the device plays it later, wireless earphones a good while later. Closed
+        # too soon, the end of the last word was cut off. So silence follows it, for as long as the device is behind and more.
+        late = float(getattr(self.stream, "latency", 0) or 0)
+        silence = np.zeros(int((0.3 + min(1.0, late)) * speak.RATE), dtype=np.float32)
         with self.lock:
             self.queued += len(silence)
         self.q.put((silence, None))
@@ -281,7 +244,14 @@ class SyncedPlayer:
             if empty:
                 break
             time.sleep(0.02)
+        time.sleep(min(1.0, late))
         self.close()
+        try:
+            import sounddevice as sd
+            device = sd.query_devices(kind="output")["name"]
+        except Exception:
+            device = "?"
+        trace(f"finished: {device}, {late:.2f} s behind, waited {time.monotonic() - started:.2f} s, trouble {self.trouble}")
 
     def close(self):
         if self.closed:
@@ -304,27 +274,14 @@ class SyncedPlayer:
                 except queue.Empty:
                     break
             self.current = None
-            self.queued = 0
+            left, self.queued = self.queued, 0
         self.close()
-
-HIKARI_STATE = {
-    "hearing": "listening",
-    "listening": "listening",
-    "transcribing": "thinking",
-    "voicing": "thinking",
-    "working": "thinking",
-    "loading": "idle",
-    "ready": "idle",
-    "speaking": "speaking",
-}
-
+        trace(f"stopped with {left / speak.RATE:.2f} s unheard")
 
 def status(word):
     if state["status"] != word:
         state["status"] = word
         write({"status": word})
-        if word in HIKARI_STATE:
-            Hikari.post("/state", {"state": HIKARI_STATE[word]}, timeout=0.2)
 
 
 def speakable(text):
@@ -339,6 +296,7 @@ def speakable(text):
 
 def stop_reading():
     state["generation"] += 1
+    state["remark"] = False
     LIP.clear()
     player = state["player"]
     if player:
@@ -352,10 +310,14 @@ def outdated(note, number):
     return note and number < state["newest"]
 
 
-def make(model):
+def make(models):
     """Turns queued texts into sound for as long as the program runs, ahead of what is being heard."""
     while True:
-        generation, text, note, number = lines.get()
+        item = lines.get()
+        if item[0] == "models":  # loaded or dropped here, where all model work is done
+            speak.use(models, item[1], item[2])
+            continue
+        generation, text, note, number = item
         if generation != state["generation"]:
             continue
         if text is None:
@@ -364,11 +326,17 @@ def make(model):
         if outdated(note, number):
             write({"begun": True})
             continue
+        if note == "remark":
+            audio = speak.line(models, text) if time.monotonic() - state["asked"] < LATE else ""
+            if len(audio) and time.monotonic() - state["asked"] < LATE:
+                made.put((generation, text, text, note, number))
+                made.put((generation, text, audio, note, number))
+            continue
         state["making"] = not note  # a reply; notes are said while the work goes on
         if not note and state["status"] in ("ready", "listening"):
             status("voicing")
         said = []
-        for audio in speak.pieces(model, text):
+        for audio in speak.pieces(models, text):
             if generation != state["generation"]:
                 break
             if not isinstance(audio, str):  # a sentence's text comes before its sound
@@ -391,15 +359,17 @@ def play():
             words = audio
             continue
         if audio is not None:
-            if number != last:
+            if note == "remark":
+                skip = outdated(note, number)
+            elif number != last:
                 last = number
                 skip = outdated(note, number)  # never mid-sentence
                 write({"begun": True})
             if skip:
                 continue
             if player is None:
-                player = state["player"] = HikariPlayer(text) if Hikari.up() else SyncedPlayer(speak.language(text))
-            status("speaking")
+                player = state["player"] = SyncedPlayer()
+            status("remark" if note == "remark" else "speaking")  # with a remark she goes on with what she does
             try:
                 if isinstance(player, SyncedPlayer):
                     player.play(audio, words)  # the caption changes as the sentence is heard, not as it is made
@@ -416,7 +386,7 @@ def play():
                     player.close()
                 except Exception:
                     pass
-                player = state["player"] = speak.Player(speak.language(text))
+                player = state["player"] = speak.Player()
                 try:
                     player.play(audio)
                     LIP.push(audio)
@@ -424,6 +394,8 @@ def play():
                     pass
             continue
         synced = isinstance(player, SyncedPlayer)
+        if note == "remark":
+            state["remark"] = False
         if player:
             try:
                 player.finish()
@@ -441,7 +413,6 @@ def play():
             if player:
                 status("working")
             continue
-        said_done.set()
         if not talking.is_set() and made.empty():  # the next one follows at once
             status("voicing" if state["making"] else "ready")  # a note has been said and the reply is still being made
 
@@ -456,7 +427,7 @@ def keep(text, said):
     sf.write(name + ".wav", np.concatenate(said), speak.RATE)
     with open(name + ".txt", "w", encoding="utf8") as file:
         file.write(text + "\n" + "; ".join(speak.slow["notes"]) + "\n")  # and how it was made, to look up when it sounds wrong
-    for old in sorted(os.listdir(SPOKEN))[:-2 * KEEP]:
+    for old in sorted(name for name in os.listdir(SPOKEN) if name != "player.log")[:-2 * KEEP]:
         os.remove(os.path.join(SPOKEN, old))
 
 
@@ -580,13 +551,13 @@ def main():
         commands.put(None)
 
     threading.Thread(target=receive, daemon=True).start()
-    model = speak.load()
+    models = speak.load()
     if commands.empty():
         status("ready")
     # Model work stays on the thread that loaded it, so the others get their own.
     threading.Thread(target=obey, args=(commands,), daemon=True).start()
     threading.Thread(target=play, daemon=True).start()
-    make(model)
+    make(models)
 
 
 def obey(commands):
@@ -600,17 +571,27 @@ def obey(commands):
             stop_reading()
             state["player"] = None
             state["hush"] = time.monotonic() + HUSH
-        note = bool(command.get("note"))
-        if todo == "read":
+        note = "remark" if todo == "remark" else bool(command.get("note"))
+        if todo == "remark":
+            if state["remark"]:  # many clicks make one remark, not a row of them
+                continue
+            state.update(remark=True, asked=time.monotonic())
+        if todo in ("read", "remark"):
             if text := speakable(command["text"]):
-                state["newest"] += 1
+                state["newest"] += todo == "read"  # a remark takes no other text's place
                 lines.put((state["generation"], text, note, state["newest"]))
         elif todo == "talk":
             talking.set()
             threading.Thread(target=run_talk, daemon=True).start()
         elif todo == "quiet":
             talking.clear()
-        if todo in ("read", "done"):
+        elif todo == "speed":
+            speak.SPEED = min(1.2, max(0.8, float(command["value"])))
+        elif todo == "models":
+            lines.put(("models", bool(command.get("english")), bool(command.get("korean"))))
+        if todo in ("speed", "models") and state["status"] == "loading":  # settings come first, and do not say when she is ready
+            status("ready")
+        if todo in ("read", "done", "remark"):
             lines.put((state["generation"], None, note, state["newest"]))
         if todo == "stop" and not talking.is_set():
             status("ready")

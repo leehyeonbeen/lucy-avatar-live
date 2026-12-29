@@ -2,6 +2,7 @@
 // It is only seen once she has pulled it out and plugged it in, and runs back into the deck when she is done.
 import * as THREE from "three";
 import { Sparks } from "./sparks.js";
+import { canvas, facing, position, gain } from "../shared.js";
 
 const V3 = THREE.Vector3, Quat = THREE.Quaternion, COUNT = 40, THICK = 0.0044, SAG = 0.035;
 
@@ -9,7 +10,7 @@ export class Cable {
   constructor(scene, body) {
     this.body = body; this.length = 0; this.seat = 0; this.lie = 0; this.carried = false; this.nodes = null; this.pop = 0; this.sparks = new Sparks(scene);
     if (!body.character.cable) return;
-    const c = Object.assign(document.createElement("canvas"), { width: 8, height: 64 }), g = c.getContext("2d");
+    const c = canvas(8, 64), g = c.getContext("2d");
     g.fillStyle = "#8d8a94"; g.fillRect(0, 0, 8, 64); g.fillStyle = "#c9c6cc"; g.fillRect(2, 0, 3, 64); g.fillStyle = "#4a4552"; g.fillRect(0, 48, 8, 16);
     const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace; map.rotation = Math.PI / 2; map.repeat.set(1, 46);
     const outline = () => new THREE.MeshBasicMaterial({ color: "#241522", side: THREE.BackSide });
@@ -25,11 +26,11 @@ export class Cable {
     for (const m of [this.wire, this.edge, this.plug, this.socket]) { m.visible = false; scene.add(m); }
   }
 
-  place(bone, [x, y, z]) { return new V3(x, y, z).applyQuaternion(this.body.turnOf(bone)).add(this.body.bone(bone).getWorldPosition(new V3())); }
+  place(bone, [x, y, z]) { return new V3(x, y, z).applyQuaternion(this.body.turnOf(bone)).add(position(this.body.bone(bone))); }
 
   // Pushes a point out of the deck, a box beside her hips, by its nearest side: the one to her middle, the top or the front.
   clearDeck(p, [low, high]) {
-    const hips = this.body.bone("hips").getWorldPosition(new V3()), turn = this.body.bone("hips").getWorldQuaternion(new Quat()), q = p.clone().sub(hips).applyQuaternion(turn.clone().invert()), gap = 0.008;
+    const hips = position(this.body.bone("hips")), turn = facing(this.body.bone("hips")), q = p.clone().sub(hips).applyQuaternion(turn.clone().invert()), gap = 0.008;
     if (q.x < low[0] - gap || q.x > high[0] + gap || q.y < low[1] - gap || q.y > high[1] + gap || q.z < low[2] - gap || q.z > high[2] + gap) return;
     const ways = [[q.x - low[0] + gap, "x", low[0] - gap], [high[1] + gap - q.y, "y", high[1] + gap], [high[2] + gap - q.z, "z", high[2] + gap]].sort((a, b) => a[0] - b[0]);
     q[ways[0][1]] = ways[0][2]; p.copy(q.applyQuaternion(turn).add(hips));
@@ -42,7 +43,7 @@ export class Cable {
     if (pose.plug === "hand") { if (!this.carried && this.length < 0.05) { this.nodes = null; this.seat = this.lie = 0; } this.carried = true; }
     else if (this.carried) { this.carried = false; if (plugged) this.pop = 0.07; }
     const out = this.carried || plugged;
-    this.length += ((out ? 1 : 0) - this.length) * (1 - Math.exp(-dt * (out ? 7 : 4.5))); this.seat += ((plugged && !this.carried ? 1 : 0) - this.seat) * (1 - Math.exp(-dt * 22));
+    this.length += ((out ? 1 : 0) - this.length) * gain(dt, out ? 7 : 4.5); this.seat += ((plugged && !this.carried ? 1 : 0) - this.seat) * gain(dt, 22);
     const shown = this.length > 0.04;
     for (const m of [this.wire, this.edge, this.plug, this.socket]) m.visible = shown;
     if (shown) this.draw(dt, own, out); else this.nodes = null;
@@ -51,17 +52,17 @@ export class Cable {
   }
 
   draw(dt, own, held) {
-    const neck = this.body.bone("neck"), turn = neck.getWorldQuaternion(new Quat());
-    const finger = (name) => this.body.bone("right" + name)?.getWorldPosition(new V3());
-    let tip = new V3(...own.port).applyQuaternion(turn).add(neck.getWorldPosition(new V3())), out = new V3(...own.out).normalize().applyQuaternion(turn);
+    const neck = this.body.bone("neck"), turn = facing(neck);
+    const finger = (name) => position(this.body.bone("right" + name));
+    let tip = new V3(...own.port).applyQuaternion(turn).add(position(neck)), out = new V3(...own.out).normalize().applyQuaternion(turn);
     if (this.seat < 0.999 && held) {
       const hand = (finger("IndexIntermediate") || tip.clone()).lerp(finger("ThumbDistal") || tip, 0.5), away = hand.clone().sub(finger("LowerArm")).negate().normalize().lerp(new V3(0, -0.5, 0.2), 0.4).normalize();
       tip.lerpVectors(hand, tip, this.seat); out.lerpVectors(away, out, this.seat).normalize();
     }
-    const hips = this.body.bone("hips"), hold = hips.getWorldQuaternion(new Quat()), deck = new V3(...own.deck).applyQuaternion(hold).add(hips.getWorldPosition(new V3())), leave = new V3(...own.leave).normalize().applyQuaternion(hold); // fixed to the bone, as the deck is
+    const hips = this.body.bone("hips"), hold = facing(hips), deck = new V3(...own.deck).applyQuaternion(hold).add(position(hips)), leave = new V3(...own.leave).normalize().applyQuaternion(hold); // fixed to the bone, as the deck is
     this.socket.position.copy(deck); this.socket.quaternion.setFromUnitVectors(new V3(0, 1, 0), leave);
     const last = COUNT - 1, end = tip.clone().addScaledVector(out, 0.046), start = deck.clone().addScaledVector(leave, 0.03);
-    this.lie += ((this.seat > 0.5 ? 1 : 0) - this.lie) * (1 - Math.exp(-dt * 6));
+    this.lie += ((this.seat > 0.5 ? 1 : 0) - this.lie) * gain(dt, 6);
     // Where it wants to be: hanging between the deck and her hand, or in a loose bow along her body once it is in. A rope worked
     // out link by link trembles here, since her body pushes it away while its length pulls it back.
     const line = (points) => new THREE.CatmullRomCurve3(points, false, "centripetal").getSpacedPoints(last), far = deck.distanceTo(end);

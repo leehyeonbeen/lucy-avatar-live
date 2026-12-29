@@ -1,15 +1,16 @@
 // A plain skeleton in world axes, in a T-pose when nothing is turned. The body moves this one, and apply() hands it to the
 // model, whichever way the file faces (VRM 0.x looks backwards) and whichever optional bones it leaves out.
 import * as THREE from "three";
+import { facing, position } from "./shared.js";
 
 const PARENTS = { spine: "hips", chest: "spine", upperChest: "chest", neck: "upperChest", head: "neck", leftShoulder: "upperChest", rightShoulder: "upperChest" };
 
 export class Rig {
   constructor(vrm) {
-    const h = vrm.humanoid, node = (name) => h.getNormalizedBoneNode(name), at = (n) => n.getWorldPosition(new THREE.Vector3());
+    const h = vrm.humanoid, node = (name) => h.getNormalizedBoneNode(name), at = (n) => position(n);
     vrm.scene.updateWorldMatrix(true, true);
     this.model = {}; this.bones = {}; this.root = new THREE.Object3D();
-    this.facing = node("hips").getWorldQuaternion(new THREE.Quaternion()); this.back = this.facing.clone().invert();
+    this.facing = facing(node("hips")); this.back = this.facing.clone().invert();
     const spot = {};
     const add = (name, parent, place) => { const b = new THREE.Object3D(); b.name = name; spot[name] = place; b.position.copy(place).sub(parent ? spot[parent] : new THREE.Vector3()); (parent ? this.bones[parent] : this.root).add(b); this.bones[name] = b; };
     add("hips", null, at(node("hips")));

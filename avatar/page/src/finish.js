@@ -2,6 +2,7 @@
 // edge between light and shadow, the gloss of its material, folds, and a rim of coloured light. Her face stays as it was drawn:
 // only the shadows of her hair, her chin and her hands fall on it.
 import * as THREE from "three";
+import { position, gain } from "./shared.js";
 
 // tint: over all of it. shade, deep: what light and dark shadow multiply it with. edge: where shadow begins, -1 (behind) to 1.
 // gloss: colour, how narrow, how strong. sheen: a soft second light. fold: how much folds break the edge up, and how close they
@@ -31,7 +32,7 @@ const DREAM = [new THREE.Color("#c9a0ff"), new THREE.Color("#ff9ae4")]; // in a 
 const VERTEX = "varying vec3 vFacing, vSeen, vCut; uniform mat4 fToLight; uniform float fOut; varying vec4 vLit;\n";
 const FRAGMENT = `varying vec3 vFacing, vSeen, vCut;
 uniform vec3 fTint, fShade, fDeep, fGloss, fSheen, fLight, fBack, fRimA, fRimB, fCrown; uniform float fSkin; uniform vec4 fHow; uniform vec4 fMore; uniform float fRim;
-uniform sampler2D fShadow; uniform float fSize, fSpread, fInk, fSoft; uniform vec4 fEven; uniform mat4 fToLight; uniform vec4 fLamps[4]; uniform vec3 fLampColours[4]; uniform vec3 fWarm; varying vec4 vLit;
+uniform sampler2D fShadow; uniform float fSize, fSpread, fInk, fSoft; uniform vec4 fEven; uniform mat4 fToLight; uniform vec4 fLamps[4]; uniform vec3 fLampColours[4]; uniform vec3 fWarm; uniform vec3 fCheeks[2]; uniform vec2 fBlush; varying vec4 vLit;
 // How much of the light arrives: what lies nearer to it throws a shadow. Read at a few points, so that its edge is clean.
 float fArrives(float slope) {
   if (fSize < 1.0) return 1.0; // no shadows are worked out
@@ -70,6 +71,10 @@ const PAINT = `{
     paint *= mix(vec3(0.95, 0.925, 0.925), vec3(1.035, 1.02, 1.005), smoothstep(-0.1, 0.95, light) * lit);
     paint *= mix(vec3(1.0), vec3(0.97, 0.83, 0.82), 0.42 * pow(clamp(1.0 - dot(n, v), 0.0, 1.0), 2.4));
   }
+  if (fBlush.x > 0.0) { // strongest on the cheeks, and fading all the way out over her face, without an edge
+    vec3 wide = vec3(0.78, 1.25, 0.7) / fBlush.y, a = (vCut - fCheeks[0]) * wide, b = (vCut - fCheeks[1]) * wide;
+    paint *= mix(vec3(1.0), vec3(1.0, 0.7, 0.71), fBlush.x * min(1.0, exp(-dot(a, a)) + exp(-dot(b, b))));
+  }
   if (fMore.z > 0.5) {
     float up = n.y + strand * 0.3, face = smoothstep(0.12, 0.3, n.z), ring = fStep(0.36, up) * (1.0 - fStep(0.52 + strand * 0.2, up)) * face * step(-0.12, strand), low = fStep(0.02, up + strand * 0.25) * (1.0 - fStep(0.075, up + strand * 0.25)) * face * step(0.06, strand);
     float hairs = 0.5 + 0.5 * sin(atan(vCut.x - fCrown.x, vCut.z - fCrown.z) * 150.0 + 9.0 * strand); paint *= 1.0 - 0.075 * smoothstep(0.5, 1.0, hairs) * smoothstep(-0.25, 0.3, strand) * (0.4 + 0.6 * lit); paint *= mix(vec3(0.93, 0.93, 1.0), vec3(1.03, 1.0, 1.0), smoothstep(-0.13, 0.06, vCut.y - fCrown.y)); // single hairs; cooler towards the tips
@@ -90,10 +95,16 @@ export class Finish {
     this.body = body; this.level = 0; this.away = 0; const rules = Object.entries(body.character.finish || {}).map(([kind, names]) => [kind, new RegExp(names)]), colour = (c) => ({ value: new THREE.Color(c || "#000000") });
     this.shared = { fLight: { value: LIGHT.clone() }, fRimA: colour(RIMS[0]), fRimB: colour(RIMS[1]), fBack: { value: new THREE.Vector3() }, fShadow: { value: null }, fSize: { value: 2048 }, fSpread: { value: 2.6 }, fSoft: { value: SOFT }, fToLight: { value: new THREE.Matrix4() }, fLamps: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, fLampColours: { value: Array.from({ length: 4 }, () => new THREE.Color()) }, fCrown: { value: new THREE.Vector3() } };
     this.onFace = { fShadow: { value: null }, fSize: { value: 1024 }, fSpread: { value: 15 }, fToLight: { value: new THREE.Matrix4() } }; // her face takes no shadows of itself: its nose and lips would stain it
+    const cheeks = body.character.blush; this.warmth = this.blush = 0; // [left, up, ahead, size]
+    this.shared.fCheeks = { value: [new THREE.Vector3(), new THREE.Vector3()] }; this.shared.fBlush = { value: new THREE.Vector2() }; this.onFace.fBlush = { value: new THREE.Vector2(0, cheeks?.[3] || 1) };
     this.points = 2048;
     this.plain = RIMS.map((c) => new THREE.Color(c)); const head = body.vrm.humanoid.getRawBoneNode("head"); this.head = head; const crown = new THREE.Vector3(); let seen = 0;
     body.vrm.scene.traverse((o) => {
       if (!o.isMesh || !o.geometry.attributes.normal) return; const names = [o.name, o.parent.name, o.name + ":" + o.material.name, o.parent.name + ":" + o.material.name], kind = rules.find(([, r]) => names.some((n) => r.test(n)))?.[0]; if (!kind || !o.material.isMeshBasicMaterial) return;
+      if (KINDS[kind].face && cheeks && o.isSkinnedMesh) { // where they are on the mesh as it was modelled, before the bones move it
+        const n = o.skeleton.bones.indexOf(head), back = new THREE.Matrix4().multiplyMatrices(head.matrixWorld, o.skeleton.boneInverses[n]).multiply(o.bindMatrix).invert();
+        this.shared.fCheeks.value.forEach((v, i) => body.bone("head").localToWorld(v.set(i ? -cheeks[0] : cheeks[0], cheeks[1], cheeks[2])).applyMatrix4(back));
+      }
       const k = KINDS[kind]; o.material = o.material.clone(); o.material.userData.finish = kind;
       if (k.hair) { o.geometry.computeBoundingBox(); crown.add(o.geometry.boundingBox.getCenter(new THREE.Vector3())); seen++; }
       const own = { ...this.shared, ...(k.face ? this.onFace : {}), fOut: { value: k.face ? 0.002 : 0.011 }, fTint: colour(k.tint || "#ffffff"), fShade: colour(k.shade), fDeep: colour(k.deep), fGloss: colour(k.gloss[0]), fSheen: colour(k.sheen?.[0]), fRim: { value: k.rim }, fInk: { value: k.dark || 0 }, fEven: { value: new THREE.Vector4(...(k.even ? [...new THREE.Color(k.even[0]).toArray(), k.even[1]] : [0, 0, 0, 0])) }, fSkin: { value: k.skin || 0 }, fWarm: colour(k.warm || "#ffffff"),
@@ -128,8 +139,8 @@ export class Finish {
     // One of the two is drawn anew in each picture, in turn; she does not move far in a sixtieth of a second.
     const { overrideMaterial } = scene, draw = (eye, middle, to) => { eye.position.copy(middle).addScaledVector(LIGHT, 2); eye.lookAt(middle); eye.updateMatrixWorld(); scene.overrideMaterial = this.near; renderer.setRenderTarget(to); renderer.clear(); renderer.render(scene, eye); renderer.setRenderTarget(null); scene.overrideMaterial = overrideMaterial; };
     this.turn = !this.turn; const first = !this.drawn; this.drawn = true;
-    if (this.turn || first) { const hips = this.body.bone("hips").getWorldPosition(new THREE.Vector3()); draw(this.eye, new THREE.Vector3(hips.x, 0.9, hips.z), this.far); }
-    if (!this.turn || first) draw(this.faceEye, this.body.bone("head").getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.05, 0)), this.farFace);
+    if (this.turn || first) { const hips = position(this.body.bone("hips")); draw(this.eye, new THREE.Vector3(hips.x, 0.9, hips.z), this.far); }
+    if (!this.turn || first) draw(this.faceEye, position(this.body.bone("head")).add(new THREE.Vector3(0, 0.05, 0)), this.farFace);
     for (const [to, eye] of [[this.shared.fToLight, this.eye], [this.onFace.fToLight, this.faceEye]]) to.value.copy(eye.projectionMatrix).multiply(eye.matrixWorldInverse).multiply(camera.matrixWorld);
   }
 
@@ -141,8 +152,10 @@ export class Finish {
   // Screens that are open colour the rims.
   update(dt, pose, camera, screens) {
     this.shared.fLight.value.copy(LIGHT).transformDirection(camera.matrixWorldInverse); this.shared.fBack.value.copy(BACK).transformDirection(camera.matrixWorldInverse);
-    this.away += ((pose.wreath === 2 ? 1 : 0) - this.away) * (1 - Math.exp(-dt * 1.5));
-    this.level += ((pose.holo ? 1 : 0) - this.level) * (1 - Math.exp(-dt * 3)); const main = new THREE.Color(screens.colours.main);
+    const blush = pose.blush || 0; this.warmth += (blush - this.warmth) * gain(dt, blush > this.warmth ? 14 : 2.6); this.blush += (this.warmth - this.blush) * gain(dt, 8); // comes and goes softly
+    this.onFace.fBlush.value.x = this.blush < 0.01 ? 0 : this.blush;
+    this.away += ((pose.wreath === 2 ? 1 : 0) - this.away) * gain(dt, 1.5);
+    this.level += ((pose.holo ? 1 : 0) - this.level) * gain(dt, 3); const main = new THREE.Color(screens.colours.main);
     this.shared.fRimA.value.copy(this.plain[0]).lerp(main, this.level * 0.85).lerp(DREAM[0], this.away); this.shared.fRimB.value.copy(this.plain[1]).lerp(main, this.level * 0.7).lerp(DREAM[1], this.away);
   }
 }

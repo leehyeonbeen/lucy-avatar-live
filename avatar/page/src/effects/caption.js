@@ -1,6 +1,7 @@
 // What she is saying, in a bubble over her head, a few words at a time. It is written by the page, not drawn in her scene, so that
 // every script is sharp at every size.
 import * as THREE from "three";
+import { position } from "../shared.js";
 
 // It looks and floats like the bubble of her thoughts (bubble.js): white with a dark line, over her head, with a point towards her.
 const STYLE = `#caption { position: fixed; left: 0; top: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; min-height: 2.5em; padding: 0.5em 0.95em;
@@ -46,7 +47,7 @@ export class Caption {
     if (!speaking && time - this.since > LINGERS) this.text = "";
     this.box.classList.toggle("on", !!this.text); if (!this.text) return;
     // As high as the bubble of her thoughts, in the middle over her head, rising and sinking a little.
-    const wide = innerWidth, high = innerHeight, near = this.body.bone("head").getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.245 + Math.sin(time * 1.7) * 0.006, 0)).project(camera);
+    const wide = innerWidth, high = innerHeight, near = position(this.body.bone("head")).add(new THREE.Vector3(0, 0.245 + Math.sin(time * 1.7) * 0.006, 0)).project(camera);
     this.box.style.fontSize = Math.max(11, Math.min(18, high * 0.0185)) + "px"; this.box.style.maxWidth = Math.min(wide - 8, high * 0.36) + "px";
     const w = this.box.offsetWidth, h = this.box.offsetHeight, x = Math.max(4, Math.min(wide - w - 4, ((near.x + 1) / 2) * wide - w / 2)), y = Math.max(4, ((1 - near.y) / 2) * high - h);
     this.box.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;

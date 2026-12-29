@@ -4,14 +4,17 @@
 // only passes the lines of its window on to her and hers back. She shows what the window in front asks for.
 //
 // stdin, one JSON per line:  {"type":"show","clip":STATE,"kind":WORK}  {"type":"alarm"}  {"type":"lip","level":0..1,"wide":0..1,"round":0..1}  {"type":"caption","text":SENTENCE}
-//                            {"type":"chat","id":N,"text":ANSWER or "error":TEXT,"voiced":BOOL}  {"type":"chat_about","title":TEXT,"model":TEXT}  {"type":"chat_show"}  {"type":"chat_models","models":[{"id","providerID","name","provider"}]}
+//                            {"type":"chat","id":N,"text":ANSWER or "error":TEXT,"voiced":BOOL}  {"type":"chat_about","title":TEXT,"model":TEXT}  {"type":"chat_models","models":[{"id","providerID","name","provider"}]}
 //                            {"type":"chat_voice","read":BOOL,"talk":BOOL,"state":TEXT,"there":BOOL}  {"type":"chat_hearing","text":TEXT}  {"type":"chat_heard","text":TEXT}
-//                            {"type":"hide"}  {"type":"show_window"}  {"type":"eval","js":CODE}  {"type":"quit"}
+//                            {"type":"hide"}  {"type":"show_window"}  {"type":"eval","js":CODE}
 //                            {"type":"window","x":N,"y":N,"width":N,"height":N}   where the window of OpenCode is that sends these lines
 // stdout:                    {"type":"ready"}  {"type":"visibility","visible":BOOL}  {"type":"error","message":TEXT}
 //                            {"type":"character","id":ID,"name":TEXT,"personality":TEXT}   at the start and when it changes
 //                            {"type":"chat_open","open":BOOL}  {"type":"chat","id":N,"text":TEXT,"history":[{"who":"you" or "her","text":TEXT}]}  {"type":"chat_setting","model":{"id","providerID"} if one is chosen,"variant":EFFORT if one is}  {"type":"chat_voice","what":"read" or "talk"}
+//                            {"type":"remark","english":TEXT,"korean":TEXT}   what she would say at a click, in the language that fits
 //                            {"type":"chat_focus","on":BOOL}   the user went to the chat window, or back to OpenCode
+//                            {"type":"voice_speed","value":0.8..1.2}   how fast she speaks, at the start and when it changes
+//                            {"type":"voice_models","english":BOOL,"korean":BOOL}   which voice models are kept in memory, at the start and when it changes
 import AppKit
 import WebKit
 
@@ -125,11 +128,12 @@ let windows = Windows()
 
 func emit(_ message: [String: Any]) {
     let type = message["type"] as? String ?? ""
-    windows.send(message, only: type == "chat" || type == "chat_voice")
+    windows.send(message, only: ["chat", "chat_voice", "remark"].contains(type))
 }
 
 // The window is larger than the character's own box, so raised hands and screens are not cut off.
 let boxAspect: CGFloat = 320.0 / 928.0
+let narrowest: CGFloat = 135
 let padSide: CGFloat = 0.85, padTop: CGFloat = 0.22, padBottom: CGFloat = 0.03 // parts of the width and height of the box; top and bottom as in main.js
 
 func windowFrame(box: NSRect) -> NSRect {
@@ -203,7 +207,7 @@ final class AvatarView: WKWebView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        if resizing { save() } else if !moved { onClick?(convert(event.locationInWindow, from: nil)) }
+        if !resizing && !moved { onClick?(convert(event.locationInWindow, from: nil)) }
         resizing = false
     }
 
@@ -234,7 +238,7 @@ final class AvatarView: WKWebView {
 
     override func magnify(with event: NSEvent) { zoom(1 + event.magnification) }
 
-    func limited(_ width: CGFloat) -> CGFloat { max(90, min(widest(on: window?.screen), width)) }
+    func limited(_ width: CGFloat) -> CGFloat { max(narrowest, min(widest(on: window?.screen), width)) }
 
     func zoom(_ by: CGFloat) {
         guard let window else { return }
@@ -256,11 +260,9 @@ final class AvatarView: WKWebView {
             var box = NSRect(x: self.feet.x - self.width / 2, y: self.feet.y, width: self.width, height: self.width / boxAspect)
             if let visible = window.screen?.visibleFrame { box.origin.y -= max(0, -lift(box: box, on: visible)) } // grown past the top of the screen, she comes down
             window.setFrame(windowFrame(box: box), display: true)
-            if done { timer.invalidate(); self.zooming = nil; self.save() }
+            if done { timer.invalidate(); self.zooming = nil }
         }
     }
-
-    private func save() { if let window { UserDefaults.standard.set(Double(box(window: window.frame).width), forKey: "width") } }
 }
 
 // The page fills the whole chat window and takes every click, so the window is dragged by this strip over its top.
@@ -378,6 +380,7 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
         call("open", name, talk)
         call("about", about[0], about[1])
         call("models", models, chosen, effort)
+        call("voice", voiced.0, voiced.1, voiced.2, voiced.3)
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -422,7 +425,11 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
 
     // Read and Talk of this window: which one is on, and what it does.
     // there: the voice is installed at all
-    func voice(read: Bool, talk: Bool, state: String, there: Bool) { call("voice", read, talk, state, there) }
+    private var voiced: (Bool, Bool, String, Bool) = (false, false, "", true) // Read and Talk as last told, for a page that was not ready yet
+    func voice(read: Bool, talk: Bool, state: String, there: Bool) {
+        voiced = (read, talk, state, there)
+        call("voice", read, talk, state, there)
+    }
     func hearing(_ text: String) { call("hearing", text) }
     func heard(_ text: String) {
         call("heard", text)
@@ -476,13 +483,13 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         let folder = args.count > 4 ? args[4] : FileManager.default.currentDirectoryPath
         page = URL(fileURLWithPath: folder).appendingPathComponent("index.html")
 
-        let saved = UserDefaults.standard.double(forKey: "width"), width = saved >= 90 && saved <= 900 ? saved : number(3, Double(usual))
+        let width = number(3, Double(usual)) // her normal size at every start, whatever it was before
         var place = NSRect(x: number(1, 200), y: number(2, 200), width: width, height: width / Double(boxAspect))
         if !NSScreen.screens.contains(where: { $0.visibleFrame.contains(NSPoint(x: place.midX, y: place.midY)) }) {
             let visible = (NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
             place.origin = NSPoint(x: visible.maxX - place.width - 90, y: visible.midY - place.height / 2)
         }
-        if let screen = NSScreen.screens.first(where: { $0.frame.contains(NSPoint(x: place.midX, y: place.midY)) }) { // a size kept from before, or from a taller screen
+        if let screen = NSScreen.screens.first(where: { $0.frame.contains(NSPoint(x: place.midX, y: place.midY)) }) { // a screen may be too low for it
             let fits = min(place.width, widest(on: screen)), feet = NSPoint(x: place.midX, y: place.minY)
             place = NSRect(x: feet.x - fits / 2, y: feet.y, width: fits, height: fits / boxAspect)
             place.origin.y += lift(box: place, on: screen.visibleFrame)
@@ -523,7 +530,8 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         window.orderFrontRegardless()
         load()
 
-        Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in self?.call("pump()") } // the page's own timer sleeps when it is covered
+        Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in if self?.window.isVisible == true { self?.call("pump()") } } // the page's own timer sleeps when it is covered
+        NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self] _ in self?.drawWhenSeen() }
         Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in self?.followCursor() }
         Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in self?.reloadIfChanged() }
         windows.onLine = { [weak self] line, message in self?.handle(message, from: line) }
@@ -557,11 +565,15 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
 
     // How much the page draws: low, medium or best, see QUALITY in main.js.
     private var quality: String { UserDefaults.standard.string(forKey: "quality") ?? "medium" }
+    private var frames: Int { UserDefaults.standard.integer(forKey: "frames") } // pictures a second as chosen in the menu; 0: as the quality has it
+    // Which voice models are kept in memory: English alone unless chosen otherwise, and never none.
+    private var voices: (english: Bool, korean: Bool) { (UserDefaults.standard.object(forKey: "voiceEnglish") as? Bool ?? true, UserDefaults.standard.bool(forKey: "voiceKorean")) }
+    private var speed: Double { let saved = UserDefaults.standard.double(forKey: "voiceSpeed"); return saved >= 0.8 && saved <= 1.2 ? saved : 1.1 }
 
     private func load() {
         let scripts = web.configuration.userContentController
         scripts.removeAllUserScripts()
-        scripts.addUserScript(WKUserScript(source: "window.CHARACTER_ID = \"\(character)\"; window.QUALITY = \"\(quality)\"", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        scripts.addUserScript(WKUserScript(source: "window.CHARACTER_ID = \"\(character)\"; window.QUALITY = \"\(quality)\"; window.FRAMES = \(frames)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         pageDate = changed()
         web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
         try? FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
@@ -582,6 +594,8 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         told = now
         emit(chat.setting)
         emit(["type": "character", "id": character, "name": character.capitalized, "personality": text])
+        emit(["type": "voice_speed", "value": speed])
+        emit(["type": "voice_models", "english": voices.english, "korean": voices.korean])
     }
 
     private func changed() -> Date? { (try? FileManager.default.attributesOfItem(atPath: page.path)[.modificationDate]) as? Date }
@@ -637,7 +651,6 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         case "chat_voice": chat.voice(read: message["read"] as? Bool ?? false, talk: message["talk"] as? Bool ?? false, state: message["state"] as? String ?? "", there: message["there"] as? Bool ?? true)
         case "chat_hearing": chat.hearing(message["text"] as? String ?? "")
         case "chat_heard": chat.heard(message["text"] as? String ?? "")
-        case "chat_show": chat.open(beside: box(window: window.frame), page: page)
         case "chat_about": chat.tell(title: message["title"] as? String ?? "", model: message["model"] as? String ?? "")
         case "chat_models": chat.offer(message["models"] as? [[String: String]] ?? [])
         case "lip": call("lip(\(number("level")),\(number("wide")),\(number("round")))")
@@ -646,16 +659,18 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         case "show_window": setVisible(true)
         case "hide": setVisible(false)
         case "eval": if let code = message["js"] as? String { web.evaluateJavaScript(code, completionHandler: nil) }
-        case "quit": NSApp.terminate(nil)
         default: break
         }
     }
 
     private func setVisible(_ visible: Bool) {
         if visible { window.orderFrontRegardless() } else { window.orderOut(nil); chat.close() }
-        call("shown(\(visible))") // hidden, she would go on drawing: a third of a processor core for nothing
+        drawWhenSeen()
         emit(["type": "visibility", "visible": visible])
     }
+
+    // Hidden, covered, or on a locked or sleeping screen, she is not drawn: the page skips its work while it is told so.
+    private func drawWhenSeen() { call("shown(\(window.isVisible && window.occlusionState.contains(.visible)))") }
 
     private func followCursor() {
         guard window.isVisible else { return }
@@ -697,20 +712,31 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         menu.addItem(.separator())
         add("Face front", "front", #selector(ask), to: menu)
         let now = box(window: window.frame).width, sizes = submenu("Size (or scroll over her)")
-        var marked = false // on a low screen Large and Huge are the same size: the largest that fits
-        for (title, by) in [("Small", 0.65), ("Normal", 1.0), ("Large", 1.4), ("Huge", 1.9)] {
-            let here = !marked && abs(now - web.limited(usual * by)) < 4
-            add(title, usual * by, #selector(size), to: sizes, on: here)
-            marked = marked || here
-        }
+        // Large is the largest that fits the screen: limited() cuts it down to that.
+        for (title, by) in [("Small", 0.65), ("Normal", 1.0), ("Large", 1.9)] { add(title, usual * by, #selector(size), to: sizes, on: abs(now - web.limited(usual * by)) < 4) }
         let levels = submenu("Quality")
         for level in ["low", "medium", "best"] { add(level.capitalized, level, #selector(draw), to: levels, on: level == quality) }
+        let rates = submenu("Frames per second"), preset = ["low": 20, "medium": 30, "best": 60][quality] ?? 30
+        for each in [15, 30, 60, 90, 120] { add("\(each)", each, #selector(rate), to: rates, on: each == (frames > 0 ? frames : preset)) }
+        let kinds = submenu("Voice languages")
+        add("English: Qwen3-TTS 1.7B (8-bit)", "voiceEnglish", #selector(voiceModel), to: kinds, on: voices.english) // the models named in VOICES in plugin/speak.py
+        add("Korean: Qwen3-TTS 0.6B (bf16)", "voiceKorean", #selector(voiceModel), to: kinds, on: voices.korean)
+        let speeds = submenu("Voice speed")
+        for tenths in 8...12 { add(String(format: "%.1fx", Double(tenths) / 10) + (tenths == 11 ? " (Default)" : ""), Double(tenths) / 10, #selector(pace), to: speeds, on: abs(Double(tenths) / 10 - speed) < 0.01) }
         if characters.count > 1 {
             let list = submenu("Character")
             for id in characters { add(id.capitalized, id, #selector(choose), to: list, on: id == character) }
         }
         menu.addItem(.separator())
         add("Hide avatar", "", #selector(hide), to: menu)
+        // Between two dividers the entries go by the alphabet, so that one is found by its name.
+        var sorted: [NSMenuItem] = []
+        for part in menu.items.split(omittingEmptySubsequences: false, whereSeparator: { $0.isSeparatorItem }) {
+            if !sorted.isEmpty { sorted.append(.separator()) }
+            sorted += part.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        }
+        menu.removeAllItems()
+        for item in sorted { menu.addItem(item) }
         menu.popUp(positioning: nil, at: point, in: web)
     }
 
@@ -718,10 +744,28 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
     @objc private func size(_ item: NSMenuItem) { if let width = item.representedObject as? CGFloat { web.resize(to: width) } }
     @objc private func talk(_ item: NSMenuItem) { chat.open(beside: box(window: window.frame), page: page) }
     @objc private func hide(_ item: NSMenuItem) { setVisible(false) }
+    @objc private func rate(_ item: NSMenuItem) {
+        guard let chosen = item.representedObject as? Int else { return }
+        UserDefaults.standard.set(chosen, forKey: "frames")
+        call("quality({ rate: \(chosen) })")
+    }
     @objc private func draw(_ item: NSMenuItem) {
         guard let level = item.representedObject as? String else { return }
         UserDefaults.standard.set(level, forKey: "quality")
         call("quality('\(level)')")
+    }
+    @objc private func voiceModel(_ item: NSMenuItem) {
+        guard let key = item.representedObject as? String else { return }
+        let english = key == "voiceEnglish" ? !voices.english : voices.english, korean = key == "voiceKorean" ? !voices.korean : voices.korean
+        guard english || korean else { return } // one of them stays
+        UserDefaults.standard.set(english, forKey: "voiceEnglish")
+        UserDefaults.standard.set(korean, forKey: "voiceKorean")
+        emit(["type": "voice_models", "english": english, "korean": korean])
+    }
+    @objc private func pace(_ item: NSMenuItem) {
+        guard let value = item.representedObject as? Double else { return }
+        UserDefaults.standard.set(value, forKey: "voiceSpeed")
+        emit(["type": "voice_speed", "value": value])
     }
     @objc private func choose(_ item: NSMenuItem) {
         UserDefaults.standard.set(item.representedObject as? String, forKey: "character")

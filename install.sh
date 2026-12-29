@@ -130,6 +130,9 @@ SPEAK
     say "voice: models (about 6 GB the first time)"
     for model in $VOICE_MODELS; do hf download "$model" --quiet >/dev/null; done
     hf download "$VAD_MODEL" --quiet >/dev/null
+    say "voice: what she says at a click. New lines are made on this Mac, about twenty minutes the first time"
+    say "voice: each is said up to 20 times; kept is the one that is most like her voice, easy to understand, and neither cut off nor stiff"
+    (. "$VOICE/env.sh"; HF_HUB_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1 python "$HERE/plugin/speak.py" --lines "$HERE"/characters/*/character.json 2>/dev/null | grep -E "^[0-9:]{8} ") || true # nothing new to make
     say "voice: ready in $VOICE"
 }
 

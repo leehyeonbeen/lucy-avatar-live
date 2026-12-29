@@ -1,5 +1,6 @@
 // Small windows she sends out when work goes to subagents. Each flies from her hand to its place around her and works there by itself.
 import * as THREE from "three";
+import { canvas, position } from "../shared.js";
 
 const WIDE = 0.19, TALL = 0.112, BEND = 0.15; // size of a window and the radius it is bent to, in metres
 const PLACES = [[-46, 0.47, 0.35], [43, 0.5, 0.35], [-60, 0.2, 0.34], [57, 0.18, 0.34], [-37, -0.11, 0.38], [39, -0.15, 0.38]]; // degrees to the viewer's right, up from the chest, distance
@@ -10,7 +11,7 @@ export class Swarm {
     const shape = new THREE.PlaneGeometry(WIDE, TALL, 20, 1), p = shape.attributes.position;
     for (let i = 0; i < p.count; i++) { const a = p.getX(i) / BEND; p.setXYZ(i, Math.sin(a) * BEND, p.getY(i), (Math.cos(a) - 1) * BEND + 0.02); } // bent round her
     this.cards = PLACES.map((place, i) => {
-      const c = Object.assign(document.createElement("canvas"), { width: 220, height: 130 }), map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+      const c = canvas(220, 130), map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
       const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
       mesh.renderOrder = 12; mesh.visible = false; scene.add(mesh);
       return { mesh, map, g: c.getContext("2d"), place, t: -1, from: new THREE.Vector3(), drawn: 0, i };
@@ -33,7 +34,7 @@ export class Swarm {
       const side = card.place[0] < 0 ? "right" : "left"; (this.body.bone(side + "MiddleProximal") || this.body.bone(side + "Hand")).getWorldPosition(card.from);
     }
     if (!n && this.sent) { this.fade -= dt * 2.2; if (this.fade <= 0) { this.sent = 0; for (const card of this.cards) { card.t = -1; card.mesh.visible = false; } } } else if (n) this.fade = 1;
-    const chest = this.body.bone("chest").getWorldPosition(new THREE.Vector3());
+    const chest = position(this.body.bone("chest"));
     for (const card of this.cards) {
       if (card.t < 0) continue;
       card.t += dt;
