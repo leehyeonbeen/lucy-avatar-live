@@ -35,12 +35,11 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-# Every tool that is missing is named at once, with the command that brings it.
 missing=""
 need() { command -v "$1" >/dev/null 2>&1 || missing="$missing\n  $1: $2"; }
 checked() { [ -z "$missing" ] || fail "these are missing:$(printf "$missing")"; }
 
-# ---- The avatar: her page and the program that shows it -----------------------------------------------------------------------
+# The avatar
 
 build_avatar() {
     [ "$(uname)" = Darwin ] || fail "the avatar needs a Mac"
@@ -59,7 +58,7 @@ build_avatar() {
     say "avatar: page"
     rm -f "$BUILD"/characters/*.js
     (cd "$page" && node build.mjs "$BUILD")
-    # It is not copied into the plugin: OpenCode refuses a plugin with a file over 2 MiB.
+    # OpenCode refuses a plugin with a file over 2 MiB.
     if [ ! -x "$BUILD/avatar-overlay" ] || [ "$HERE/avatar/Overlay.swift" -nt "$BUILD/avatar-overlay" ]; then
         say "avatar: window"
         swiftc -O "$HERE/avatar/Overlay.swift" -o "$BUILD/avatar-overlay.new"
@@ -69,7 +68,7 @@ build_avatar() {
     say "avatar: built in $BUILD"
 }
 
-# ---- Lucy's model, from the two downloads -------------------------------------------------------------------------------------
+# Lucy's model
 
 make_model() {
     local from="$LOCAL/lucy" fbx blender
@@ -90,11 +89,10 @@ make_model() {
     say "model: characters/lucy/lucy.vrm"
 }
 
-# ---- Read and Talk: a Python environment and the voice model -------------------------------------------------------------------
+# Read and Talk
 
 install_voice() {
     [ "$(uname -sm)" = "Darwin arm64" ] || fail "Read and Talk need an Apple Silicon Mac; run ./install.sh --no-voice for the avatar alone"
-    # What they need besides Python packages comes with Homebrew, if it is there.
     if command -v brew >/dev/null 2>&1; then
         command -v uv >/dev/null 2>&1 || { say "voice: uv"; brew install uv; }
         command -v ffplay >/dev/null 2>&1 || { say "voice: ffmpeg"; brew install ffmpeg; }
@@ -136,9 +134,9 @@ SPEAK
     say "voice: ready in $VOICE"
 }
 
-# ---- Into OpenCode ------------------------------------------------------------------------------------------------------------
+# Into OpenCode
 
-# Where OpenCode keeps its config, by its own rule: OPENCODE_CONFIG_DIR, else XDG_CONFIG_HOME/opencode, else ~/.config/opencode.
+# As OpenCode finds it.
 config_dir() {
     local dir=${config:-${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode}}
     if [ ! -d "$dir" ]; then

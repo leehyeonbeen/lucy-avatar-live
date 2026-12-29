@@ -1,4 +1,3 @@
-// Chewing gum: a bubble grows at her lips and bursts.
 import * as THREE from "three";
 import { facing, position, gain } from "../shared.js";
 
@@ -13,7 +12,7 @@ export class Gum {
     this.bits = Array.from({ length: 9 }, () => { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 7), new THREE.MeshBasicMaterial({ color: "#ff8db4", transparent: true, depthWrite: false, toneMapped: false })); m.visible = false; m.renderOrder = 11; scene.add(m); return { m, v: new V3() }; });
   }
 
-  // pose.gum: how large the bubble becomes, in metres, or "pop"
+  // gum: the size of the bubble in metres, or "pop"
   update(dt, time, pose) {
     const head = this.body.bone("head"), turn = facing(head), ahead = new V3(0, -0.08, 1).normalize().applyQuaternion(turn), lips = new V3(...this.body.character.mouth).applyQuaternion(turn).add(position(head));
     if (pose.gum === "pop" && this.size > 0.006) {

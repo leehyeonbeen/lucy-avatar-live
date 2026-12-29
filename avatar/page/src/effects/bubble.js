@@ -1,5 +1,4 @@
-// The thought bubble over her head: three dots that rise and fall one after another while a model is thinking,
-// or the face of someone she thinks of.
+// The thought bubble: three dots, or the face of someone she thinks of.
 import * as THREE from "three";
 import { canvas, gain } from "../shared.js";
 
@@ -9,7 +8,7 @@ export class Bubble {
     this.canvas = canvas(330, 256);
     this.map = new THREE.CanvasTexture(this.canvas); this.map.colorSpace = THREE.SRGBColorSpace;
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-    this.sprite.center.set(0.2, 0); this.sprite.renderOrder = 30; this.sprite.visible = false; // grows from the end near her head
+    this.sprite.center.set(0.2, 0); this.sprite.renderOrder = 30; this.sprite.visible = false;
     scene.add(this.sprite);
   }
 
@@ -18,7 +17,7 @@ export class Bubble {
     g.clearRect(0, 0, 330, 256); g.lineWidth = 9; g.strokeStyle = "#241522"; g.fillStyle = "#ffffff";
     for (const [x, y, r] of [[56, 238, 11], [88, 202, 19]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); }
     g.beginPath(); g.roundRect(10, 10, 310, 160, 78); g.fill(); g.stroke();
-    if (this.face > 0.02) { // the bubble shows a part of the picture, with a few hearts beside it
+    if (this.face > 0.02) {
       const k = this.face, { naturalWidth: w } = this.picture;
       g.save(); g.beginPath(); g.roundRect(14, 14, 302, 152, 74); g.clip(); g.globalAlpha = k;
       g.fillStyle = "#ffe3ec"; g.fillRect(0, 0, 330, 180); g.beginPath(); g.arc(122, 92, 70, 0, 7); g.clip(); g.drawImage(this.picture, w * 0.17, w * 0.01, w * 0.7, w * 0.7, 50, 20, 144, 144);
@@ -31,7 +30,7 @@ export class Bubble {
     }
     g.globalAlpha = 1 - this.face;
     for (let i = 0; i < 3; i++) {
-      const wave = Math.max(0, Math.sin(time * 4.2 - i * 0.85)) ** 1.6; // rises softly and rests in between
+      const wave = Math.max(0, Math.sin(time * 4.2 - i * 0.85)) ** 1.6;
       g.fillStyle = `rgb(${Math.round(205 + 50 * wave)},${Math.round(196 - 96 * wave)},${Math.round(212 - 60 * wave)})`;
       g.beginPath(); g.arc(93 + i * 72, 90 - 20 * wave, 18 + 3 * wave, 0, 7); g.fill();
     }
@@ -41,14 +40,14 @@ export class Bubble {
   update(dt, time, on, camera, picture) {
     if (picture?.complete && picture.naturalWidth) this.picture = picture; else picture = null;
     this.face += ((picture ? 1 : 0) - this.face) * gain(dt, this.size < 0.1 ? 90 : 6);
-    this.speed += (((on ? 1 : 0) - this.size) * 260 - this.speed * 22) * dt; this.size += this.speed * dt; // pops up with a little bounce
+    this.speed += (((on ? 1 : 0) - this.size) * 260 - this.speed * 22) * dt; this.size += this.speed * dt;
     this.sprite.visible = this.size > 0.03;
     if (!this.sprite.visible) return;
     this.draw(time);
     const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
     this.body.bone("head").getWorldPosition(this.sprite.position).addScaledVector(right, 0.085);
     this.sprite.position.y += 0.225 + Math.sin(time * 1.7) * 0.006;
-    const size = this.size * (1 + 0.6 * this.face); // a face needs more room than dots
+    const size = this.size * (1 + 0.6 * this.face);
     this.sprite.scale.set(0.222 * size, 0.172 * size, 1);
   }
 }

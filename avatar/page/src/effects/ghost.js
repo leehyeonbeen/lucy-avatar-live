@@ -1,5 +1,4 @@
-// Out of her body: a see-through copy of her leaves it, flies about and does work of its own. On a deep dive the body
-// stands there asleep meanwhile. A stream of light keeps the two together.
+// Her copy of light: it leaves her, flies about and works by itself.
 import * as THREE from "three";
 import { PALETTES } from "./palettes.js";
 import { Keys } from "./keys.js";
@@ -7,24 +6,24 @@ import { REST } from "../motions.js";
 import { canvas, position, gain } from "../shared.js";
 
 const V3 = THREE.Vector3, Quat = THREE.Quaternion, WAIST = 1.0;
-const LAG = 0.07, FAR = 0.06; // seconds its arms and legs are behind when it flies, and metres they may be
-const CLEAR = [0.14, 0.36]; // metres from her body at which the copy begins to show, and shows fully
+const LAG = 0.07, FAR = 0.06; // seconds its limbs are behind; metres at most
+const CLEAR = [0.14, 0.36]; // metres from her at which it begins to show, and shows fully
 const QUIET = { look: [0, 0], faceDown: 0, talk: 0, voice: 0, fixed: {}, mouth: {} };
 
 export class Ghost {
-  // vrm, body: a second copy of the character with its own skeleton. twin: the first one, whose shapes and pictures it uses.
+  // twin: the first one, whose shapes and pictures it uses
   constructor(scene, { vrm, body }, twin, screens) {
-    this.vrm = vrm; this.body = body; this.screens = screens; this.level = 0; this.at = new V3(); this.speed = new V3(); this.goal = new V3(); this.tall = 1; this.size = 1; this.yaw = 0; this.rush = 0;
+    this.vrm = vrm; this.body = body; this.screens = screens; this.level = 0; this.at = screens.copy = new V3(); this.speed = new V3(); this.goal = new V3(); this.tall = 1; this.size = 1; this.yaw = 0; this.rush = 0;
     this.light = { main: { value: new THREE.Color() }, hot: { value: new THREE.Color() }, deep: { value: new THREE.Color() }, time: { value: 0 }, level: { value: 0 }, tear: { value: 0 }, own: { value: 0.42 }, heat: { value: 0.75 }, home: { value: new THREE.Matrix4() } };
     this.group = new THREE.Group(); this.group.visible = false; scene.add(this.group);
-    this.keys = new Keys(scene, body, screens); // what it types on
+    this.keys = new Keys(scene, body, screens);
     const own = [], shared = [];
     vrm.scene.traverse((o) => o.isMesh && own.push(o)); twin.scene.traverse((o) => o.isMesh && shared.push(o));
     own.forEach((mesh, i) => {
       const from = [shared[i].material].flat()[0], look = { map: from.map || null, color: from.color || "#ffffff", alphaTest: from.alphaTest || 0.02, side: from.side, transparent: true };
       mesh.geometry.dispose(); mesh.geometry = shared[i].geometry; mesh.material = this.glass(new THREE.MeshBasicMaterial({ ...look, depthWrite: false, toneMapped: false })); mesh.renderOrder = 9;
-      // Drawn first and without colour, so that only her outer side is seen and not what lies behind it.
-      const front = mesh.clone(); front.material = this.glass(new THREE.MeshBasicMaterial({ ...look, colorWrite: false }), true); front.renderOrder = 8; // torn in the same places
+      // Depth only, so that only her outer side is seen.
+      const front = mesh.clone(); front.material = this.glass(new THREE.MeshBasicMaterial({ ...look, colorWrite: false }), true); front.renderOrder = 8;
       if (mesh.isSkinnedMesh) front.bind(mesh.skeleton, mesh.bindMatrix);
       if (mesh.morphTargetInfluences) front.morphTargetInfluences = mesh.morphTargetInfluences;
       mesh.parent.add(front);
@@ -36,9 +35,7 @@ export class Ghost {
     this.stream.frustumCulled = false; this.stream.renderOrder = 10; this.stream.visible = false; scene.add(this.stream);
   }
 
-  // Turns a picture into light: dark parts deep, bright ones hot, edges glowing, with lines running through and legs that fade out.
-  // front: it only hides what lies behind her outer side. Faint, it hides nothing, or its shape would be cut out of the screens behind it:
-  // but only when nearly gone. Up to nearly half of its light, its scalp showed through its hair on its way home, and it was bald.
+  // front: only hides what is behind it, and nothing once nearly gone, or it is cut out of the screens.
   glass(material, front = false) {
     material.customProgramCacheKey = () => "glass" + front;
     material.onBeforeCompile = (shader) => {
@@ -61,20 +58,20 @@ export class Ghost {
   }
 
   update(dt, time, pose, { body: real }) {
-    // Cut short, it does not go out where it is: it flies back into her first.
+    // Cut short, it flies home first.
     const home = !pose.ghost && this.last && this.at.length() > 0.16, g = pose.ghost || (home ? { ...this.last, at: [0, 0.03, -0.12], size: 1, fly: 1, left: this.last.right, face: { blink: 1 } } : null), group = this.group;
     if (pose.ghost) this.last = pose.ghost; else if (!home) this.last = null;
     this.level += ((g ? g.level ?? 0.9 : 0) - this.level) * gain(dt, g ? 3.5 : 5);
     group.visible = this.stream.visible = this.level > 0.015;
     if (!group.visible) { this.out = false; this.at.set(0, 0, 0); this.speed.set(0, 0, 0); this.goal.set(0, 0, 0); this.size = this.tall = 1; this.yaw = 0; this.keys.update(dt, time, {}, null, { on: false }); return; }
-    if (!this.out) for (let n = 0; n < 8; n++) this.body.update({ ...pose, wire: 0, heart: 0 }, 0.12, time, QUIET); // it begins as she stands, not as it was when it was last seen
+    if (!this.out) for (let n = 0; n < 8; n++) this.body.update({ ...pose, wire: 0, heart: 0 }, 0.12, time, QUIET);
     this.out = true;
-    const act = { ...REST, ...(g || {}) }, [x, y, z] = g?.at || [0, 0, 0], w = 2 * Math.PI * (g?.fly || 0.55), steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps; // the goal goes over gradually too: it gathers speed as softly as it loses it
+    const act = { ...REST, ...(g || {}) }, [x, y, z] = g?.at || [0, 0, 0], w = 2 * Math.PI * (g?.fly || 0.55), steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps; // the goal eases too
     for (let n = 0; n < steps; n++) { this.goal.lerp(new V3(x, y, z), gain(h, w * 1.3)); this.speed.addScaledVector(this.goal.clone().sub(this.at), w * w * h).multiplyScalar(Math.exp(-2 * 0.85 * w * h)); this.at.addScaledVector(this.speed, h); }
     this.tall += ((g?.size ?? 1) - this.tall) * gain(dt, 4); this.size += (this.tall - this.size) * gain(dt, 4); this.yaw += ((g?.yaw || 0) + this.speed.x * 0.45 - this.yaw) * gain(dt, 6);
     const pace = this.speed.length(); this.rush += (Math.max(0, pace - 0.25) - this.rush) * gain(dt, 8);
 
-    // The bones are moved as if she stood in the middle; then the whole of her is put where she flies, and her hair follows.
+    // Posed in the middle, then put where it flies: her hair follows.
     group.position.set(0, 0, 0); group.quaternion.identity(); group.scale.setScalar(1); group.updateMatrixWorld(true);
     const late = this.speed.clone().multiplyScalar(-LAG).clampLength(0, FAR);
     for (const [side, out] of [["left", 1], ["right", -1]]) {
@@ -87,8 +84,8 @@ export class Ghost {
     group.position.copy(this.at).add(waist.clone().multiplyScalar(this.size)).sub(waist.applyQuaternion(turn).multiplyScalar(this.size)); group.updateMatrixWorld(true);
     this.vrm.update(dt);
 
-    // Inside her body only the parts that stick out past it would show, as if it were caught in her back: it is seen once it is clear of her.
-    if (pose.ghost) this.deep = !!pose.deep; // on a deep dive all of her has gone out: the copy is crimson, and hardly any of her own colours are left
+    // Seen only once clear of her, or it looks caught in her back.
+    if (pose.ghost) this.deep = !!pose.deep;
     const c = home ? this.tint : (this.tint = this.deep ? PALETTES.dive : this.screens.colours), light = this.light, seen = this.level * THREE.MathUtils.smoothstep(this.at.length(), CLEAR[0], CLEAR[1]);
     light.own.value = this.deep ? 0.1 : 0.42; light.heat.value = this.deep ? 0.3 : 0.75;
     light.main.value.set(c.main); light.hot.value.set(c.hot); light.deep.value.set(c.deep); light.time.value = time; light.level.value = seen * (0.95 + 0.05 * Math.sin(time * 31));

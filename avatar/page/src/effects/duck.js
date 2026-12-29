@@ -1,4 +1,4 @@
-// A duck of light on her palm to which she explains her problem. It listens, nods and now and then hops.
+// The duck she explains her problem to.
 import * as THREE from "three";
 import { blocks } from "./blocks.js";
 import { position, gain } from "../shared.js";
@@ -19,7 +19,7 @@ export class Duck {
     this.level += ((pose.duck ? 1 : 0) - this.level) * gain(dt, 7); this.mesh.visible = this.level > 0.03;
     if (!this.mesh.visible) { this.at = null; return; }
     const spot = (name) => position(this.body.bone(this.side + name)), hop = Math.max(0, Math.sin(time * 1.15)) ** 14, goal = spot("Hand").lerp(spot("MiddleProximal") || spot("Hand"), 0.85).add(new V3(0, 0.036, 0));
-    if (pose.duck || !this.at) this.at = this.at ? this.at.lerp(goal, gain(dt, 16)) : goal; else this.at.y += dt * 0.22; // at the end it rises from her palm and is gone, so that the hand does not turn through it
+    if (pose.duck || !this.at) this.at = this.at ? this.at.lerp(goal, gain(dt, 16)) : goal; else this.at.y += dt * 0.22;
     const inward = this.side === "left" ? -1 : 1, size = 0.15 * this.level, colours = ["#ffc51f", "#ff7a1a", "#2a1a05", "#ffdf7a"].map((c) => new THREE.Color(c)), m = new THREE.Matrix4();
     const whole = new Quat().setFromEuler(new THREE.Euler(0, inward * (0.75 + 0.12 * Math.sin(time * 0.7)), 0)), head = new Quat().setFromEuler(new THREE.Euler(0.14 * Math.max(0, Math.sin(time * 2.3)), 0.35 * Math.sin(time * 0.9), 0.16 * Math.sin(time * 0.62))), neck = new V3(0, 0.26, 0.17);
     PARTS.forEach(([x, y, z, w, h, d, colour, top], i) => {

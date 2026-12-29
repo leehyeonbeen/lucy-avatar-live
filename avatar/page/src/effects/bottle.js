@@ -1,4 +1,4 @@
-// A bottle of water in her right hand.
+// A bottle of water.
 import * as THREE from "three";
 import { facing, position, gain } from "../shared.js";
 
@@ -10,7 +10,7 @@ export class Bottle {
     const part = (top, bottom, length, y, color, opacity = 1, side = THREE.FrontSide, order = 0) => {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, length, 20), new THREE.MeshBasicMaterial({ color, side, transparent: opacity < 1, opacity, depthWrite: opacity === 1 })); m.position.y = y; m.renderOrder = order; this.group.add(m); return m;
     };
-    // Its middle is in her palm, its mouth at 0.115.
+    // mouth at 0.115
     part(0.0272, 0.0272, 0.1384, -0.02, "#241522", 1, THREE.BackSide); part(0.0122, 0.0272, 0.0312, 0.064, "#241522", 1, THREE.BackSide); part(0.0122, 0.0122, 0.0372, 0.096, "#241522", 1, THREE.BackSide);
     part(0.026, 0.026, 0.136, -0.02, "#d8f1fb"); part(0.011, 0.026, 0.028, 0.062, "#c4e8f7"); part(0.0109, 0.0109, 0.02, 0.085, "#d8f1fb"); part(0.0112, 0.0112, 0.02, 0.1045, "#2f7fe0");
     this.water = part(0.0262, 0.0262, 0.1, -0.036, "#6cc6ee"); part(0.0266, 0.0266, 0.042, -0.012, "#2f7fe0"); part(0.0268, 0.0268, 0.008, -0.012, "#ffffff");

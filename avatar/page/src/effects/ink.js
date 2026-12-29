@@ -1,4 +1,4 @@
-// What she draws in the air with a finger: a line of light that stays until she lets it go.
+// What she draws in the air.
 import * as THREE from "three";
 import { Ribbon } from "./ribbon.js";
 import { position, gain } from "../shared.js";
@@ -10,9 +10,9 @@ export class Ink {
     this.body = body; this.points = []; this.level = 0; this.glow = new Ribbon(scene, COUNT, 13); this.core = new Ribbon(scene, COUNT, 14);
   }
 
-  // pose.draw: the hand that draws, or "hold". pose.ink: colours of the glow and the line, when it is no heart but a straight stroke
+  // draw: the hand, or "hold". ink: colours of glow and line, for a straight stroke
   update(dt, time, pose, camera) {
-    const waits = pose[pose.draw]?.heart && this.body.hands[pose.draw].begun === undefined; // her finger is not at the beginning of the heart yet
+    const waits = pose[pose.draw]?.heart && this.body.hands[pose.draw].begun === undefined;
     const tip = pose.draw && !waits && this.body.bone(pose.draw + "IndexDistal");
     if (tip) { const p = position(tip).add(new THREE.Vector3(0, 0.012, 0.012)), last = this.points[this.points.length - 1]; if (pose.ink && last) { p.y = this.points[0].y + (p.y - this.points[0].y) * 0.12; p.z = Math.max(p.z, this.points[0].z); } if (!last || last.distanceTo(p) > 0.004) this.points.push(p); }
     if (pose.ink) this.ink = pose.ink; else if (pose.draw) this.ink = null;

@@ -14,7 +14,7 @@ for (const id of readdirSync(characters)) {
   if (!existsSync(settings)) continue;
   if (!existsSync(model)) { console.log(`no model for ${id}: ${model}`); continue; }
   const character = { id, ...JSON.parse(readFileSync(settings)), model: readFileSync(model).toString("base64") };
-  for (const caller of character.callers || []) { // pictures lie next to the model; without one the card shows a shape
+  for (const caller of character.callers || []) {
     const file = caller.picture && join(models, id, caller.picture);
     caller.picture = file && existsSync(file) ? `data:image/${file.endsWith(".png") ? "png" : "jpeg"};base64,` + readFileSync(file).toString("base64") : undefined;
   }
@@ -22,5 +22,5 @@ for (const id of readdirSync(characters)) {
   console.log(`built ${id}`);
 }
 writeFileSync(join(out, "chat.html"), readFileSync(join(here, "chat.html")));
-// Last: the window reloads the page when this file changes. The scripts get a new address each time, or WebKit would run the old ones from its cache.
+// Last: the window reloads when this changes; a new address each time, or WebKit uses its cache.
 writeFileSync(join(out, "index.html"), readFileSync(join(here, "index.html"), "utf8").replaceAll("VERSION", Date.now().toString(36)));

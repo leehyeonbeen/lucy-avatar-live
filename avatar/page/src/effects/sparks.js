@@ -1,9 +1,9 @@
-// A short electric crackle: jagged arcs around a point and sparks flying off it.
+// A short electric crackle.
 import * as THREE from "three";
 import { canvas } from "../shared.js";
 
 export class Sparks {
-  // covered: what is nearer to the viewer hides it, as her head does for a crackle behind it; size: how wide the arcs reach, m
+  // covered: what is nearer hides it; size: metres
   constructor(scene, covered = false, size = 0.26) {
     this.age = 9; this.at = new THREE.Vector3();
     this.canvas = canvas(192, 192); this.map = new THREE.CanvasTexture(this.canvas); this.map.colorSpace = THREE.SRGBColorSpace;

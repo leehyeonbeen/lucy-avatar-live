@@ -1,6 +1,4 @@
-// How the parts of her take light. The model is painted flat; here each part gets what an animator would paint on it: a hard
-// edge between light and shadow, the gloss of its material, folds, and a rim of coloured light. Her face stays as it was drawn:
-// only the shadows of her hair, her chin and her hands fall on it.
+// How each part of her takes light: a hard shadow edge, gloss, folds and a coloured rim.
 import * as THREE from "three";
 import { position, gain } from "./shared.js";
 
@@ -18,16 +16,14 @@ const KINDS = {
   cloth: { shade: "#b9c2ea", deep: "#8f9ad2", edge: 0.22, gloss: ["#ffffff", 0.97, 0.1], fold: [0.62, 15], rim: 0.55 },
   leather: { dark: 1, tint: "#bfc2d6", shade: "#8b8eb2", deep: "#5e6088", edge: 0.26, gloss: ["#b9c2f2", 0.93, 0.34], sheen: ["#4a5290", 0.3], fold: [0.16, 20], rim: 0.9 },
 };
-// The light stands still while she is turned around, as in a room: from her front, above her right shoulder. A second one
-// behind her keeps her back from being all shadow; it throws none itself.
+// The light stands still while she is turned.
 const LIGHT = new THREE.Vector3(-0.46, 0.6, 0.66).normalize(), BACK = new THREE.Vector3(0.6, 0.42, -0.68).normalize();
-// The edge of a shadow fades over a little way. Hard, it runs down her arms, legs and body as if drawn with a ruler, since they
-// are round and plain. Made to waver as well, it looked stained.
+// Hard, the edge looks drawn with a ruler; wavering, stained.
 const SOFT = 0.07;
-const CASTS = 5; // the layer of what throws shadows; the one after it is the same without her head
-const RIMS = ["#5fe6ff", "#ff62b0"]; // left and right, as by night in the city
+const CASTS = 5; // layer of what throws shadows; the next is the same without her head
+const RIMS = ["#5fe6ff", "#ff62b0"];
 
-const DREAM = [new THREE.Color("#c9a0ff"), new THREE.Color("#ff9ae4")]; // in a braindance
+const DREAM = [new THREE.Color("#c9a0ff"), new THREE.Color("#ff9ae4")];
 
 const VERTEX = "varying vec3 vFacing, vSeen, vCut; uniform mat4 fToLight; uniform float fOut; varying vec4 vLit;\n";
 const FRAGMENT = `varying vec3 vFacing, vSeen, vCut;
@@ -94,14 +90,14 @@ export class Finish {
   constructor(body) {
     this.body = body; this.level = 0; this.away = 0; const rules = Object.entries(body.character.finish || {}).map(([kind, names]) => [kind, new RegExp(names)]), colour = (c) => ({ value: new THREE.Color(c || "#000000") });
     this.shared = { fLight: { value: LIGHT.clone() }, fRimA: colour(RIMS[0]), fRimB: colour(RIMS[1]), fBack: { value: new THREE.Vector3() }, fShadow: { value: null }, fSize: { value: 2048 }, fSpread: { value: 2.6 }, fSoft: { value: SOFT }, fToLight: { value: new THREE.Matrix4() }, fLamps: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, fLampColours: { value: Array.from({ length: 4 }, () => new THREE.Color()) }, fCrown: { value: new THREE.Vector3() } };
-    this.onFace = { fShadow: { value: null }, fSize: { value: 1024 }, fSpread: { value: 15 }, fToLight: { value: new THREE.Matrix4() } }; // her face takes no shadows of itself: its nose and lips would stain it
+    this.onFace = { fShadow: { value: null }, fSize: { value: 1024 }, fSpread: { value: 15 }, fToLight: { value: new THREE.Matrix4() } }; // its nose and lips would stain it
     const cheeks = body.character.blush; this.warmth = this.blush = 0; // [left, up, ahead, size]
     this.shared.fCheeks = { value: [new THREE.Vector3(), new THREE.Vector3()] }; this.shared.fBlush = { value: new THREE.Vector2() }; this.onFace.fBlush = { value: new THREE.Vector2(0, cheeks?.[3] || 1) };
     this.points = 2048;
     this.plain = RIMS.map((c) => new THREE.Color(c)); const head = body.vrm.humanoid.getRawBoneNode("head"); this.head = head; const crown = new THREE.Vector3(); let seen = 0;
     body.vrm.scene.traverse((o) => {
       if (!o.isMesh || !o.geometry.attributes.normal) return; const names = [o.name, o.parent.name, o.name + ":" + o.material.name, o.parent.name + ":" + o.material.name], kind = rules.find(([, r]) => names.some((n) => r.test(n)))?.[0]; if (!kind || !o.material.isMeshBasicMaterial) return;
-      if (KINDS[kind].face && cheeks && o.isSkinnedMesh) { // where they are on the mesh as it was modelled, before the bones move it
+      if (KINDS[kind].face && cheeks && o.isSkinnedMesh) {
         const n = o.skeleton.bones.indexOf(head), back = new THREE.Matrix4().multiplyMatrices(head.matrixWorld, o.skeleton.boneInverses[n]).multiply(o.bindMatrix).invert();
         this.shared.fCheeks.value.forEach((v, i) => body.bone("head").localToWorld(v.set(i ? -cheeks[0] : cheeks[0], cheeks[1], cheeks[2])).applyMatrix4(back));
       }
@@ -119,9 +115,7 @@ export class Finish {
     if (seen) this.shared.fCrown.value.copy(crown.divideScalar(seen));
   }
 
-  // What the light sees of her, drawn before the picture itself: only how near everything is.
-  // How fine the shadows are that her parts throw on each other: the points along one side of what the light sees of her, or 0 for none.
-  // How wide the edge of a shadow fades, 0 for hard.
+  // How fine: points along one side of what the light sees.
   edge(soft) { this.shared.fSoft.value = soft; }
 
   detail(points) { this.points = points; this.shared.fSize.value = points; this.onFace.fSize.value = points / 2; }
@@ -136,7 +130,7 @@ export class Finish {
       this.faceEye = new THREE.OrthographicCamera(-0.24, 0.24, 0.24, -0.24, 0.1, 4); this.faceEye.layers.set(CASTS + 1); this.farFace = map(this.points / 2); this.onFace.fShadow.value = this.farFace.depthTexture;
       this.body.vrm.scene.traverse((o) => { if (!o.isMesh || /line/.test([o.material].flat()[0].name) || /eye|Eyebrow|teeth|mouth/i.test(o.name + o.parent.name)) return; o.layers.enable(CASTS); if (!/^Head/.test(o.name) && !/^Head/.test(o.parent.name)) o.layers.enable(CASTS + 1); });
     }
-    // One of the two is drawn anew in each picture, in turn; she does not move far in a sixtieth of a second.
+    // One of the two in each picture, in turn.
     const { overrideMaterial } = scene, draw = (eye, middle, to) => { eye.position.copy(middle).addScaledVector(LIGHT, 2); eye.lookAt(middle); eye.updateMatrixWorld(); scene.overrideMaterial = this.near; renderer.setRenderTarget(to); renderer.clear(); renderer.render(scene, eye); renderer.setRenderTarget(null); scene.overrideMaterial = overrideMaterial; };
     this.turn = !this.turn; const first = !this.drawn; this.drawn = true;
     if (this.turn || first) { const hips = position(this.body.bone("hips")); draw(this.eye, new THREE.Vector3(hips.x, 0.9, hips.z), this.far); }
@@ -144,15 +138,14 @@ export class Finish {
     for (const [to, eye] of [[this.shared.fToLight, this.eye], [this.onFace.fToLight, this.faceEye]]) to.value.copy(eye.projectionMatrix).multiply(eye.matrixWorldInverse).multiply(camera.matrixWorld);
   }
 
-  // lamps: [place, colour, how far it reaches in metres] of what shines around her
+  // lamps: [place, colour, reach in metres]
   lamps(list, camera) {
     for (let i = 0; i < 4; i++) { const [at, colour, reach] = list[i] || []; const v = this.shared.fLamps.value[i]; if (!at) { v.w = 0; continue; } const p = at.clone().applyMatrix4(camera.matrixWorldInverse); v.set(p.x, p.y, p.z, reach); this.shared.fLampColours.value[i].copy(colour); }
   }
 
-  // Screens that are open colour the rims.
   update(dt, pose, camera, screens) {
     this.shared.fLight.value.copy(LIGHT).transformDirection(camera.matrixWorldInverse); this.shared.fBack.value.copy(BACK).transformDirection(camera.matrixWorldInverse);
-    const blush = pose.blush || 0; this.warmth += (blush - this.warmth) * gain(dt, blush > this.warmth ? 14 : 2.6); this.blush += (this.warmth - this.blush) * gain(dt, 8); // comes and goes softly
+    const blush = pose.blush || 0; this.warmth += (blush - this.warmth) * gain(dt, blush > this.warmth ? 14 : 2.6); this.blush += (this.warmth - this.blush) * gain(dt, 8);
     this.onFace.fBlush.value.x = this.blush < 0.01 ? 0 : this.blush;
     this.away += ((pose.wreath === 2 ? 1 : 0) - this.away) * gain(dt, 1.5);
     this.level += ((pose.holo ? 1 : 0) - this.level) * gain(dt, 3); const main = new THREE.Color(screens.colours.main);

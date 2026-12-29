@@ -1,4 +1,4 @@
-// The error as a red window beside her, and the shot that breaks it to pieces.
+// The error as a red window, and the shot that breaks it.
 import * as THREE from "three";
 import { Sparks } from "./sparks.js";
 import { canvas, gain } from "../shared.js";
@@ -12,7 +12,6 @@ export class Target {
     g.fillStyle = "rgba(60,4,12,.86)"; g.fillRect(0, 0, W, H); g.fillStyle = "#ff3347"; g.fillRect(0, 0, W, 40); g.strokeStyle = "#ff3347"; g.lineWidth = 6; g.strokeRect(3, 3, W - 6, H - 6);
     g.font = "bold 25px ui-monospace, Menlo, monospace"; g.fillStyle = "#2a0208"; g.fillText("ERROR", 16, 29); g.fillText("×", W - 32, 29); g.font = "bold 58px ui-monospace, Menlo, monospace"; g.fillStyle = "#ff6a78"; g.textAlign = "center"; g.fillText("exit 1", W / 2, 116); g.fillStyle = "rgba(255,106,120,.6)"; for (let i = 0; i < 3; i++) g.fillRect(60, 142 + i * 15, 264 - i * 58, 6);
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-    // Cut into triangles on a crooked grid, each with its own way to fly.
     const spot = (i, j) => { const inner = i > 0 && i < COLUMNS && j > 0 && j < ROWS, r = (k) => Math.sin(i * 12.9 + j * 78.2 + k * 37.7) * 0.32; return [(i + (inner ? r(1) : 0)) / COLUMNS, (j + (inner ? r(2) : 0)) / ROWS]; }, uv = [];
     for (let i = 0; i < COLUMNS; i++) for (let j = 0; j < ROWS; j++) { const [a, b, d, e] = [spot(i, j), spot(i + 1, j), spot(i, j + 1), spot(i + 1, j + 1)]; for (const t of (i + j) % 2 ? [[a, b, d], [b, e, d]] : [[a, b, e], [a, e, d]]) uv.push(...t.flat()); }
     const shape = new THREE.BufferGeometry(); shape.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); shape.setAttribute("position", new THREE.BufferAttribute(new Float32Array((uv.length / 2) * 3), 3));
@@ -20,7 +19,7 @@ export class Target {
     this.way = Array.from({ length: uv.length / 6 }, () => [Math.random() - 0.5, Math.random() - 0.35, Math.random() * 0.7 - 0.45, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16]);
   }
 
-  // pose.target: it hangs there; pose.shot: it is hit
+  // target: it hangs there; shot: it is hit
   update(dt, time, pose) {
     if (pose.shot && !this.hit && this.level > 0.3) { this.age = 0; this.sparks.burst(AT); } this.hit = !!pose.shot; this.sparks.update(dt); this.age += dt;
     const broken = this.age < 0.95; this.level += ((pose.target && !broken ? 1 : 0) - this.level) * gain(dt, 10); if (broken) this.level = this.age > 0.9 ? 0 : 1;

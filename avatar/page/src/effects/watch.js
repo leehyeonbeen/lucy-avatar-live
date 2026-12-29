@@ -1,4 +1,4 @@
-// A watch of light around her left wrist that shows what time it is, while she points at it.
+// A watch of light around her left wrist.
 import * as THREE from "three";
 import { canvas, gain } from "../shared.js";
 
@@ -18,11 +18,10 @@ export class Watch {
     g.font = "bold 74px ui-monospace, Menlo, monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#ffd98a"; g.fillText(text, 128, 60); this.map.needsUpdate = true;
   }
 
-  // pose.watch: it is on
   update(dt, time, pose, camera) {
     this.level += ((pose.watch ? 1 : 0) - this.level) * gain(dt, 7); const on = this.level > 0.03; for (const m of [...this.rings, this.face]) m.visible = on; if (!on) return;
     const now = new Date(), text = `${String(now.getHours()).padStart(2, "0")}${Math.sin(time * 6.28) > -0.6 ? ":" : " "}${String(now.getMinutes()).padStart(2, "0")}`; if (text !== this.shown) this.draw(this.shown = text);
     const { at, along } = this.body.wrist(); this.rings.forEach((m, i) => { m.position.copy(at).addScaledVector(along, i ? 0.006 : 0); m.quaternion.setFromUnitVectors(new V3(0, 1, 0), along); m.material.opacity = this.level * (i ? 0.75 : 0.9); });
-    this.face.position.copy(at).add(new V3(0.012, 0.085, 0.09)); // over her wrist, before the hand that points at it this.face.quaternion.copy(camera.quaternion); this.face.scale.setScalar(0.6 + 0.4 * this.level); this.face.material.opacity = this.level;
+    this.face.position.copy(at).add(new V3(0.012, 0.085, 0.09)); this.face.quaternion.copy(camera.quaternion); this.face.scale.setScalar(0.6 + 0.4 * this.level); this.face.material.opacity = this.level;
   }
 }

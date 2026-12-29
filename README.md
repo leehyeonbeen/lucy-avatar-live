@@ -22,7 +22,7 @@ An OpenCode Desktop plugin. Lucy stands on your screen and shows what the sessio
 
 |              |                                                                                        |
 | ------------ | -------------------------------------------------------------------------------------- |
-| **Thinking** | ![Plans, notes, a cube, a pen, a duck, a crouch, a heat map, a closer look](docs/think.gif) |
+| **Thinking** | ![Plans, notes, a cube, a pen, a duck, a crouch, hands on her hips, a closer look](docs/think.gif) |
 | **Working**  | ![A web search, an edit, a breach, her double, the monowire, a deep dive, agents, a large screen](docs/work.gif) |
 | **Waiting**  | ![A cigarette, a lighter, a spinner, a braindance, a heart, water, the moon, a bubble](docs/breaks.gif) |
 | **Speaking** | ![A slide, a secret, a snap, a thumbs up, first and second, brushed aside, underlined, who knows](docs/talk.gif) |
@@ -36,8 +36,8 @@ An OpenCode Desktop plugin. Lucy stands on your screen and shows what the sessio
 | Drag            | moves                                                                                  |
 | Right-drag      | turns around                                                                           |
 | Scroll or pinch | grows or shrinks                                                                       |
-| Click           | reacts, angrier each time; with voice mode she sometimes talks back                    |
-| Right-click     | opens her menu: **Talk to her**, every motion, size, quality, voice languages, speed   |
+| Click           | reacts, angrier each time, and sometimes talks back: aloud with voice mode             |
+| Right-click     | opens her menu: **Talk to her**, every motion, size, quality, frames per second, voices |
 | `/lucy-avatar`  | hides or shows                                                                         |
 
 **Talk to her** opens a small chat window, with no tools. She speaks with the model of the session; another can be chosen there. How she talks is in [`personality.md`](characters/lucy/personality.md).

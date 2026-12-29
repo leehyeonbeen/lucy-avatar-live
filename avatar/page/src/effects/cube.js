@@ -1,4 +1,4 @@
-// A cube of light made of 27 smaller ones. Over her palm its layers turn; while she edits, it is put together between her hands.
+// A cube of 27 smaller ones.
 import * as THREE from "three";
 import { canvas, position, gain } from "../shared.js";
 
@@ -17,7 +17,6 @@ export class Cube {
     this.order = this.home.map((_, i) => ((i * 11) % 27) / 27);
   }
 
-  // Where a piece is that is not in its place: around the others, or in the hand that has taken it.
   free(i, dt, time, tip, snap) {
     const mine = tip && this.order[i] >= snap / BATCHES && this.order[i] < (snap + 1) / BATCHES, goal = mine ? tip.clone().add(this.home[i].clone().multiplyScalar(0.013)) : this.away[i].clone().add(new V3(0, Math.sin(time * 1.7 + i) * 0.008, 0));
     this.loose[i] ||= goal.clone(); return this.loose[i].lerp(goal, gain(dt, mine ? 13 : 4));
@@ -36,9 +35,9 @@ export class Cube {
     if (!this.bits.visible) { this.at = null; this.built = 0; return; }
     const goal = this.mode === "palm" ? this.palm(pose.mirror ? "left" : "right").add(new V3(0, 0.075 + Math.sin(time * 1.8) * 0.006, 0.01)) : position(this.body.bone("chest")).add(new V3(0, 0.03, 0.235)).lerp(this.palm("left").lerp(this.palm("right"), 0.5).add(new V3(0, 0.035, 0.035)), 0.3);
     this.at = this.at ? this.at.lerp(goal, gain(dt, 12)) : goal;
-    // pose.snap: how many of the BATCHES are in their place; pose.grab: the hand that has the next one
+    // snap: batches in place; grab: the hand with the next one
     const snap = pose.snap || 0; if (this.mode !== "build") this.built = 2; else if (snap < this.snap) this.built = 0; else this.built += ((snap / BATCHES) * 1.12 - this.built) * gain(dt, 14); this.snap = snap;
-    const left = this.palm("left"), right = this.palm("right"), lean = this.mode === "build" ? Math.atan2(right.y - left.y, left.x - right.x) * -0.9 : 0; this.tilt += (lean - this.tilt) * gain(dt, 9); // turns with her hands
+    const left = this.palm("left"), right = this.palm("right"), lean = this.mode === "build" ? Math.atan2(right.y - left.y, left.x - right.x) * -0.9 : 0; this.tilt += (lean - this.tilt) * gain(dt, 9);
     const tip = pose.grab && position(this.body.bone(pose.grab + "IndexDistal")).add(new V3(0, 0, 0.012)).sub(this.at);
     const whole = new Quat().setFromEuler(new THREE.Euler(0.45, time * (this.mode === "palm" ? 0.8 : 0.35), 0.2)), beat = time * 1.05, axis = AXES[Math.floor(beat) % 3], layer = (Math.floor(beat * 0.73) % 3) - 1, k = Math.min(1, (beat % 1) * 1.7), twist = new Quat().setFromAxisAngle(axis, ((k * k * (3 - 2 * k)) * Math.PI) / 2);
     whole.premultiply(new Quat().setFromAxisAngle(AXES[2], this.tilt)); const m = new THREE.Matrix4();

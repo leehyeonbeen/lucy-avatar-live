@@ -1,15 +1,15 @@
-// Small windows she sends out when work goes to subagents. Each flies from her hand to its place around her and works there by itself.
+// Small windows she sends out to subagents.
 import * as THREE from "three";
 import { canvas, position } from "../shared.js";
 
-const WIDE = 0.19, TALL = 0.112, BEND = 0.15; // size of a window and the radius it is bent to, in metres
+const WIDE = 0.19, TALL = 0.112, BEND = 0.15; // metres
 const PLACES = [[-46, 0.47, 0.35], [43, 0.5, 0.35], [-60, 0.2, 0.34], [57, 0.18, 0.34], [-37, -0.11, 0.38], [39, -0.15, 0.38]]; // degrees to the viewer's right, up from the chest, distance
 
 export class Swarm {
   constructor(scene, body, screens) {
     this.body = body; this.screens = screens; this.sent = 0; this.fade = 0;
     const shape = new THREE.PlaneGeometry(WIDE, TALL, 20, 1), p = shape.attributes.position;
-    for (let i = 0; i < p.count; i++) { const a = p.getX(i) / BEND; p.setXYZ(i, Math.sin(a) * BEND, p.getY(i), (Math.cos(a) - 1) * BEND + 0.02); } // bent round her
+    for (let i = 0; i < p.count; i++) { const a = p.getX(i) / BEND; p.setXYZ(i, Math.sin(a) * BEND, p.getY(i), (Math.cos(a) - 1) * BEND + 0.02); }
     this.cards = PLACES.map((place, i) => {
       const c = canvas(220, 130), map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
       const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
@@ -29,7 +29,7 @@ export class Swarm {
   update(dt, time, pose) {
     const n = pose.send || 0;
     if (n && !this.sent) this.fade = 1;
-    while (n > this.sent && this.sent < this.cards.length) { // the pose says how many are out by now
+    while (n > this.sent && this.sent < this.cards.length) {
       const card = this.cards[this.sent++]; card.t = 0;
       const side = card.place[0] < 0 ? "right" : "left"; (this.body.bone(side + "MiddleProximal") || this.body.bone(side + "Hand")).getWorldPosition(card.from);
     }

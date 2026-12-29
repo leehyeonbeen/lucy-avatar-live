@@ -1,4 +1,4 @@
-// Many small boxes of light. Their sides differ in brightness, so they look solid without a lamp.
+// Many small boxes of light, shaded by side.
 import * as THREE from "three";
 
 export function blocks(scene, count, order) {

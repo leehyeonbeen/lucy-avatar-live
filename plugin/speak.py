@@ -19,59 +19,46 @@ from itertools import chain
 
 import numpy as np
 
-# Everything is spoken in the voice of these samples, one recording made with Qwen3-TTS VoiceDesign.
-# Its manner is copied too: with questions in the sample, plain statements sounded like questions.
-# Speaking a new sample with this one changes the voice, so cut or replace the original recording.
-#
-# model: the Qwen3-TTS Base version that copies the sample. Five were measured on the same sentences (1.7B in 16, 8 and 4 bits,
-# 0.6B in 16 and 8), and each language has the one that sounded most like its sample and was faster than 1.7B in 16 bits.
-# temperature, seed: chosen by ear and by measuring ten replies; others garbled or dropped words.
+# One recording (Qwen3-TTS VoiceDesign); its manner is copied too. Speaking a new sample with this one changes the voice: cut or replace the
+# original. temperature, seed: chosen by ear over ten replies.
 TEXT = "오늘은 급한 거 없어. 다음 버스는 한 시에 와. 천천히 준비하면 돼. 끝나면 내가 말해 줄게."
 VOICES = {
-    # voice.wav is the voice for everything but Korean. It says the same in Japanese, so that her English has a Japanese accent and
-    # not a Korean one: it was said once by this model from the Korean recording (with "왔네. " before it), as Japanese, with these
-    # numbers. Heard beside the Korean recording it is the same voice (97.5 by likeness()).
-    # 1.7B in 8 bits: a quarter faster than in 16 and scored the same. The small one is less alike here (10 of 12 takes began well).
+    # The same words in Japanese: her English has a Japanese accent, not a Korean one.
     "English": {"model": "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit", "file": "voice.wav", "text": "来たね。今日は急ぎのものはないよ。次のバスは一時に来る。ゆっくり準備すればいい。終わったら私が言うから。", "temperature": 0.6, "seed": 0},
-    # Korean has the original recording. Without that file it is spoken from voice.wav. Others made from a description were tried
-    # (VoiceDesign, "cool, soft, delicate, even"): none was more even from sentence to sentence, and by ear this one is better.
-    # The small one: 30 % faster than 1.7B and steadier in Korean. All 24 takes began like the sample; of 1.7B's, 18 did.
-    # It stops before the last syllable of most short sentences is over (다, 마, 야: 31 of 32 takes of four lines; 1.7B 6 of 32), which
-    # finish() mends. 1.7B was tried for that and sounded worse; what was heard as cut off was the player, see SyncedPlayer.finish().
+    # The original recording.
     "Korean": {"model": "mlx-community/Qwen3-TTS-12Hz-0.6B-Base-bf16", "file": "voice-ko.wav", "text": TEXT, "temperature": 0.6, "seed": 0},
 }
 if not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), VOICES["Korean"]["file"])):
     VOICES["Korean"] = VOICES["English"]
 RATE = 24000
-SPEED = 1.1  # how fast she speaks against how the voice speaks by itself; the avatar's menu sets it, 0.8 to 1.2
-STRETCH, SEEK = 960, 240  # 40 ms windows when she speaks faster or slower; each may move up to 10 ms to fit the one before
-LOUDNESS = 0.08  # level of the speech, about -22 dB
-VOLUME = 2.3  # how much louder it is played: about -18 LUFS; most apps play speech at -16 to -14, and hers was at -25
+SPEED = 1.1  # 0.8 to 1.2, from the menu
+STRETCH, SEEK = 960, 240  # 40 ms windows; each moves up to 10 ms to fit the one before
+LOUDNESS = 0.08  # about -22 dB
+VOLUME = 2.3  # about -18 LUFS
 GAP = 0.3  # seconds between sentences
-PAUSE = 0.25  # longest silence left inside a sentence; the voice stops up to a second at numbers and names
-LIVELY = (1.5, 2.3)  # semitones the pitch should move around its middle; less sounds flat, more overacted
-GOOD = 96.5  # score of a take that sounds like the sample; those heard as another voice had 91 to 94
-CHOOSE = 5.0  # seconds the first sentence may take until one is found that begins like the sample
-START = 2.0  # seconds of a take that tell how alike the sample all of it will be, see begin()
-BEGINS_WELL = 93.5  # score of such a beginning: takes that ended under 92 began under 92.6, those that ended over 94 began over 94.6
-CHOOSE_BUSY = 10.0  # the same for a whole reply while another program uses the GPU
-BUSY = 0.7  # seconds until the first piece; it takes 0.3 when the GPU is free
-REMEMBER = 600  # seconds for which a slow reply makes the next ones wait until they are complete
-TAKES = 20  # of a line that is made beforehand
-SHORT = 0.15  # seconds: a take of a line that dies away faster than this at an open end counts as cut off, see tail()
-WEAK = 95.0  # score under which such a line had better be put into other words
-OFF = 1.2  # semitones from the sample, the same
-STIFF = 1.5  # read_out(), the same
-CUT = 4.0  # what a take loses that stopped too soon: finish() mends it, but that is heard; one that needs no mending is far better
-RING = 0.12  # seconds in which a voice dies away after an open sound. The model stops too soon in about one of four short lines
-SILENT = 0.0005  # sound under this is not heard; the end of a word dies away far below the level of speech
-PIECE = 0.5  # seconds of speech made before the first is played; it is made 4 times faster than heard
+PAUSE = 0.25  # seconds of silence at most inside a sentence
+LIVELY = (1.5, 2.3)  # semitones the pitch moves: less is flat, more overacted
+GOOD = 96.5  # takes heard as another voice scored 91 to 94
+CHOOSE = 5.0  # seconds to find a first sentence that begins like the sample
+START = 2.0  # seconds that tell how alike all of it will be, see begin()
+BEGINS_WELL = 93.5  # score of such a beginning
+CHOOSE_BUSY = 10.0  # the same while another program uses the GPU
+BUSY = 0.7  # seconds until the first piece; 0.3 when the GPU is free
+REMEMBER = 600  # seconds a slow reply makes the next ones wait until complete
+TAKES = 20  # of a line made beforehand
+SHORT = 0.15  # seconds; dying away faster counts as cut off, see tail()
+WEAK = 95.0  # score
+OFF = 1.2  # semitones from the sample
+STIFF = 1.5  # see read_out()
+CUT = 4.0  # what a take loses that stopped too soon
+RING = 0.12  # seconds a voice dies away after an open sound
+SILENT = 0.0005  # under this nothing is heard
+PIECE = 0.5  # seconds made before the first is played
 
 
-# For each model the other one, which says a sentence the first has no sound for. The small one stays silent at many short Korean
-# sentences (21 of 36 takes of twelve; 1.7B at 4, all of them at one or two words), and such a sentence was then left out.
+# The other model, for sentences the first stays silent at: the small one did at 21 of 36 short Korean ones.
 SPARE = {}
-LOADED = {}  # the models in memory, by their name in VOICES
+LOADED = {}
 
 
 def load(english=True, korean=False):
@@ -104,14 +91,14 @@ def use(models, english, korean):
     SPARE.clear()
     for model in LOADED.values():
         SPARE[id(model)] = next((other for other in LOADED.values() if other is not model), None)
-    if dropped:  # what it held goes back to the system
+    if dropped:
         gc.collect()
         (getattr(mx, "clear_cache", None) or mx.metal.clear_cache)()
     if fresh:
         for text in ("네.", "Yes."):  # the first run compiles
             for _ in pieces(models, text):
                 pass
-        slow["last"] = 0.0  # compiling is slow whatever the GPU does
+        slow["last"] = 0.0
 
 
 def language(text):
@@ -150,13 +137,12 @@ def pieces(models, text):
         text: The reply, in one language.
     """
     model = models[language(text)]
-    own = time.time() - slow["made"] < OWN  # the GPU still counts as busy with what was made here a moment ago
+    own = time.time() - slow["made"] < OWN  # the GPU still counts as busy with our own work
     if time.time() - slow["last"] > REMEMBER and (own or not gpu_busy()):
         yield from takes(model, text)
         return
     made = list(takes(model, text, hurry=True))
-    # Slow is a take that needs twice the usual time for its length. Trying a sentence again is not: counted as that, a reply
-    # was always late, and speech never came back from waiting for whole replies.
+    # Trying again does not count as slow, or speech never comes back from waiting for whole replies.
     slow["last"] = time.time() if slow["pace"] > 0.1 else 0.0
     yield from made
 
@@ -224,7 +210,6 @@ def finish(before, last, text):
     sounds = np.flatnonzero(level > -30)
     if not len(sounds):
         return last
-    # The last sound, and the gap before it.
     end = start = sounds[-1]
     for frame in sounds[::-1]:
         if start - frame > 4:  # a tick may have two parts, 20 ms apart
@@ -232,13 +217,13 @@ def finish(before, last, text):
         start = frame
     earlier = sounds[sounds < start]
     gap = start - earlier[-1] - 1 if len(earlier) else 0
-    if end - start < 14 and gap >= 40:  # 0.2 s: a last syllable, whispered after a stop as in 않았고, comes up to 0.13 s later
+    if end - start < 14 and gap >= 40:  # a whispered last syllable comes up to 0.13 s later
         end = earlier[-1]
         whole = whole[:max(len(before), (end + 8) * step)]
         level = level[:len(whole) // step]
     slow["cut"], soft = sudden(level, text), 0.02
     stop = (np.flatnonzero(level > -30)[-1] + 1) * step if slow["cut"] else 0
-    if slow["cut"] and stop >= len(before):  # else it was given already
+    if slow["cut"] and stop >= len(before):
         last_sound = whole[max(0, stop - int(0.04 * RATE)):stop]
         alike = np.correlate(last_sound, last_sound, "full")[len(last_sound) - 1:]
         low, high = RATE // 420, min(RATE // 90, len(alike) - 1)
@@ -249,7 +234,7 @@ def finish(before, last, text):
             ring = np.tile(last_sound[-wave:], count // wave + 1)[:count] * np.exp(-np.arange(count) / (0.028 * RATE)).astype(np.float32)
             whole = np.concatenate([whole, ring])
         else:
-            soft = 0.07  # only breath is left: there is no wave to go on with
+            soft = 0.07
     whole = whole[len(before):].copy()
     fade = min(len(whole), int(soft * RATE))
     if fade:
@@ -283,7 +268,7 @@ def best_take(models, text):
         Its samples, or None if no model has a sound for it, how many takes were made, and what is wrong with it, or "".
     """
     found, tries, own = [], 0, models[language(text)]
-    first = int(os.environ.get("TAKES_FROM") or 0)  # other takes than last time, to make a line anew: TAKES_FROM=20 ./install.sh
+    first = int(os.environ.get("TAKES_FROM") or 0)  # TAKES_FROM=20 ./install.sh makes other takes
     for model in [own] + [other for other in models.values() if other is not own]:
         for attempt in range(TAKES):
             audio = list(take(model, text, attempt + first))
@@ -294,8 +279,8 @@ def best_take(models, text):
             cut = slow["cut"] or open_end(text) and tail(audio) < SHORT
             alike, off, stiff = likeness(model, audio, language(text)), off_pitch(audio, text), read_out(audio, text)
             why = "ends short" if cut else "sounds a little off" if alike < WEAK or off > OFF else "sounds read out" if stiff > STIFF else ""
-            # In a short line another pitch is heard as another mood, so it counts more than in a reply.
-            found.append((alike - CUT * cut - 2 * max(0, off - 0.8) - 1.5 * stiff + 6 * min(tail(audio), 0.25), audio, why))  # of takes that end short, the one that got furthest
+            # In a short line another pitch is heard as another mood.
+            found.append((alike - CUT * cut - 2 * max(0, off - 0.8) - 1.5 * stiff + 6 * min(tail(audio), 0.25), audio, why))
             if found[-1][0] > GOOD + 0.5 and not cut and understood(audio, text):
                 return audio, tries, why
         if found:
@@ -339,7 +324,7 @@ def line(models, text):
     if os.path.exists(kept(text)):
         try:
             audio = [sf.read(kept(text), dtype="float32")[0]]
-        except Exception:  # a file that was not written to its end, as after an install that was broken off
+        except Exception:  # a file from an install that was broken off
             audio = []
     if not audio:
         audio = next((a for a in (list(take(models[language(text)], text, n)) for n in range(3)) if a), [])
@@ -371,7 +356,7 @@ def keep_lines(files):
     for number, text in enumerate(missing, 1):
         audio, tries, why = best_take(models, text)
         if audio is not None:
-            sf.write(kept(text) + ".part.wav", audio, RATE)  # under another name first: broken off, a half written file would be taken for the line
+            sf.write(kept(text) + ".part.wav", audio, RATE)  # half written, it would be taken for the line
             os.replace(kept(text) + ".part.wav", kept(text))
         if why:
             weak.append(f"{text} ({why})")
@@ -380,10 +365,10 @@ def keep_lines(files):
         print(f"{time.strftime('%H:%M:%S')} {len(weak)} came out less well. Put them into other words, under \"says\" in character.json, and run ./install.sh again: " + ", ".join(weak), flush=True)
 
 
-# last: when speech was last made too slowly. made: when any was last made. pace: the slowest take of the last reply, in seconds
-# for each character. cut: whether the last take ended too soon, see finish(). notes: how each of its sentences came about, for the record of what was said.
+# last: when speech was last too slow. made: when any was made. pace: seconds per character. cut: the last take ended too soon. notes: how
+# each sentence was made.
 slow = {"last": 0.0, "made": 0.0, "pace": 0.05, "notes": [], "cut": False}
-OWN = 3.0  # seconds for which the GPU shows the work of the speech that was just made
+OWN = 3.0  # seconds the GPU shows our own work
 
 
 def gpu_busy():
@@ -404,13 +389,13 @@ def takes(model, text, hurry=False):
     """
     speed = SPEED
     asked, started, given, pause = time.time(), None, 0.0, 0.0
-    pace = 0.05  # seconds a take needs for each character, on the safe side
-    busy = hurry  # whether another program has been slowing this reply down
+    pace = 0.05  # seconds per character, on the safe side
+    busy = hurry
     slow["pace"], slow["notes"] = 0.05, ["whole reply first" if hurry else "heard while made"]
     for sentence in sentences(text):
         begun, best, tries = time.time(), None, 0
-        waits = hurry or not started  # nothing is being heard, so the first try is always made
-        first = begin(model, sentence) if waits and not hurry else None  # people are waiting for it: it is heard while it is made
+        waits = hurry or not started
+        first = begin(model, sentence) if waits and not hurry else None
         spare = CHOOSE_BUSY - (begun - asked) if hurry else given - (begun - (started or begun))
         for attempt in range(0 if first else 6):
             tried = time.time()
@@ -488,7 +473,7 @@ def paced(pieces, speed):
             if last is None:
                 out[:hop] = sound[:hop]
             last, frame = best, frame + 1
-        ready = frame * hop  # what no later window adds to
+        ready = frame * hop
         if end:
             out = np.concatenate([out[:ready], sound[last + hop:] if last is not None else sound])
             ready = len(out)
@@ -522,7 +507,7 @@ def begin(model, sentence):
         if best is None or score > best[0]:
             best = (score, attempt)
         if score > BEGINS_WELL:
-            # Made slower than it is heard, as when another program keeps the GPU busy, it would break up: then all of it is made first.
+            # Slower than it is heard it breaks up: all of it is made first.
             rest = list(stream) if took > BUSY + sum(map(len, head)) / RATE / 2 else stream
             return chain([np.concatenate(head)], rest), took, "%d beginnings, %.1f" % (attempt + 1, score)
         stream.close()
@@ -541,8 +526,7 @@ def opening(model, sentence, busy):
         audio = next(stream, None)
         if audio is None:
             continue
-        # When another program keeps the GPU busy, speech is made slower than it is heard and breaks
-        # up. The first piece then comes late, so the whole sentence is made before any is played.
+        # A late first piece means a busy GPU: the whole sentence is made before any is played.
         if busy or time.time() - begun > BUSY:
             stream = list(stream)
         yield audio
@@ -561,12 +545,12 @@ def likeness(model, audio, which):
         found = np.asarray(model.extract_speaker_embedding(mx.array(samples.astype(np.float32)))).reshape(-1)
         return found / np.linalg.norm(found)
 
-    if (which, id(model)) not in SAMPLES:  # each model hears the voice with its own ears
+    if (which, id(model)) not in SAMPLES:
         SAMPLES[which, id(model)] = speaker(sample(which))
     middle = len(audio) // 2
     halves = [audio[:middle], audio[middle:]] if len(audio) > 3 * RATE else [audio]
     target = pitch(sample(which))
-    # 0.01 of likeness weighs as much as one semitone.
+    # 0.01 of likeness weighs as much as a semitone.
     alike = min(100 * float(speaker(half) @ SAMPLES[which, id(model)]) - abs(12 * np.log2(pitch(half) / target)) for half in halves)
     found = pitches(audio)
     moves = np.std(12 * np.log2(found / np.median(found)))
@@ -625,7 +609,7 @@ def take(model, text, attempt):
         yield rest
 
 
-# Names the model does not read right by itself, and how each is written for it: "VLA" came out as one word, and "V L A" or "V.L.A." did not help.
+# Names the model reads wrong; "V L A" and "V.L.A." did not help.
 SPELLED = {
     "English": [(r"\bV[-. ]?L[-. ]?A(?=s?\b)", "vee ell ay"), (r"\bV[-. ]?L[-. ]?M(?=s?\b)", "vee ell em"), (r"\bW[-. ]?A[-. ]?M(?=s?\b)", "wam")],
     "Korean": [(r"\bWAM", "왬"), (r"더블유\s?에이\s?엠", "왬"), (r"\bVLA", "브이엘에이"), (r"(\bpi|π|피아이)\s?(0|제로|영)", "파이 제로")],
@@ -654,7 +638,7 @@ def spoken(model, text, attempt, spare=False):
     mx.random.seed(voice["seed"] + attempt)
     parts = model.generate(text=spelled(text), ref_audio=path(language(text)), ref_text=voice["text"], lang_code=language(text),
                            stream=True, streaming_interval=PIECE, temperature=voice["temperature"],
-                           max_tokens=40 + 4 * len(text))  # far more than needed, in case it never ends
+                           max_tokens=40 + 4 * len(text))  # in case it never ends
     held, energy, samples, gain, given = None, 0.0, 0, None, np.zeros(0, dtype=np.float32)
     for part in parts:
         audio = np.asarray(part.audio, dtype=np.float32).reshape(-1)
@@ -666,12 +650,12 @@ def spoken(model, text, attempt, spare=False):
             loud = np.flatnonzero(np.abs(audio) > 0.02)
             if len(loud) == 0:
                 continue
-            # Leaves room for a soft first consonant, and fades in so that the cut does not click.
+            # Room for a soft first consonant; the fade avoids a click.
             held = audio[max(0, loud[0] - int(0.08 * RATE)):].copy()
             fade = min(len(held), int(0.02 * RATE))
             held[:fade] *= np.linspace(0, 1, fade, dtype=np.float32)
             continue
-        # One piece is held back: the next one helps judge the level, and the last one is trimmed.
+        # One piece is held back, to judge the level and trim the last.
         target = LOUDNESS / np.sqrt(energy / samples)
         given = np.clip(held * np.linspace(gain or target, target, len(held), dtype=np.float32), -1, 1)
         yield given
@@ -698,7 +682,7 @@ class Player:
         self.process.stdin.flush()
 
     def finish(self):
-        # ffplay exits before its last buffer is heard, so end on silence.
+        # ffplay exits before its last buffer is heard.
         self.process.stdin.write(bytes(4 * int(0.8 * RATE)))
         self.process.stdin.close()
 

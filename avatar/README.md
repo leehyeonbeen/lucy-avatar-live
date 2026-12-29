@@ -6,7 +6,7 @@
 ./install.sh --build    # builds into local/build, where the plugin runs it; also after every change
 ```
 
-How much she draws is chosen in the right-click menu under **Quality** (`QUALITY` in `main.js`): Best is everything at 60 pictures a second; Medium, the usual, has coarser shadows, three quarters of the points and 30 pictures a second; Low has no shadows of her parts on each other, no light from screens and embers, half the points and 20 pictures a second. What costs is the processor, not the graphics card: at work about 57%, 37% and 27% of one core, standing 25%, 12% and 7% (measured on an M5 Max). Hidden, she draws nothing.
+How much she draws is chosen in the right-click menu under **Quality** (`QUALITY` in `main.js`): Best is everything; Medium, the usual, has three quarters of the points; Low has half of them, no shadows of her parts on each other and no light from screens and embers. **Frames per second** is 60 unless chosen otherwise; Auto draws 60, and 120 while she moves fast. Hidden, she draws nothing.
 
 A running avatar takes over a changed page by itself. A changed `Overlay.swift`, `init.js`, `voice.py` or `speak.py` needs `./install.sh` and **Reload** in the plugin settings.
 

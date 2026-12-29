@@ -13,10 +13,10 @@ const LOOKS = {
   voicing: ["Making voice", "#D97706", "#BF6805"],
   speaking: ["Speaking", "#0090FF", "#007FE0"],
 };
-// A new session's draft has no id yet. Read and Talk switched on there go along into the session it becomes.
+// A draft has no id yet; Read and Talk go along into its session.
 const DRAFT = "new";
 const GENERATE = "/api/experimental/generate/text";
-// The model says these wrong whatever the prompt asks: phone numbers, job numbers, cents.
+// The model says these wrong whatever the prompt asks.
 const easyToSay = (reply, korean = /[가-힣]/.test(reply)) => {
   return reply
     .replace(/\d{3}-\d{3,4}-\d{4}/g, korean ? "화면에 있는 번호" : "the number on screen")
@@ -27,25 +27,20 @@ const easyToSay = (reply, korean = /[가-힣]/.test(reply)) => {
       return `${dollars} dollars${rest ? ` and ${rest} cents` : ""}`;
     });
 };
-// Who speaks. Each character has a personality.md beside its model (characters/<name>/): how she talks, and after a line of ---
-// who she is, which is only for the talk in her own window; the avatar's window reads it and
-// sends it here, also after a change. Slang and jokes were tried for Lucy and sounded wrong; they belong to her crew.
+// personality.md: how she talks, then after --- who she is, for her own window.
 const who = { name: "", personality: "" };
 const persona = () => who.personality.split(/\n-{3,}\s*\n/)[0].trim() || "You speak as a calm friend who sits beside them: short, plain and relaxed.";
 const life = () => who.personality.split(/\n-{3,}\s*\n/).slice(1).join("\n").trim();
-// Her voice models, as chosen in her menu. With one of them she says things only in its language; with both, in that of the text.
 const voiceModels = { english: true, korean: false };
 const saysKorean = (text) => (voiceModels.english && voiceModels.korean ? /[가-힣]/.test(text) : voiceModels.korean);
-// What is going to be read aloud is written the way it is said.
 const asSaid = (korean) => `Never write a digit or a % sign; spell every number, time and unit as it is said (${korean ? "두 시 십오 분, 칠십일 점 사 퍼센트, 아홉 통" : "two fifteen, seventy-one point four percent"}).${korean ? " Never write a Latin letter either; spell every English word, name and abbreviation in 한글 as it sounds (owl3 → 아울 쓰리, BofA → 뱅크 오브 아메리카, GPU → 지피유, WAM → 왬, pi0 → 파이 제로, Reload → 리로드). Keep the loanword people say (test → 테스트, file → 파일); never translate it. Never read a code name, function or file name aloud: say what it is, or leave it out." : ""}`;
-// One is picked at random, so that she is mostly plain and does not end every reply the same way.
 const MOODS = [
   "Say it plainly.",
   "Say it plainly.",
   "Say it plainly.",
   "If the reply itself names something they still must do or check, end on that, in under six words. Otherwise say it plainly.",
 ];
-// note: said between two steps of the work, before the reply is finished; the number of words it may have
+// note: the words it may have, between two steps
 const spokenPrompt = (reply, note = 0) => `${persona()}
 
 Below is a written reply the user is already looking at. Tell them its point out loud, as her.
@@ -60,10 +55,9 @@ ${easyToSay(reply, saysKorean(reply)).slice(0, 12000)}
 </reply>
 
 ${asSaid(saysKorean(reply))}`;
-// The small window for talking with her. It has nothing to do with the work: the model gets this text and no tools, and the session
-// is only read.
-const TALK_MESSAGES = 40; // of the session, newest first, as many as fit
-const TALK_ROOM = 16000; // characters of them
+// Only talk: no tools.
+const TALK_MESSAGES = 40; // newest first
+const TALK_ROOM = 16000; // characters
 const talkPrompt = (text, history, session, aloud) => `${persona()}
 
 ${life()}
@@ -86,16 +80,11 @@ they: ${text}
 Write only your next message.${aloud ? `
 
 It will also be read aloud. So after it write a line with only --- and then the same message once more, word for word, but written as it is said: ${asSaid(saysKorean(text))}` : ""}`;
-// The folder this plugin is installed in, found by OpenCode's own rule for its config folder, and what install.sh wrote there:
-// AVATAR_HOME, the built avatar, and VOICE_HOME, the voice model and its Python if Read and Talk were installed.
+// By OpenCode's own rule; install.sh writes paths.sh.
 const FOUND = 'D="${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode}/plugins/opencode-lucy-avatar"; . "$D/paths.sh"; ';
 const START = FOUND + '. "$VOICE_HOME/env.sh"; export HF_HUB_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1 PATH="$PATH:/opt/homebrew/bin"; exec python "$D/voice.py" 2>/dev/null';
 const HAS_VOICE = FOUND + '[ -x "$VOICE_HOME/.venv/bin/python" ] && echo voice';
 
-// The avatar is a small helper that draws a 3D character in a transparent always-on-top window (see avatar/README.md).
-// It handles dragging, clicks, idle motions and cursor gaze; this plugin sends it states, lip levels and the rest over stdin, as listed
-// at the top of avatar/Overlay.swift.
-// It stays out of the plugin folder: OpenCode refuses a plugin with a file over 2 MiB, and the model has 15.
 const AVATAR_W = 236;
 const AVATAR_H = 684;
 const AVATAR_HELPER = '/bin/sh';
@@ -111,40 +100,37 @@ module.exports = plugin.defineWindow((ctx) => {
   const Commands = ctx.GetService("Commands");
   const Tabs = ctx.GetService("Tabs");
   const changed = ctx.CreateSignal();
-  let voice = null; // the running voice.py
-  let speed = 1.1; // how fast she speaks, from her menu
+  let voice = null;
+  let speed = 1.1;
 
-  // Her menu's choices for the voice, told at its start and whenever one changes.
   function tellVoice() {
     if (!voice) return;
     voice.Write(JSON.stringify({ do: "speed", value: speed }) + "\n");
     voice.Write(JSON.stringify({ do: "models", ...voiceModels }) + "\n");
   }
-  let voiceThere = false; // Read and Talk were installed; install.sh asks
+  let voiceThere = false;
   let state = "ready";
-  let onScreen = null; // the session this window shows; none on the home screen, in a draft or in the settings
-  let onServer; // and its server
+  let onScreen = null; // none on the home screen, in a draft or in the settings
+  let onServer;
   let typed = ""; // what Talk put in the composer
-  let chat = null; // like reading, plus waiting: how many things were said whose reply is not finished; replied: the reply of the run under way was said
+  let chat = null; // as reading, plus waiting: replies still due; replied: this run's was said
   let reading = null; // { id, server, message, text } while Read is on; text is the newest reply
 
   const avatar = {
     helper: null,
     helperReady: false,
     visible: true,
-    talking: false, // her chat window is open
-    inChat: false, // and the user is in it, not in a session
+    talking: false,
+    inChat: false, // the user is in her chat
     current: "standby",
-    sessions: new Map(), // running sessions: id -> { doing: thinking or coding; kind: of work; at: time of its last event }
+    sessions: new Map(), // id -> { doing, kind, at: time of its last event }
   };
 
-  // A fired signal alone can wait seconds for the next frame (OpenCode 2.6.6, measured);
-  // setting the composer's text always brings one, so it is set to what it already holds.
-  // That puts the caret at the end, so while the user types only a press does it.
+  // A fired signal waits seconds for the next frame (OpenCode 2.6.6); setting the composer's text brings one at once, but moves the caret.
   function redraw(pressed) {
     if (Composer.Active() && !Composer.Composing()) {
-      // Right after Talk has set the box it may still answer with what it held before: then what Talk set is set again.
-      const now = Composer.Text(), fresh = Date.now() - putAt < 300 && putIn === (onScreen || DRAFT) && (!plainText(now) || hers(now)); // not what they began to type
+      // Right after Talk set the box it may still answer with the old text.
+      const now = Composer.Text(), fresh = Date.now() - putAt < 300 && putIn === (onScreen || DRAFT) && (!plainText(now) || hers(now));
       const text = fresh ? typed : emptied() ? "" : now;
       if (fresh || text === "" || pressed || !Composer.Focused()) Composer.SetText(text);
     }
@@ -155,7 +141,7 @@ module.exports = plugin.defineWindow((ctx) => {
   const target = (server) => (server ? { server } : undefined);
   const fail = (description) => Toast.Show({ title: "Lucy Avatar error", description });
 
-  // Hands every message a program writes, one JSON per line, to `take`. What arrives at once may end in the middle of a line.
+  // JSON per line; what arrives may end in the middle of one.
   function eachMessage(proc, take) {
     let rest = "";
     proc.Output.Connect((stream, text) => {
@@ -180,7 +166,7 @@ module.exports = plugin.defineWindow((ctx) => {
   }
 
   function avatarShow(name, restart) {
-    // "voice": her answer is there and is being made into her voice. She turns to thinking at once, whatever she was doing.
+    // "voice": her answer is being made into sound.
     const at = avatar.sessions.get(focus()), kind = name === "coding" ? (at && at.doing === "coding" ? at.kind || "" : agentRuns(focus()) && !shellRuns(focus()) ? "agent" : "shell") : name === "thinking" && state === "voicing" && voiceHere() ? "voice" : "";
     if (avatar.current === name && avatar.kind === kind && !restart) return;
     avatar.current = name;
@@ -194,7 +180,7 @@ module.exports = plugin.defineWindow((ctx) => {
     if (voiceHere() && state === "hearing") return "listening";
     if (voiceHere() && (state === "transcribing" || state === "voicing")) return "thinking";
     const doing = avatarDoing();
-    if (doing) return doing; // Talk waits for a voice all the time: a session at work is shown as at work, and she looks up when she hears one
+    if (doing) return doing; // Talk always waits for a voice: a session at work comes first
     if (voiceHere() && state === "listening") return "listening";
     if (state === "working" && voiceHere()) return "thinking";
     return "standby";
@@ -205,20 +191,16 @@ module.exports = plugin.defineWindow((ctx) => {
     avatarShow(avatarWanted(), false);
   }
 
-  // Whom she follows: only the session on screen, and none while the user is in her chat window.
   const focus = () => (avatar.inChat ? null : onScreen);
-  // The place that has Read or Talk on is the one the user is at.
   const voiceHere = () => { const held = chat || reading; return !!held && (held.her ? avatar.inChat : held.id === DRAFT ? !onScreen && !avatar.inChat : held.id === focus()); };
-  // What the session itself does comes first: she thinks while it thinks and works while it uses a tool. Only when its turn is over and
-  // a command of its own still runs in the background, she is at work for that.
-  const shells = new Map(); // running shell commands: id -> session
+  // Its own state first; background commands and agents count once its turn is over.
+  const shells = new Map(); // id -> session
   const shellRuns = (id) => !!id && [...shells.values()].includes(id);
-  // The same while agents that the session has sent out are at work and its own turn is over: it waits for them.
-  const agents = new Map(); // running subagents: id -> session
+  const agents = new Map(); // id -> session
   const agentRuns = (id) => !!id && [...agents.values()].includes(id);
   const avatarDoing = () => avatar.sessions.get(focus())?.doing || (shellRuns(focus()) || agentRuns(focus()) ? "coding" : undefined);
 
-  // Events can be missed, or come after a session has ended. The server knows whether this one runs.
+  // Events can be missed or come late; the server knows.
   async function avatarCheck() {
     const id = focus();
     if (!id || !avatar.helperReady || !avatar.visible) return;
@@ -228,8 +210,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const one = avatar.sessions.get(id);
     if (!active[id] && one && Date.now() - one.at > 3000) avatar.sessions.delete(id);
     if (active[id] && !one) avatar.sessions.set(id, { doing: "thinking", at: Date.now() });
-    // The commands that run in the background, and the agents sent out; a command in the foreground is not among them, but then the
-    // session is active. Agents have no events of their own here: they are known by this alone, so they are set anew each time.
+    // Agents have no events here, so they are set anew each time.
     const jobs = await Server.RequestAsync("GET", `/api/experimental/job?sessionID=${id}&status=running`, null, target(onServer));
     const running = jobs.ok && jobs.json && jobs.json.data;
     if (Array.isArray(running)) {
@@ -240,7 +221,7 @@ module.exports = plugin.defineWindow((ctx) => {
     avatarSync();
   }
 
-  // What a tool does, from its name. She has a motion for each kind (avatar/page/src/motions.js).
+  // She has a motion for each kind: motions.js.
   const avatarKind = (name = "") =>
     /agent|task|session/i.test(name) ? "agent" : /web|fetch|browser|search$/i.test(name) && !/file|code/i.test(name) ? "web"
     : /edit|write|patch|notebook/i.test(name) ? "edit" : /read|grep|glob|list|^ls$|lsp|skill/i.test(name) ? "read" : "shell";
@@ -249,15 +230,15 @@ module.exports = plugin.defineWindow((ctx) => {
     const id = event.data && event.data.sessionID;
     if (!id) return;
     const kind = event.type.replace("session.", ""), known = avatar.sessions.get(id);
-    // Her screens turn red for a moment. A command that fails still counts as a success, with its exit code in the metadata.
+    // A command that fails still counts as a success, with its exit code in the metadata.
     const wrong = /^(tool|step|execution)\.failed$/.test(kind) || kind === "retry.scheduled" || (kind === "tool.success" && event.data.metadata && event.data.metadata.exit > 0);
     if (wrong && known && id === focus()) avatarSend({ type: "alarm" });
     if (/^execution\.(succeeded|failed|interrupted)$/.test(kind)) {
       avatar.sessions.delete(id);
-      task.spawn(avatarCheck); // at once, not at the next look in five seconds: agents may still be out, and she would stand idle until then
+      task.spawn(avatarCheck); // agents may still be out
     } else {
       const begins = /started$/.test(kind);
-      if (!known && !begins) return; // what comes in late does not wake her
+      if (!known && !begins) return; // what comes late does not wake her
       const doing = kind === "tool.input.started" || kind === "text.started" ? "coding" : begins ? "thinking" : known.doing;
       const work = kind === "text.started" ? "write" : kind === "tool.input.started" ? avatarKind(event.data.name) : known && known.kind;
       avatar.sessions.set(id, { doing, kind: work, at: Date.now() });
@@ -269,7 +250,6 @@ module.exports = plugin.defineWindow((ctx) => {
     Server.OnEvent("session." + name, { server: "*" }).Connect(avatarEvent);
   }
 
-  // Commands of the agent and those the user types with !.
   for (const name of ["shell.created", "session.shell.started"]) {
     Server.OnEvent(name, { server: "*" }).Connect(({ data = {} }) => {
       const info = data.info || data.shell, id = data.sessionID || (info && info.metadata && info.metadata.sessionID);
@@ -293,7 +273,7 @@ module.exports = plugin.defineWindow((ctx) => {
       avatarShow(avatarWanted(), true);
       return;
     }
-    if (msg.type === "error") { // her page could not be made: said, or nobody would know why she is not there
+    if (msg.type === "error") { // or nobody knows why she is not there
       fail(String(msg.message || "").split("\n")[0].slice(0, 200));
       return;
     }
@@ -334,11 +314,9 @@ module.exports = plugin.defineWindow((ctx) => {
   // ---- Talking with her in her own window ------------------------------------
   const part = (res) => res.ok && res.json && (res.json.data || res.json);
 
-  // The model and the effort chosen in her window, if any. They answer there, and word what she says of sessions too: one setting
-  // for all she says. Without them it is the session's model. An effort alone is for the session's model.
+  // One setting for all she says; an effort alone is for the session's model.
   let pick = { model: null, variant: "" };
 
-  // The model a draft will begin its session with.
   function drafted() {
     try {
       const m = Composer.Model();
@@ -346,9 +324,7 @@ module.exports = plugin.defineWindow((ctx) => {
     } catch { return null; }
   }
 
-  // A model with the effort wished for, else with the least it offers: a server lists a model's variants from least to most, and
-  // people wait for what she says. Without any it is left as it is.
-  // to: "local:" for this Mac's own server, else "" with where. Returns null if the server has the model no longer.
+  // A server lists a model's variants from least to most effort.
   async function tuned(model, to, where) {
     const list = part(await Server.RequestAsync("GET", to + "/api/model", null, where)) || [];
     const found = Array.isArray(list) && list.find((m) => m.id === model.id && m.providerID === model.providerID), efforts = (found && found.variants) || [];
@@ -357,8 +333,7 @@ module.exports = plugin.defineWindow((ctx) => {
     return { id: model.id, providerID: model.providerID, ...(effort ? { variant: effort.id } : {}) };
   }
 
-  // Asks for her words: the model chosen in her window, and where that fails or none is, the session's, on its server. In a draft
-  // without a model the server takes its own. Returns the answer of the last one asked.
+  // The model of her window, else the session's, else the server's own.
   async function generate(prompt, model, where) {
     const own = model || drafted();
     const ways = [...(pick.model ? [["", pick.model], ["local:", pick.model]] : []), ["", own]];
@@ -376,16 +351,14 @@ module.exports = plugin.defineWindow((ctx) => {
   const written = (m) => (m.type === "user" ? m.text : m.type === "assistant" ? (m.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n") : "") || "";
   const messages = async (id, where) => part(await Server.RequestAsync("GET", `/api/session/${id}/message?limit=${TALK_MESSAGES}&order=desc`, null, where)) || []; // newest first
 
-  // What she says at a click, if she is not speaking or listening: in the language of the last reply in the session they are at,
-  // and in English where there is none.
   async function remark({ english, korean }) {
-    const free = () => voiceThere && voice && state === "ready" && avatarWanted() !== "listening";
+    const free = () => !voiceThere || (voice && state === "ready" && avatarWanted() !== "listening");
     if (!free()) return;
-    const id = focus(), last = id && (await messages(id, target(onServer))).find((m) => m.type === "assistant" && written(m).trim());
-    if (free()) send({ do: "remark", text: saysKorean(last ? written(last) : "") ? korean : english });
+    const id = focus(), last = id && (await messages(id, target(onServer))).find((m) => m.type === "assistant" && written(m).trim()), reply = last ? written(last) : "";
+    if (!voiceThere) avatarSend({ type: "eval", js: `avatar.caption(${JSON.stringify(/[가-힣]/.test(reply) ? korean : english)}, true)` });
+    else if (free()) send({ do: "remark", text: saysKorean(reply) ? korean : english });
   }
 
-  // The session on screen: its title and model, and the end of what was written in it.
   async function sessionNow(withText) {
     const id = onScreen, where = target(onServer);
     if (!id) return null;
@@ -411,19 +384,18 @@ module.exports = plugin.defineWindow((ctx) => {
     const now = await sessionNow(false);
     let list = [];
     try { list = Models.List().map((m) => ({ id: m.modelId, providerID: m.providerId, name: m.name || m.modelId, provider: m.providerName || m.providerId })); } catch {}
-    const known = part(await Server.RequestAsync("GET", "local:/api/model")) || []; // the efforts of each, from least to most
+    const known = part(await Server.RequestAsync("GET", "local:/api/model")) || []; // least to most
     for (const m of list) {
       const found = Array.isArray(known) && known.find((k) => k.id === m.id && k.providerID === m.providerID);
       m.variants = found && found.variants ? found.variants.map((v) => v.id).join(",") : "";
     }
     const own = (now && now.model) || drafted();
     avatarSend({ type: "chat_about", title: now ? now.title : "", model: own ? own.id : "" });
-    avatarSend({ type: "chat_models", models: list }); // she may be given another model than the session's, in her window
+    avatarSend({ type: "chat_models", models: list });
   }
 
   const herSync = () => avatarSend({ type: "chat_voice", read: !!(reading && reading.her), talk: !!(chat && chat.her), state, there: voiceThere });
 
-  // Read and Talk of her window. The voice belongs to one place at a time: here it is taken from a session, and a session takes it back.
   function toggleHer(what) {
     if (!voiceThere) return;
     const here = what === "talk" ? chat && chat.her : reading && reading.her;
@@ -445,7 +417,7 @@ module.exports = plugin.defineWindow((ctx) => {
   }
 
   async function talkReply({ id, text, history }) {
-    const aloud = !!((reading && reading.her) || (chat && chat.her && chat.waiting)); // what is typed while she listens is answered in writing
+    const aloud = !!((reading && reading.her) || (chat && chat.her && chat.waiting)); // typed while she listens: answered in writing
     let said, wrong;
     try {
       const now = await sessionNow(true), prompt = talkPrompt(text, history || [], now, aloud);
@@ -456,7 +428,7 @@ module.exports = plugin.defineWindow((ctx) => {
       wrong = String((err && err.message) || err);
     }
     const [written, spoken] = (said || "").split(/\n\s*-{3,}\s*\n/).map((t) => t.trim()), where = reading || chat;
-    const now = aloud && where && where.her; // it may have been switched off meanwhile
+    const now = aloud && where && where.her; // may have been switched off meanwhile
     avatarSend(said ? { type: "chat", id, text: written, voiced: !!now } : { type: "chat", id, error: wrong || "No answer" });
     if (!now) return;
     if (chat) chat.waiting = false;
@@ -495,7 +467,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const pos = avatarPosition();
     const cmd = FOUND + 'exec "$AVATAR_HOME/avatar-overlay" ' +
       pos.x + " " + pos.y + " " + AVATAR_W +
-      ' "$AVATAR_HOME" one'; // one: every window of OpenCode starts her, and there is only one of her
+      ' "$AVATAR_HOME" one'; // one avatar for all windows
     try {
       const proc = Process.Spawn({ program: AVATAR_HELPER, args: ["-c", cmd], keepStdin: true });
       avatar.helper = proc;
@@ -511,7 +483,6 @@ module.exports = plugin.defineWindow((ctx) => {
     }
   }
 
-  // She shows the state of the window of OpenCode that is in front, and finds it by where it is.
   function avatarWindow() {
     let at = null;
     try { at = Windows.ParentBounds ? Windows.ParentBounds() : null; } catch {}
@@ -530,7 +501,7 @@ module.exports = plugin.defineWindow((ctx) => {
   }
 
   function avatarInit() {
-    ctx.AddCommand({ // for filming her: the motions come in the order of "show" in character.json, the same every time
+    ctx.AddCommand({ // for filming
       id: "avatar-show",
       title: "Lucy Avatar: Show order on or off",
       slash: { name: "lucy-avatar-show" },
@@ -548,13 +519,12 @@ module.exports = plugin.defineWindow((ctx) => {
     });
     avatarSpawn();
     setInterval(() => {
-      if (!avatar.helper) avatarSpawn(); // the window that had started her was closed
+      if (!avatar.helper) avatarSpawn();
       avatarWindow();
       task.spawn(avatarCheck);
     }, 5000);
   }
 
-  // Started with the window, so a press does not wait for the model.
   function start() {
     state = "loading";
     const proc = Process.Spawn({ program: "/bin/sh", args: ["-c", START], keepStdin: true });
@@ -598,7 +568,7 @@ module.exports = plugin.defineWindow((ctx) => {
       return;
     }
     if (message.status) {
-      // A note has been said and the words of the reply after it are not there yet: she is still making her voice, not at rest.
+      // A note was said, the reply's words are not there yet.
       state = (message.status === "ready" || message.status === "working" || message.status === "listening") && replies > 0 ? "voicing" : message.status;
     } else if (message.error) {
       fail(message.error);
@@ -612,12 +582,11 @@ module.exports = plugin.defineWindow((ctx) => {
     avatarSync();
   }
 
-  // What Talk wrote into prompt boxes, the last of it. Such a text in a box is hers to replace or take away, in whatever session it
-  // stands; anything else is a draft of theirs. The box may give it back with other spaces or letters put together otherwise.
+  // What Talk wrote into boxes is its own to replace; anything else is a draft of theirs.
   const wrote = [];
   const plainText = (text) => text.normalize("NFC").replace(/\s+/g, " ").trim();
   const hers = (text) => wrote.includes(plainText(text));
-  let putAt = 0, putIn = ""; // when and where Talk last set the box
+  let putAt = 0, putIn = "";
   function put(text) {
     Composer.SetText(text);
     typed = text;
@@ -627,8 +596,7 @@ module.exports = plugin.defineWindow((ctx) => {
     if (wrote.length > 40) wrote.shift();
   }
 
-  // Empties the box if it holds what Talk wrote earlier and is done with: a text heard before they went to another session, one
-  // they never sent from a draft, or one the box gave back after it was emptied. Returns whether it did.
+  // Empties the box if it holds what Talk wrote earlier. Returns whether it did.
   function emptied() {
     if (!Composer.Active() || Composer.Composing()) return false;
     const now = Composer.Text();
@@ -637,15 +605,13 @@ module.exports = plugin.defineWindow((ctx) => {
     return true;
   }
 
-  // Talk switched on in a session stays with it while no session is on screen, as on the home screen. But on the screen of a new
-  // session, which has a box, what they say is meant for that one: it begins it, and does not go to the session they left.
+  // In a new session's box, what they say begins that one.
   function hereNow() {
     if (!chat || chat.her || chat.id === DRAFT || onScreen || !Composer.Active()) return;
     Object.assign(chat, { id: DRAFT, server: undefined, message: "", text: "", waiting: 0, replied: false });
     typed = "";
   }
 
-  // Shows what was heard in the prompt box, unless the user has a draft there.
   function type(text) {
     if (!chat || chat.id !== (onScreen || DRAFT) || !Composer.Active() || sending) return;
     const now = Composer.Text();
@@ -653,8 +619,7 @@ module.exports = plugin.defineWindow((ctx) => {
     put(text);
   }
 
-  // Their follow-up setting, "steer" or "queue". The box tells it only for a session on screen that is at work ("send" otherwise), so it is
-  // kept from then; "" if it was never told, and the server decides.
+  // "steer" or "queue"; the box tells it only while a session on screen is at work, so it is kept. "": never told.
   let followUp = "";
   function follow() {
     let now = "";
@@ -665,7 +630,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
   function say(text) {
     const now = chat;
-    if (now.her) { // her window writes it down and asks for the answer
+    if (now.her) {
       now.waiting = true;
       state = "working";
       redraw();
@@ -673,8 +638,7 @@ module.exports = plugin.defineWindow((ctx) => {
       avatarSend({ type: "chat_heard", text });
       return;
     }
-    // She listens on while the session works. What is said then goes the way of their follow-up setting: it steers the run under way,
-    // and one reply answers both, or it waits its turn and has a reply of its own.
+    // steer: one reply answers both. queue: each has its own.
     const merges = now.waiting > 0 && follow() !== "queue";
     now.waiting = (now.waiting || 0) + 1;
     now.replied = false;
@@ -687,9 +651,8 @@ module.exports = plugin.defineWindow((ctx) => {
       if (sent || chat !== now) return;
       if (now.id === DRAFT) {
         task.spawn(async () => {
-          if (await begun(text)) return; // the new session is on screen, and Talk has gone along (voiceFollows)
+          if (await begun(text)) return;
           if (chat !== now) return;
-          // Neither way was open: what was heard is put in the box for them to send.
           const theirs = Composer.Active() ? Composer.Text().trim() : "";
           const whole = theirs && !hers(theirs) ? theirs + " " + text : text;
           if (Composer.Active()) put(whole);
@@ -712,9 +675,7 @@ module.exports = plugin.defineWindow((ctx) => {
     });
   }
 
-  // Begins the new session of the draft on screen with what was heard, when the app does not let a plugin press send: the session is
-  // made in the draft's folder with its model and agent, told the text, and shown in a tab. What is attached in the draft's box does
-  // not go along this way. Returns whether the session is there.
+  // For when a plugin may not press send: made with the draft's folder, model and agent.
   async function begun(text) {
     if (!Tabs || onScreen || !Composer.Active() || (plainText(Composer.Text()) && !hers(Composer.Text()))) return false;
     let directory = "", model = null, agent = null;
@@ -725,10 +686,10 @@ module.exports = plugin.defineWindow((ctx) => {
     const made = part(await Server.RequestAsync("POST", "/api/session", { location: { directory }, ...(model ? { model } : {}), ...(agent ? { agent } : {}) }));
     if (!made || !made.id) return false;
     const res = await Server.RequestAsync("POST", `/api/session/${made.id}/prompt`, { text });
-    if (Composer.Active() && !onScreen) put(""); // the draft's box held what she heard
+    if (Composer.Active() && !onScreen) put("");
     try { Tabs.Open({ sessionId: made.id }); } catch { if (!res.ok) return false; }
     if (!res.ok) {
-      // The session is there but was not told: the text waits in its box, or sending it from the draft would make a second session.
+      // Not told: the text waits in its box, or sending would make a second session.
       fail(res.error || `The server answered ${res.status}`);
       setTimeout(() => { // its box may not be there yet
         if (!chat || chat.id !== made.id) return;
@@ -741,11 +702,9 @@ module.exports = plugin.defineWindow((ctx) => {
     return true;
   }
 
-  // Sends what was heard as the app sends a prompt, from its box: a new session's first message then needs no Enter, and the
-  // pictures and files in the box go along. then(false) when that cannot be: no box here, a draft of their own in it, or the app
-  // does not let a plugin press its send (then no prompt is reported as sent), and the older ways are taken.
+  // Sent from the box, so files in it go along; then(false) when that cannot be.
   let submitted = 0; // prompts the box sent
-  let sending = false; // what was heard is in the box and about to be sent: nothing else is written there
+  let sending = false; // nothing else is written there
   try { Composer.Submitted.Connect(() => submitted++); } catch {}
   function fromBox(where, text, then) {
     const here = () => chat === where && where.id === (onScreen || DRAFT) && Composer.Active() && !Composer.Composing();
@@ -760,7 +719,7 @@ module.exports = plugin.defineWindow((ctx) => {
       if (!ran) return end(false);
       setTimeout(() => {
         const sent = submitted > before;
-        if (sent) typed = "", putAt = 0; // the app has emptied its box
+        if (sent) typed = "", putAt = 0;
         end(sent);
       }, 400);
     }, 120);
@@ -777,22 +736,20 @@ module.exports = plugin.defineWindow((ctx) => {
     where.text += delta;
   });
 
-  // A text is said as soon as it is written. If the step ends with it, it is the reply; otherwise a tool comes after it and it is
-  // a note. That tool is only heard of once all that goes to it is written, which can take a minute, so nobody waits for it.
-  const REPLY_WAIT = 400; // milliseconds in which a step ends after its last text
+  // A text before a tool is a note, the last one the reply. The tool is heard of only when its input is written, up to a minute later.
+  const REPLY_WAIT = 400; // ms
   Server.OnEvent("session.text.ended", { server: "*" }).Connect((event) => {
     const where = chat || reading;
     if (!inSession(event, where) || (chat && !chat.waiting) || where.message !== event.data.assistantMessageID) return;
     const text = where.text;
     setTimeout(() => {
-      if ((chat || reading) !== where || !text.trim() || !where.text.startsWith(text)) return; // it was the reply
+      if ((chat || reading) !== where || !text.trim() || !where.text.startsWith(text)) return;
       where.text = where.text.slice(text.length);
       speakNote(where, text);
     }, REPLY_WAIT);
   });
 
-  // A finished reply is said at once: when a background job reports in, the turn goes on and may
-  // end much later, or with an error.
+  // Said at once: with a background job the turn may end much later.
   Server.OnEvent("session.step.ended", { server: "*" }).Connect((event) => {
     const where = chat || reading;
     if (!inSession(event, where) || (chat && !chat.waiting)) return;
@@ -819,7 +776,7 @@ module.exports = plugin.defineWindow((ctx) => {
       where.text = "";
       return;
     }
-    if (chat) { // one run, one reply: counted at its last step if that was said
+    if (chat) { // one run, one reply
       if (!chat.replied) chat.waiting = Math.max(0, chat.waiting - 1);
       chat.replied = false;
     }
@@ -827,14 +784,13 @@ module.exports = plugin.defineWindow((ctx) => {
     else if (chat) send({ do: "done" });
   });
 
-  // Replies are always said; late notes are dropped, or they pile up and play all at once.
-  const NOTE_WAIT = 5000; // milliseconds
+  // Late notes are dropped, or they pile up.
+  const NOTE_WAIT = 5000; // ms
   const notes = new Set(); // still droppable, oldest first
   let turn = Promise.resolve();
   let waiting = 0; // texts whose words are not there yet
-  let replies = 0; // of these, the replies: notes are said while she works on
-  let unsaid = 0; // texts that were sent to the voice and are not heard yet
-  // The words to say of a session, or of the one on screen while she talks in her own window.
+  let replies = 0; // of these, the replies
+  let unsaid = 0; // sent to the voice, not heard yet
   async function words(prompt, where) {
     const id = where.her ? onScreen : where.id, at = target(where.her ? onServer : where.server);
     const info = id && id !== DRAFT && part(await Server.RequestAsync("GET", `/api/session/${id}`, null, at));
@@ -896,7 +852,6 @@ module.exports = plugin.defineWindow((ctx) => {
     }, true);
   }
 
-  // What was found between two steps. When several are waiting she keeps them very short, or she would fall behind.
   function speakNote(where, text) {
     inTurn(where, spokenPrompt(text, waiting + unsaid > 1 ? 8 : 18), (res, said) => {
       if (said) send({ do: "read", text: said, note: true });
@@ -918,21 +873,19 @@ module.exports = plugin.defineWindow((ctx) => {
     avatarSync();
   }
 
-  // One session at a time holds the voice; a press in another moves it there.
-  // Read and Talk go where the user goes: to the session that comes on screen, into her window when that comes in front, and back
-  // again. Left behind, Read would say nothing of what is answered where they are.
+  // Read and Talk follow the user from session to session.
   function voiceFollows() {
     const held = chat || reading;
     if (!held) return;
     const to = avatar.inChat ? { her: true, id: "her", server: undefined } : onScreen ? { her: false, id: onScreen, server: onServer }
-      : held.her ? { her: false, id: DRAFT, server: undefined } : null; // out of her window with no session on screen: it waits for the next one
-    if (!to || held.id === to.id) return; // nowhere to go, as on the home screen, or they are there already
-    // What was said into a draft was sent if a session that was not there before comes on screen: its reply is the one she waits for.
+      : held.her ? { her: false, id: DRAFT, server: undefined } : null;
+    if (!to || held.id === to.id) return;
+    // A new session coming on screen is the draft that was sent.
     const sent = held.id === DRAFT && held.waiting && !to.her && !held.known.has(to.id), left = held.waiting && !sent;
     Object.assign(held, to, { message: "", text: "", waiting: sent ? 1 : 0, replied: false });
-    typed = ""; // what Talk had put into the composer stays with the session it was said in
+    typed = "";
     if (sent) state = "working";
-    else if (left) { // the reply she waited for is not heard here: she listens again
+    else if (left) {
       state = "ready";
       if (voice) send({ do: "done" });
     }
@@ -941,7 +894,6 @@ module.exports = plugin.defineWindow((ctx) => {
   }
 
   const sessionIds = () => { try { return new Set(Sessions.List({ server: "*" }).map((s) => s.id)); } catch { return new Set(); } };
-  // Whether Read or Talk is on for the buttons of a session, or of a draft: there, what is on in a session counts, as it will come along.
   const onAt = (held, id) => !!held && (held.id === id || (id === DRAFT && !held.her && !onScreen));
 
   function toggleTalk(id, server) {
@@ -969,7 +921,7 @@ module.exports = plugin.defineWindow((ctx) => {
   }
 
   function pill(view, key, onPress) {
-    const [label, fill, hover] = LOOKS[state] || LOOKS[key]; // on at once, even while the model or microphone starts
+    const [label, fill, hover] = LOOKS[state] || LOOKS[key];
     const white = ui.hex("#FFFFFF");
     return ui.row(
       {
@@ -984,7 +936,7 @@ module.exports = plugin.defineWindow((ctx) => {
         cursor: "pointer",
         hoverTransition: "instant",
         onPress: view.Handler(onPress),
-        menuTrigger: true, // acts as the mouse goes down, not on the release
+        menuTrigger: true, // on mouse down
       },
       [
         ui.box({ key: "dot", w: 6, h: 6, radius: 3, fill: white }),
@@ -996,8 +948,7 @@ module.exports = plugin.defineWindow((ctx) => {
   const plain = (view, key, text, onPress) =>
     ui.button({ key, text, variant: "ghost-muted", size: "small", onPress: view.Handler(onPress), menuTrigger: true });
 
-  // The app says which session is on screen. The composer cannot: where there is none, as on the home screen, the last session
-  // would count as still being there.
+  // The composer cannot tell: on the home screen it still names the last session.
   function routed(session) {
     const id = session ? session.id : null;
     if (id === onScreen) return;
@@ -1005,13 +956,12 @@ module.exports = plugin.defineWindow((ctx) => {
     if (session) onServer = session.serverId;
     voiceFollows();
     emptied();
-    setTimeout(emptied, 600); // the box of the session they came to may not be there yet
+    setTimeout(emptied, 600); // the box may not be there yet
     task.spawn(async () => {
       avatarSync();
       if (avatar.talking) await talkAbout();
     });
   }
-  // Read and Talk are an extra of install.sh: their buttons only show if the voice is there.
   try {
     const asked = Process.Spawn({ program: "/bin/sh", args: ["-c", HAS_VOICE] });
     asked.Output.Connect((stream, text) => {
@@ -1030,7 +980,7 @@ module.exports = plugin.defineWindow((ctx) => {
     at: "composer.toolbar",
     render: (view, props) => {
       const id = (props && props.sessionId) || DRAFT;
-      if (!voiceThere) return null; // without the voice there is nothing to press
+      if (!voiceThere) return null;
       const read = () => toggleRead(id, props.server);
       const talk = () => toggleTalk(id, props.server);
       return view.Memo("buttons", `${id}:${onScreen}:${changed.Version()}`, () =>

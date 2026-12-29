@@ -1,4 +1,4 @@
-// Where a finger touches her: some short strokes that fly apart, as in a comic.
+// Strokes where a finger touches her.
 import * as THREE from "three";
 import { canvas } from "../shared.js";
 

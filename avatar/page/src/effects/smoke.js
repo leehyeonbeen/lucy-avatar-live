@@ -1,10 +1,9 @@
-// Cigarette between the first two fingers of her right hand, its smoke, and her breath.
+// Cigarette, smoke and breath.
 import * as THREE from "three";
 import { canvas, facing, position, gain } from "../shared.js";
 
-const POINTS = 130, LIFE = 2.9; // of a thread of smoke; seconds
+const POINTS = 130, LIFE = 2.9; // of a thread; seconds
 
-// A thread of smoke: it rises from the tip, curls, widens and thins out.
 class Thread {
   constructor(scene, seed) {
     this.seed = seed; this.points = []; this.wait = 0; this.last = null;
@@ -26,7 +25,7 @@ class Thread {
     while (this.points.length && this.points[this.points.length - 1].age > LIFE) this.points.pop();
     this.wait += dt;
     if (!tip) this.last = null;
-    else if (this.wait >= 0.03 || !this.last) { // closer together when the hand is quick, so that it does not break
+    else if (this.wait >= 0.03 || !this.last) { // closer when the hand is quick, or it breaks
       const from = this.last || tip, count = Math.min(6, Math.max(1, Math.ceil(from.distanceTo(tip) / 0.007)));
       for (let i = 1; i <= count; i++) this.points.unshift({ p: from.clone().lerp(tip, i / count), age: this.wait * (1 - i / count) });
       this.points.length = Math.min(this.points.length, POINTS - 1); this.last = tip.clone(); this.wait = 0;
@@ -35,7 +34,7 @@ class Thread {
     const { position, color } = this.mesh.geometry.attributes, view = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2), end = line.length - 1, side = new THREE.Vector3();
     for (let i = 0; i < POINTS; i++) {
       const n = Math.min(end, i), { p, age } = line[n], k = Math.min(1, age / LIFE), turn = line[Math.min(end, n + 5)].p.clone().sub(line[Math.max(0, n - 5)].p).cross(view).normalize();
-      if (turn.dot(side) < 0) turn.negate(); side.lerp(turn, i ? 0.16 : 1); // turns slowly along the thread, or a wide end would fold into spikes
+      if (turn.dot(side) < 0) turn.negate(); side.lerp(turn, i ? 0.16 : 1); // or a wide end folds into spikes
       const across = side.clone().multiplyScalar(0.004 + 0.03 * k ** 0.8);
       position.setXYZ(i * 2, p.x + across.x, p.y + across.y, p.z + across.z); position.setXYZ(i * 2 + 1, p.x - across.x, p.y - across.y, p.z - across.z);
       const clear = i > end ? 0 : 0.95 * (1 - k) ** 1.3 * Math.min(1, (end - i) / 6); color.setW(i * 2, clear); color.setW(i * 2 + 1, clear);
@@ -76,7 +75,7 @@ export class Smoke {
       tip = new THREE.Vector3(0, 0.047, 0).applyQuaternion(turn).add(at);
     }
     for (const thread of this.threads) thread.update(dt, time, tip, camera);
-    if (pose.exhale && pose.cigarette) { // a sigh is only air
+    if (pose.exhale && pose.cigarette) {
       const head = this.body.bone("head"), look = facing(head);
       if (Math.random() < dt * 40) this.puff(new THREE.Vector3(...this.body.character.mouth).add(new THREE.Vector3(0, -0.004, 0.01)).applyQuaternion(look).add(position(head)), new THREE.Vector3((Math.random() - 0.5) * 0.13, -0.02 + Math.random() * 0.08, 0.3 + Math.random() * 0.14).applyQuaternion(look), 2.4 + Math.random(), 0.019, 0.8);
     }

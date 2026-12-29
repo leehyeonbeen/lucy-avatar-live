@@ -1,4 +1,4 @@
-// A globe of dots between her hands while the web is searched. spin in a pose makes it turn faster.
+// A globe of dots between her hands. spin: faster
 import * as THREE from "three";
 import { canvas, position, gain } from "../shared.js";
 
@@ -9,13 +9,13 @@ export class Globe {
     g.fillStyle = "rgba(255,255,255,0.1)"; g.fillRect(0, 0, 1024, 512); g.strokeStyle = "rgba(255,255,255,0.5)"; g.lineWidth = 3;
     for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo((i * 1024) / 12, 0); g.lineTo((i * 1024) / 12, 512); g.stroke(); }
     for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(0, (i * 512) / 6); g.lineTo(1024, (i * 512) / 6); g.stroke(); }
-    const land = (u, v) => Math.sin(u * 6.28 * 2 + 1 + Math.sin(v * 7) * 1.3) + Math.sin(u * 6.28 * 3 - v * 6) * 0.8 + Math.cos(v * 9 + u * 6.28) * 0.7; // made up, but it wraps around
+    const land = (u, v) => Math.sin(u * 6.28 * 2 + 1 + Math.sin(v * 7) * 1.3) + Math.sin(u * 6.28 * 3 - v * 6) * 0.8 + Math.cos(v * 9 + u * 6.28) * 0.7;
     g.fillStyle = "#ffffff"; for (let y = 50; y < 462; y += 15) for (let x = 0; x < 1024; x += 16) if (land(x / 1024, y / 512) > 0.55) { g.beginPath(); g.arc(x + 8, y, 5.4, 0, 7); g.fill(); }
     const map = new THREE.CanvasTexture(c); map.wrapS = THREE.RepeatWrapping; map.anisotropy = 4;
     const layer = (side, opacity) => new THREE.Mesh(new THREE.SphereGeometry(0.088, 40, 24), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side, opacity, toneMapped: false }));
     this.far = layer(THREE.BackSide, 0.3); this.near = layer(THREE.FrontSide, 0.95); this.far.renderOrder = 12; this.near.renderOrder = 13;
     this.belt = new THREE.Mesh(new THREE.TorusGeometry(0.113, 0.0016, 6, 72), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false })); this.belt.renderOrder = 13;
-    this.group = new THREE.Group(); this.group.add(this.far, this.near, this.belt); this.group.rotation.z = 0.3; this.group.visible = false; scene.add(this.group); // not there until it is asked for: one that was never told anything lay at her feet
+    this.group = new THREE.Group(); this.group.add(this.far, this.near, this.belt); this.group.rotation.z = 0.3; this.group.visible = false; scene.add(this.group);
   }
 
   update(dt, time, pose) {
