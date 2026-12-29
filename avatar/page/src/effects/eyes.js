@@ -4,7 +4,7 @@ import { PALETTES } from "./palettes.js";
 import { canvas, facing, position, gain } from "../shared.js";
 
 const paper = (w, h, draw) => { const c = canvas(w, h); draw(c.getContext("2d")); return new THREE.CanvasTexture(c); };
-// On black, used as transparency: faint white on clear is speckled.
+// On black: faint white on clear is speckled.
 const glow = (w, h, draw) => paper(w, h, (g) => { g.fillStyle = "#000000"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "lighter"; draw(g); });
 const fade = (g, r, x, y, stops) => { const f = g.createRadialGradient(x, y, 0, x, y, r); stops.forEach(([at, a]) => f.addColorStop(at, `rgba(255,255,255,${a})`)); g.fillStyle = f; };
 
@@ -31,7 +31,7 @@ export class Eyes {
   }
 
   light(material) {
-    const before = material.userData.finish && material.onBeforeCompile, key = "lamp" + (material.userData.finish ? "finish" : ""); // see finish.js
+    const before = material.userData.finish && material.onBeforeCompile, key = "lamp" + (material.userData.finish ? "finish" : "");
     material.onBeforeCompile = (shader) => {
       before?.(shader);
       Object.assign(shader.uniforms, this.lamp);
@@ -39,7 +39,7 @@ export class Eyes {
       shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vLamp; uniform vec3 lampA, lampB, lampColour; uniform float lampPower, lampWide;")
         .replace("#include <opaque_fragment>", `vec3 toA = vLamp - lampA, toB = vLamp - lampB;
           float lamp = lampPower * min(1.0, exp(-dot(toA, toA) / 0.00055) + exp(-dot(toB, toB) / 0.00055) + lampWide * exp(-min(dot(toA, toA), dot(toB, toB)) / 0.003));
-          outgoingLight *= mix(vec3(1.0), lampColour * 1.25 + 0.18, lamp); // black lines stay black
+          outgoingLight *= mix(vec3(1.0), lampColour * 1.25 + 0.18, lamp);
           #include <opaque_fragment>`);
     };
     material.customProgramCacheKey = () => key; material.needsUpdate = true;

@@ -5,8 +5,7 @@ import { Sparks } from "./sparks.js";
 import { canvas, facing, position } from "../shared.js";
 
 const RED = new THREE.Color("#ff2448"), V3 = THREE.Vector3, THICK = 0.0105, PARTS = 48, AROUND = 10;
-// Each cable: where it comes from, over her, and the lowest point of the bow it hangs in, [right, up, ahead] m from where she stands;
-// where it goes into her head and from which side it comes there, seen from the head bone. None is farther to a side than her screens.
+// Each cable: from, over her, lowest point, [right, up, ahead]; where it enters her head and from which side.
 const CABLES = [
   { from: [0.3, 2.02, -0.3], bow: [0.34, 1.5, -0.26], into: [0.03, 0.085, -0.062], way: [0.45, 0.25, -0.85] },
   { from: [-0.3, 2.02, -0.3], bow: [-0.34, 1.5, -0.26], into: [-0.03, 0.085, -0.062], way: [-0.45, 0.25, -0.85] },
@@ -14,11 +13,10 @@ const CABLES = [
   { from: [-0.1, 2.03, -0.44], bow: [-0.2, 1.4, -0.4], into: [-0.022, 0.035, -0.07], way: [-0.3, -0.2, -0.93] },
 ];
 const ARRIVE = 1.0, WAIT = 0.75, CLOSE = 0.3, LEAVE = 0.55; // seconds: cables in, pain, visor; and out again
-// TAKES: seconds a light takes down a cable. AHEAD: uneven, no two at once.
-const TAKES = 4, AHEAD = [0, 0.56, 0.3, 0.81], LAP = 1.1, RINGS = 13, WIDE = 3.2; // LAP: from one light to the next; WIDE: in its own thickness
+// TAKES: seconds of a light. AHEAD: uneven, so no two at once.
+const TAKES = 4, AHEAD = [0, 0.56, 0.3, 0.81], LAP = 1.1, RINGS = 13, WIDE = 3.2;
 const wave = (ahead) => (ahead > 0 ? Math.exp(-((ahead / 0.0125) ** 2)) : Math.exp(ahead / 0.0275)); // the same in glows()
 
-// aura: drawn over the screens, or the red ones drown it
 function glows(material, own, aura = false) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);

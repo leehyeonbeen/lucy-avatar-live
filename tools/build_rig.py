@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
 """Rigs the Sketchfab Lucy and writes lucy.vrm (VRM 1.0).
 
-Usage: python build_rig.py FOLDER     FOLDER has parts.npz from export_parts.py, textures/ and hands.vrm; ./install.sh --model runs both
-
-The mesh stays exactly as modelled: its pose is the bind pose, and the file's rest pose is a T-pose, so she looks
-like the original whenever the bones return to the modelled angles. Hands come from the free VRoid Lucy because the
-original hands are clasped behind her back.
+Usage: python build_rig.py FOLDER   (./install.sh --model, see avatar/README.md)
 Model: "LUCY (EDGERUNNER)" by Adwerd.Jr. (CC BY-NC 4.0). Hands: "Lucy [VRoid] [CyberPunk]" by Kaoz.
 """
 import io
@@ -43,14 +39,14 @@ def pitch(deg):
 
 
 def turn(rest, front_rest, now, front_now):
-    """Rotation that takes direction `rest` to `now` while keeping the front side towards `front_now`."""
+    """Rotation from `rest` to `now` that keeps the front towards `front_now`."""
     def basis(d, f):
         d = unit(d); f = unit(f - d * (f @ d))
         return np.stack([d, f, np.cross(d, f)], 1)
     return basis(now, front_now) @ basis(rest, front_rest).T
 
 
-# ---- joints read from the front and side plans (metres, y up, she faces +z) ----
+# ---- joints (metres, y up, she faces +z)
 J = {
     "hips": V(.045, .985, -.075), "spine": V(.044, 1.10, -.060), "chest": V(.043, 1.215, -.055),
     "upperChest": V(.042, 1.31, -.068), "neck": V(.038, 1.445, -.080), "head": V(.040, 1.515, -.072),
@@ -69,7 +65,6 @@ for s in ("left", "right"):
     PARENT.update({s + "Shoulder": "upperChest", s + "UpperArm": s + "Shoulder", s + "LowerArm": s + "UpperArm", s + "Hand": s + "LowerArm",
                    s + "UpperLeg": "hips", s + "LowerLeg": s + "UpperLeg", s + "Foot": s + "LowerLeg", s + "Toes": s + "Foot"})
 
-# Head frame from the eyelashes, which are mirror images of each other.
 lash = D["eyelash/verts"]
 side = lash[:, 0] < .06
 mid = lambda a: (a.min(0) + a.max(0)) / 2
@@ -90,7 +85,6 @@ for s, x in (("left", 1), ("right", -1)):
     Q[s + "UpperArm"] = turn(V(x, 0, 0), FRONT, lo - up, FRONT)
     Q[s + "LowerArm"] = Q[s + "Hand"] = turn(V(x, 0, 0), FRONT, ha - lo, FRONT)
 
-# Feet: the direction of each boot on the floor and how far its heel is lifted.
 boot = D["boot/verts"]
 for s, own in (("right", boot[:, 0] < .008), ("left", boot[:, 0] >= .008)):
     b = boot[own]; low = b[b[:, 1] < .075]
@@ -106,7 +100,7 @@ for s, own in (("right", boot[:, 0] < .008), ("left", boot[:, 0] >= .008)):
     Q[s + "UpperLeg"] = turn(-UP, FRONT, J[s + "LowerLeg"] - J[s + "UpperLeg"], unit(forward + FRONT))
     Q[s + "LowerLeg"] = turn(-UP, FRONT, J[s + "Foot"] - J[s + "LowerLeg"], unit(forward + FRONT))
 
-# Eyes: the irises were modelled looking to one side. The pivot sits behind them; looking ahead is the rest pose.
+# The irises were modelled looking to one side.
 EYE_DEPTH = .030
 iris = D["eyes/verts"]
 pair = [mid(face(iris[own])) for own in (iris[:, 0] < .06, iris[:, 0] >= .06)]
@@ -118,7 +112,7 @@ for s, own in (("right", iris[:, 0] < .06), ("left", iris[:, 0] >= .06)):
 
 print("eyes turned %.1f" % look)
 
-# ---- hair springs: the long lock (her left) and the short one (her right) ----
+# ---- hair: the long lock (her left), the short one (her right)
 SPRINGS = {"lockL": [V(.112, 1.560, .012), V(.116, 1.500, .018), V(.108, 1.440, .026), V(.094, 1.376, .034)],
            "lockR": [V(-.022, 1.560, .010), V(-.018, 1.515, .014), V(-.008, 1.470, .018)]}
 for name, chain in SPRINGS.items():
@@ -126,9 +120,9 @@ for name, chain in SPRINGS.items():
         J[f"{name}{i}"] = p; Q[f"{name}{i}"] = HEAD; PARENT[f"{name}{i}"] = f"{name}{i - 1}" if i else "head"
 
 
-# ---- weights: smooth functions of position, so layers of clothing move together ----
+# ---- weights
 def chain(p, value, joints):
-    """joints: [(bone, start, blend)] along a rising `value`; each bone takes over from the one before."""
+    """joints: [(bone, start, blend)] along a rising `value`."""
     out, left = {}, np.ones(len(p))
     for bone, start, blend in reversed(joints):
         w = left * (smooth(start - blend, start + blend, value) if start is not None else 1)
@@ -157,7 +151,7 @@ def leg(p, s):
 
 
 def pieces(count, corner, tris):
-    """Number of the connected piece each vertex belongs to."""
+    """Number of the connected piece of each vertex."""
     label = np.arange(count)
     edges = np.concatenate([corner[tris][:, [0, 1]], corner[tris][:, [1, 2]]])
     while True:
@@ -169,7 +163,7 @@ def pieces(count, corner, tris):
 
 
 def lower_body(p, right=None):
-    """Hips and thighs. The thigh takes over below the hip joint. right: 1 where a piece belongs to her right leg."""
+    """right: 1 on her right leg."""
     if right is None:
         right = smooth(.004, -.004, p[:, 0] - .042)
     return mix(torso(p), mix(leg(p, "left"), leg(p, "right"), right), smooth(1.005, .895, p[:, 1]))
@@ -182,11 +176,7 @@ def arm(p, s):
 
 
 def jacket(p, corner, tris):
-    """The hem, the front and the middle of the back follow the chest, the sleeves follow the arms.
-
-    She was modelled with her arms against her back, so distance cannot tell a sleeve from the back panel. What lies
-    between the two is worked out along the cloth instead, like heat spreading from the sleeves to the hem.
-    """
+    """Her arms were modelled against her back, so the weights spread along the cloth, not by distance."""
     t = corner[tris]
     edges = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])
     pairs, count = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
@@ -211,7 +201,7 @@ def jacket(p, corner, tris):
 
 
 def head(p):
-    """The neck tube bends; everything above the jaw line is rigid."""
+    """The neck bends; above the jaw all is rigid."""
     s = (p[:, 1] - 1.50) + .7 * (p[:, 2] + .06)
     low = {"neck": smooth(1.43, 1.46, p[:, 1]), "upperChest": 1 - smooth(1.43, 1.46, p[:, 1])}
     return mix(low, {"head": np.ones(len(p))}, smooth(-.030, .010, s))
@@ -244,7 +234,6 @@ def eyes(p):
 
 
 def suit(p):
-    """Bodysuit: the torso, with the shoulder straps moving a little with the collar bones."""
     out = lower_body_soft(p)
     for s, x in (("right", -1), ("left", 1)):
         w = .45 * smooth(1.39, 1.44, p[:, 1]) * smooth(.035, .07, (p[:, 0] - .040) * x)
@@ -253,12 +242,11 @@ def suit(p):
 
 
 def lower_body_soft(p):
-    """Suit between the legs stays with the hips."""
     return torso(p)
 
 
 def boots(p, right):
-    """The knee guard is part of the boot, so it turns with the shin."""
+    """The knee guard turns with the shin."""
     out = lower_body(p, right)
     for s in ("left", "right"):
         out[s + "LowerLeg"] = out[s + "LowerLeg"] + out[s + "UpperLeg"]; out[s + "UpperLeg"] = 0 * out[s + "UpperLeg"]
@@ -271,7 +259,7 @@ RULE = {"arm": forearm, "belt": torso, "belt1": torso, "body6": torso, "boot": b
         "leg1": lower_body, "Scalp": rigid("head"), "shorts": lower_body, "shoulder": shoulder, "suit2": suit, "tools": rigid("hips")}
 SAME = {"Head2": "Head", "suit3": "suit2", "shoulder1": "shoulder"}
 
-# ---- face shapes, worked out in the head frame in metres ----
+# ---- face shapes (head frame, metres)
 hv, hc, ht = D["Head/verts"], D["Head/corner"], D["Head/tris"]
 hf, huv = face(hv), D["Head/uv"]
 tile = np.floor(huv[ht].mean(1))[:, 0]
@@ -296,8 +284,7 @@ for s, x in (("right", -1), ("left", 1)):
 
 
 def lids(q, s, tight=False):
-    """Rim heights and depths above and below each point, and where the closed lid lies. tight: squeezed shut, so the lower lid
-    comes up to meet it and the line runs down towards the nose."""
+    """Rims of the lids and the line they close on. tight: squeezed shut."""
     top, low = LIDS[s]
     x = np.clip(q[:, 0], top[0, 0], top[-1, 0])
     yt, yl = np.interp(x, top[:, 0], top[:, 1]), np.interp(x, low[:, 0], low[:, 1])
@@ -331,8 +318,7 @@ def blink_lash(q, tight=False):
 
 FACE_MID = 0.0
 
-# Mouth: the skin and the inside of the mouth are separate islands in the texture. The vertices they share are the
-# line between the lips; its left and right ends are the corners of the mouth.
+# Skin and mouth are separate islands: the vertices they share are the line between the lips.
 front = hf[:, 2] > -.02
 middle = hf[np.where(front)[0][hf[front][:, 2].argmax()], 0]
 where = hf[hc[ht]].mean(1)
@@ -358,7 +344,7 @@ arcs = [a for a in arcs if a[-1] == ends[1]]
 
 
 def beyond(arc):
-    """Mean height of the skin next to an arc. The closed lips overlap, so the first rows of skin do not tell them apart."""
+    """Mean height of the skin next to an arc."""
     seen, row = set(members), set(arc[3:-3])
     for _ in range(5):
         row = {k for v in row for k in near[v] if k not in seen and not in_cavity[k]}; seen |= row
@@ -368,7 +354,6 @@ def beyond(arc):
 arcs.sort(key=beyond)
 LOWER, UPPER = np.array(arcs[0]), np.array(arcs[-1])
 corner_l, corner_r = hf[ends[0]], hf[ends[1]]
-# The lip line closes the mouth off, so everything connected to the inside without crossing it is inside.
 ring = np.unique(np.concatenate([LOWER, UPPER])); on_ring = np.isin(np.arange(len(hv)), ring)
 while True:
     wet = np.zeros(len(hv), bool); wet[hc[ht[cavity]].ravel()] = True; wet &= ~on_ring
@@ -380,7 +365,7 @@ in_cavity = np.zeros(len(hv), bool); in_cavity[hc[ht[cavity]].ravel()] = True
 HALF = (corner_r[0] - corner_l[0]) / 2; middle = (corner_r[0] + corner_l[0]) / 2
 print("lips: corners %.1f and %.1f mm, upper %d lower %d vertices, cavity triangles %d" % (corner_l[0] * 1e3, corner_r[0] * 1e3, len(UPPER), len(LOWER), cavity.sum()))
 
-# How far a change at the lips spreads: every free vertex becomes the average of its neighbours.
+# Every free vertex becomes the average of its neighbours.
 region = (np.abs(hf[:, 0] - middle) < .045) & (hf[:, 1] < -.034) & (hf[:, 1] > -.098) & (hf[:, 2] > -.035)
 free = np.where((region | in_cavity) & ~np.isin(np.arange(len(hv)), ring))[0]
 place = {v: k for k, v in enumerate(free)}
@@ -398,7 +383,7 @@ print("chin at %.1f mm" % (CHIN * 1e3))
 
 
 def mouth(q, drop, wide, chin, lift):
-    """drop: metres the lower lip falls, wide: change of the half width, chin: metres the chin falls, lift: rise of the upper lip."""
+    """Metres. drop: lower lip, wide: half width, chin: chin, lift: upper lip."""
     out = np.zeros_like(q)
     x = np.clip((q[:, 0] - middle) / HALF, -1, 1)
     bow = np.sqrt(np.clip(1 - x ** 2, 0, 1))
@@ -408,7 +393,7 @@ def mouth(q, drop, wide, chin, lift):
     out[list(ends), 1] = -.12 * drop
     out[free] = (SPREAD @ out)
     skin = region & ~in_cavity
-    # The chin does not follow the lip: it keeps its shape and falls by its own amount, or her face would grow longer with each word.
+    # The chin falls by its own amount, or her face grows longer with each word.
     out[skin & ~on_ring, 1] *= smooth(CHIN + .003, CHIN + .017, q[skin & ~on_ring, 1])
     out[skin, 1] -= (chin * smooth(CHIN + .022, CHIN + .004, q[:, 1]) * smooth(.045, .018, np.abs(q[:, 0] - middle)) * smooth(-.035, -.0, q[:, 2]))[skin]
     return out
@@ -428,7 +413,7 @@ def smile(q):
 
 
 def temper(q, closing):
-    """Angry and surprised eyes, made from the way the lids close: lowered towards the nose, or opened further."""
+    """Angry and surprised eyes."""
     inner = smooth(.056, .024, np.abs(q[:, 0] - FACE_MID))[:, None]
     return closing * (.05 + .17 * inner), closing * -.13
 
@@ -442,7 +427,7 @@ def frown(q):
 
 
 def brows(q):
-    """The inner ends drop when she is angry; the whole brow rises when she is surprised."""
+    """Angry and surprised brows."""
     angry, surprised = np.zeros_like(q), np.zeros_like(q)
     inner = smooth(.062, .018, np.abs(q[:, 0] - FACE_MID))
     angry[:, 1] = .0015 - .0060 * inner; angry[:, 0] = -np.sign(q[:, 0] - FACE_MID) * .0012; angry[:, 2] = .0012
@@ -451,7 +436,7 @@ def brows(q):
 
 
 def ponder(q):
-    """Lips pushed together and to one side."""
+    """Lips pushed to one side."""
     out = np.zeros_like(q)
     x = np.clip((q[:, 0] - middle) / HALF, -1, 1)
     out[ring, 0] = (-.0052 * x + .0032)[ring]; out[ring, 1] = (.0016 * x - .0016 * np.abs(x) ** 2)[ring]
@@ -460,7 +445,7 @@ def ponder(q):
 
 
 def grimace(q):
-    """Teeth clenched: the lips drawn apart and to the sides, their corners pulled down."""
+    """Teeth clenched."""
     out = np.zeros_like(q)
     x = np.clip((q[:, 0] - middle) / HALF, -1, 1)
     out[ring, 1] = (-.0036 * np.abs(x) ** 2.2)[ring]
@@ -469,7 +454,7 @@ def grimace(q):
 
 
 def flat(q):
-    """The corners of her mouth, which are drawn turned up, brought down. How much of it is needed depends on her head, see showFace()."""
+    """Brings down the corners of her mouth, which are drawn turned up."""
     out = np.zeros_like(q)
     x = np.clip((q[:, 0] - middle) / HALF, -1, 1)
     out[ring, 1] = (-.0130 * np.abs(x) ** 2 + .0018 * (1 - x ** 2))[ring]
@@ -478,24 +463,24 @@ def flat(q):
 
 
 def short(q):
-    """A shorter, rounder chin for a bowed head. Its tip lies 2 cm before the jaw beside it, so seen from above it hangs down by itself."""
+    """A shorter, rounder chin for a bowed head."""
     out = np.zeros_like(q)
     x = np.abs(q[:, 0] - middle); front = smooth(-.055, -.005, q[:, 2])
     low = smooth(-.052, CHIN + .004, q[:, 1]) * front; tip = np.exp(-(x / .021) ** 2)
     out[:, 1] = .0060 * smooth(-.005, CHIN + .002, q[:, 1]) * front + .0080 * low * tip
-    out[:, 2] = -.0030 * low * tip  # hardly: pushed in, it looked crushed from the side
+    out[:, 2] = -.0030 * low * tip
     out[:, 0] = np.sign(q[:, 0] - middle) * .0030 * low * np.exp(-((x - .024) / .013) ** 2)
     return out
 
 
 def calm(q):
-    """The inner ends of her brows, which are drawn low as if she was cross, a little higher."""
+    """Raises the inner ends of her brows."""
     out = np.zeros_like(q); out[:, 1] = .0052 * smooth(.062, .018, np.abs(q[:, 0] - FACE_MID)); out[:, 2] = .0010
     return out
 
 
 def one_brow(q):
-    """One brow up, the other pulled down towards the nose."""
+    """One brow up, the other down."""
     out = np.zeros_like(q)
     inner = smooth(.062, .018, np.abs(q[:, 0] - FACE_MID)); up = q[:, 0] > FACE_MID
     out[:, 1] = np.where(up, .0050 + .0012 * inner, .0004 - .0062 * inner); out[:, 0] = np.where(up, 0, .0014); out[:, 2] = np.where(up, .0030, .0012)
@@ -516,16 +501,16 @@ def head_shapes(q, movable):
     s["flat"] = flat(q)
     s["short"] = short(q)
     if len(q) == len(in_cavity):
-        inside = in_cavity.copy(); inside[ring] = False; s["short"][inside] += V(0, .0035, -.0045)  # or it would come through the chin
+        inside = in_cavity.copy(); inside[ring] = False; s["short"][inside] += V(0, .0035, -.0045)
     return s
 
 
-OWN = ("think", "wince", "flat", "short") # not among the usual expressions of a VRM model
+OWN = ("think", "wince", "flat", "short")
 SHAPE_NAMES = ["blink", "blinkLeft", "blinkRight", *SHAPES, SMILE, "angry", "surprised", "think", "wince", "flat", "short"]
 
 
 def nearest(points, normals):
-    """For each outline vertex, the skin vertex it was copied from (the outline normals are flipped)."""
+    """The skin vertex each outline vertex was copied from."""
     n = np.zeros_like(hv); np.add.at(n, hc, D["Head/normals"]); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
     out = np.zeros(len(points), int)
     for i in range(len(points)):
@@ -534,7 +519,7 @@ def nearest(points, normals):
     return out
 
 
-# ---- glTF ----
+# ---- glTF
 gltf = {"asset": {"version": "2.0", "generator": "build_rig.py"}, "extensionsUsed": ["KHR_materials_unlit", "VRMC_vrm", "VRMC_springBone"],
         "scene": 0, "scenes": [{"nodes": []}], "nodes": [], "meshes": [], "materials": [], "textures": [], "images": [],
         "samplers": [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}], "accessors": [], "bufferViews": [], "skins": []}
@@ -569,7 +554,7 @@ def material(name, color=(1, 1, 1, 1), image=None, mime="image/jpeg", double=Fal
 
 
 def paint_upper_lip():
-    """The original only has a painted lower lip. Adds the upper one to the face texture, thinning out to the corners."""
+    """Paints the upper lip, which the original lacks."""
     size = 4096
     picture = np.asarray(Image.open(TEX / "Lucy_Tex_BaseColor.1003.jpeg").convert("RGB").resize((size, size), Image.LANCZOS)).astype(float)
     low = hf[LOWER][len(LOWER) // 2]
@@ -589,7 +574,6 @@ def paint_upper_lip():
         pts, pos = pts[inside], bary[inside] @ p3
         if not len(pts):
             continue
-        # Heights as seen from the front: the lip curls inwards, so most of its surface points down.
         gap = pos[:, 1] - np.interp(pos[:, 0], path[:, 0], path[:, 1])
         s = np.clip(np.abs(pos[:, 0] - middle) / HALF, 0, 1)
         thick = .0028 * (1 - s ** 2) ** .75 * (1 - .20 * np.exp(-(s / .15) ** 2))
@@ -610,7 +594,7 @@ MAT["mouth"] = material("mouth", (.115, .010, .022, 1), double=True)
 MAT["tongue"] = material("tongue", (.52, .085, .105, 1), double=True)
 MAT["teeth"] = material("teeth", (.93, .91, .90, 1), double=True)
 
-# Hands from the VRoid model: its rest pose is already a T-pose, facing the other way.
+# The VRoid hands are in a T-pose and face the other way.
 raw = KAOZ.read_bytes()
 n = struct.unpack("<I", raw[12:16])[0]
 kg, kb = json.loads(raw[20:20 + n]), raw[20 + n + 8:]
@@ -708,7 +692,7 @@ SHAPED = []
 
 
 def add(name, verts, corner, uv, tris, mats, weights, shapes=None, normals=None):
-    """normals: one for each vertex, for the light on it; lines and what is painted flat have none."""
+    """normals: one for each vertex, or none for what is painted flat."""
     w = np.zeros((len(verts), len(BONES)))
     for b, x in weights.items():
         w[:, INDEX[b]] += x
@@ -744,7 +728,7 @@ for name in sorted({k.split("/")[0] for k in D.files}):
     verts, corner, tris, uv = D[name + "/verts"], D[name + "/corner"], D[name + "/tris"], D[name + "/uv"].copy()
     uv[:, 1] = 1 - uv[:, 1]
     mats = np.array([MAT[x] for x in D[name + "/names"]])[D[name + "/mat"]]
-    if base == "suit2":  # drawn in where the jacket covers it, so the jacket never sinks into it
+    if base == "suit2":
         cloth = D["jacket/verts"][D["jacket/corner"][D["jacket/tris"]]]; o, e1, e2 = cloth[:, 0], cloth[:, 1] - cloth[:, 0], cloth[:, 2] - cloth[:, 0]
         t = verts[corner[tris]]; middle_of = t.mean(1); out = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
         if name != "suit2":
@@ -792,7 +776,7 @@ for name in sorted({k.split("/")[0] for k in D.files}):
         q = face(verts); shapes = zero(len(verts))
         if name == "eyes":
             shapes["blink"][:, 2] = shapes["wince"][:, 2] = -.012
-            for own in (q[:, 0] < 0, q[:, 0] >= 0):  # small irises when surprised
+            for own in (q[:, 0] < 0, q[:, 0] >= 0):
                 shapes["surprised"][own] = (mid(q[own]) - q[own]) * V(.09, .09, 0)
         elif name == "Eyebrow":
             shapes["angry"], shapes["surprised"] = brows(q); shapes["think"] = one_brow(q); shapes["wince"] = shapes["angry"] * 1.9; shapes["flat"] = calm(q)
@@ -807,7 +791,7 @@ for name in sorted({k.split("/")[0] for k in D.files}):
         lit = np.zeros_like(verts); np.add.at(lit, corner, D[name + "/normals"]); lit /= np.maximum(np.linalg.norm(lit, axis=1, keepdims=True), 1e-9)
     add(name, verts, corner, uv, tris, mats, weights, shapes, lit)
 
-# Upper teeth: a strip just behind the upper lip, hidden while the mouth is closed.
+# Upper teeth.
 steps = np.linspace(-.72, .72, 15); strip = []
 for s in steps:
     x = middle + s * HALF; y = np.interp(x, hf[UPPER][:, 0], hf[UPPER][:, 1]); z = np.interp(x, hf[UPPER][:, 0], hf[UPPER][:, 2]) - .0032 - .004 * s * s
@@ -815,7 +799,7 @@ for s in steps:
 strip = np.array(strip); quads = np.array([[2 * k, 2 * k + 1, 2 * k + 2] for k in range(14)] + [[2 * k + 1, 2 * k + 3, 2 * k + 2] for k in range(14)])
 add("teeth", FACE + strip @ HEAD.T, np.arange(30), np.zeros((30, 2)), quads, np.full(28, MAT["teeth"]), {"head": np.ones(30)})
 
-# The modelled mouth is open at the back. A dark wall keeps the collar from showing through it.
+# A dark wall, or her collar shows through the open mouth.
 wall_z = hf[ring][:, 2].min() - .012
 wall = np.array([[middle + x * HALF * .95, y, wall_z] for x in (-1, 1) for y in (-.046, -.077)])
 add("mouth back", FACE + wall @ HEAD.T, np.arange(4), np.zeros((4, 2)), np.array([[0, 1, 2], [1, 3, 2]]), np.full(2, MAT["mouth"]), {"head": np.ones(4)})
@@ -856,7 +840,7 @@ def quaternion(m):
     return [*k, 0]
 
 
-# The pose she was modelled in, as turns away from the T-pose. The page stands her in it.
+# The pose she was modelled in, as turns from the T-pose.
 MODELLED = ["hips", "spine", "chest", "upperChest", *(s + b for s in ("left", "right") for b in ("UpperLeg", "LowerLeg", "Foot"))]
 SOLE = {s: float(-((boot[own] - J[s + "Foot"]) @ Q[s + "Foot"])[:, 1].min()) for s, own in (("right", boot[:, 0] < .008), ("left", boot[:, 0] >= .008))}
 print("ankles above the floor", SOLE)

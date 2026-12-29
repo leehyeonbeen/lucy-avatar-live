@@ -1,6 +1,4 @@
-// Builds the page. Usage: node build.mjs OUT [MODELS]
-// Each folder in ../../characters is a character: its settings, its .vrm and its pictures. One without a model is left out.
-// MODELS: a folder to take the models and pictures from instead, <name>/<name>.vrm, as for one that is being tried out.
+// Builds the page. Usage: node build.mjs OUT [MODELS]   MODELS: a folder to take the models from instead
 import { build } from "esbuild";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -22,5 +20,5 @@ for (const id of readdirSync(characters)) {
   console.log(`built ${id}`);
 }
 writeFileSync(join(out, "chat.html"), readFileSync(join(here, "chat.html")));
-// Last: the window reloads when this changes; a new address each time, or WebKit uses its cache.
+// Last: the window reloads when this changes.
 writeFileSync(join(out, "index.html"), readFileSync(join(here, "index.html"), "utf8").replaceAll("VERSION", Date.now().toString(36)));

@@ -2,11 +2,8 @@
 import * as THREE from "three";
 import { position, gain } from "./shared.js";
 
-// tint: over all of it. shade, deep: what light and dark shadow multiply it with. edge: where shadow begins, -1 (behind) to 1.
-// gloss: colour, how narrow, how strong. sheen: a soft second light. fold: how much folds break the edge up, and how close they
-// lie. rim: how much of the coloured light it takes. even: a colour and how far what is painted on the part is brought to it.
-// dark: its darkest places are the material and shine too, not lines. For hair, gloss is the ring of light around the crown.
-// A part is named by its mesh, or by mesh and material as "Head:skin3".
+// tint: over all. shade, deep: shadow colours. edge: where shadow begins, -1 to 1. gloss: colour, narrowness, strength. sheen: a second light.
+// fold: strength, closeness. rim: coloured light. even: a colour and how much. dark: dark places shine too.
 const KINDS = {
   hair: { shade: "#bdb8e4", deep: "#9a94cf", edge: 0.1, gloss: ["#ffffff", 0, 0.6], fold: [0.34, 30], rim: 0.72, hair: 1 },
   face: { face: 1, shade: "#f7cdc5", deep: "#f7cdc5", edge: -3, gloss: ["#ffffff", 2, 0], fold: [0, 1], rim: 0.3 },
@@ -16,11 +13,9 @@ const KINDS = {
   cloth: { shade: "#b9c2ea", deep: "#8f9ad2", edge: 0.22, gloss: ["#ffffff", 0.97, 0.1], fold: [0.62, 15], rim: 0.55 },
   leather: { dark: 1, tint: "#bfc2d6", shade: "#8b8eb2", deep: "#5e6088", edge: 0.26, gloss: ["#b9c2f2", 0.93, 0.34], sheen: ["#4a5290", 0.3], fold: [0.16, 20], rim: 0.9 },
 };
-// The light stands still while she is turned.
 const LIGHT = new THREE.Vector3(-0.46, 0.6, 0.66).normalize(), BACK = new THREE.Vector3(0.6, 0.42, -0.68).normalize();
-// Hard, the edge looks drawn with a ruler; wavering, stained.
 const SOFT = 0.07;
-const CASTS = 5; // layer of what throws shadows; the next is the same without her head
+const CASTS = 5; // the next is the same without her head
 const RIMS = ["#5fe6ff", "#ff62b0"];
 
 const DREAM = [new THREE.Color("#c9a0ff"), new THREE.Color("#ff9ae4")];
@@ -29,11 +24,10 @@ const VERTEX = "varying vec3 vFacing, vSeen, vCut; uniform mat4 fToLight; unifor
 const FRAGMENT = `varying vec3 vFacing, vSeen, vCut;
 uniform vec3 fTint, fShade, fDeep, fGloss, fSheen, fLight, fBack, fRimA, fRimB, fCrown; uniform float fSkin; uniform vec4 fHow; uniform vec4 fMore; uniform float fRim;
 uniform sampler2D fShadow; uniform float fSize, fSpread, fInk, fSoft; uniform vec4 fEven; uniform mat4 fToLight; uniform vec4 fLamps[4]; uniform vec3 fLampColours[4]; uniform vec3 fWarm; uniform vec3 fCheeks[2]; uniform vec2 fBlush; varying vec4 vLit;
-// How much of the light arrives: what lies nearer to it throws a shadow. Read at a few points, so that its edge is clean.
 float fArrives(float slope) {
-  if (fSize < 1.0) return 1.0; // no shadows are worked out
+  if (fSize < 1.0) return 1.0;
   vec3 p = vLit.xyz / vLit.w * 0.5 + 0.5; if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) return 1.0; float open = 0.0, bias = 0.0016 + 0.0060 * (1.0 - slope) * (1.0 - slope);
-  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { // between four points each, or the edge would show their grid
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
     vec2 q = p.xy * fSize - 0.5 + vec2(i, j) * fSpread * fSize / 2048.0, w = fract(q); q = (floor(q) + 0.5) / fSize; vec2 d = vec2(1.0 / fSize, 0.0);
     vec4 near = vec4(texture2D(fShadow, q).r, texture2D(fShadow, q + d).r, texture2D(fShadow, q + d.yx).r, texture2D(fShadow, q + d.xx).r), free = step(vec4(p.z - bias), near); open += mix(mix(free.x, free.y, w.x), mix(free.z, free.w, w.x), w.y);
   }
@@ -44,42 +38,41 @@ float fNoise(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(fHash(i), fHash(i + vec3(1, 0, 0)), f.x), mix(fHash(i + vec3(0, 1, 0)), fHash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(fHash(i + vec3(0, 0, 1)), fHash(i + vec3(1, 0, 1)), f.x), mix(fHash(i + vec3(0, 1, 1)), fHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
-float fStep(float at, float x) { float w = max(fwidth(x) * 0.9, 0.004); return smoothstep(at - w, at + w, x); } // a hard edge without steps
-float fEdge(float at, float x) { float w = max(max(fwidth(x) * 0.9, 0.004), fSoft); return smoothstep(at - w, at + w, x); } // where light ends: as hard, or as soft as is asked for
+float fStep(float at, float x) { float w = max(fwidth(x) * 0.9, 0.004); return smoothstep(at - w, at + w, x); }
+float fEdge(float at, float x) { float w = max(max(fwidth(x) * 0.9, 0.004), fSoft); return smoothstep(at - w, at + w, x); }
 `;
 // fHow: edge, gloss width, gloss strength, sheen strength. fMore: fold strength, fold closeness, hair, face
 const PAINT = `{
   vec3 n = normalize(vFacing) * (gl_FrontFacing ? 1.0 : -1.0), v = normalize(vSeen); float light = dot(n, fLight), bent = 0.0, strand = 0.0;
-  if (fMore.z > 0.5) { // along the strands
+  if (fMore.z > 0.5) {
     vec3 c = vCut - fCrown; float a = atan(c.x, c.z); strand = fNoise(vec3(a * fMore.y, c.y * 5.0, 3.0)) - 0.5; strand += 0.5 * (fNoise(vec3(a * fMore.y * 2.3, c.y * 9.0, 7.0)) - 0.5); bent = strand * fMore.x;
-  } else if (fMore.x > 0.0) { // ridges that run askew
+  } else if (fMore.x > 0.0) {
     vec3 q = vec3(vCut.x * 0.8 + vCut.y * 0.55, vCut.y * 1.25 - abs(vCut.x) * 0.5, vCut.z) * fMore.y; q += 0.7 * vec3(fNoise(q * 0.6 + 4.0), fNoise(q * 0.6 + 9.0), 0.0);
     float a = 1.0 - abs(2.0 * fNoise(q * vec3(0.7, 1.7, 0.7)) - 1.0), b = 1.0 - abs(2.0 * fNoise(q * vec3(1.6, 3.1, 1.6) + 5.0) - 1.0); bent = (0.7 * a + 0.3 * b - 0.62) * fMore.x;
   }
   float slope = clamp(light, 0.0, 1.0), open = fArrives(slope), edge = light + bent, lit = fEdge(fHow.x, edge) * open, dark = fEdge(fHow.x - 0.5, light + bent * 0.8);
   if (fMore.w < 0.5) { float behind = dot(n, fBack) + bent; lit = max(lit, fEdge(fHow.x + 0.1, behind)); dark = max(dark, fEdge(fHow.x - 0.4, behind)); }
-  float ink = smoothstep(0.012, 0.05, dot(outgoingLight, vec3(0.3, 0.59, 0.11))); // drawn lines stay lines
-  vec3 flat1 = mix(outgoingLight, fEven.rgb, fEven.a * smoothstep(0.25, 0.6, dot(outgoingLight, vec3(0.3, 0.59, 0.11)))); // shadows painted on her skin are in the way of the real ones
-  vec3 paint = flat1 * fTint * mix(mix(fDeep, fShade, dark), vec3(1.0), lit); ink = max(ink, fInk); // on black leather the dark is the material
-  paint *= mix(vec3(1.0), fWarm, smoothstep(0.34, 0.0, abs(edge - fHow.x - 0.02)) * (0.3 + 0.35 * lit) * open); // light that has gone through the skin glows red where the shadow begins
-  if (fMore.w < 0.5) paint *= 0.955 + 0.075 * smoothstep(-0.2, 1.0, light) * lit; // and is not the same all over
-  if (fSkin > 0.5) { // skin is round: lighter where it faces the light, deeper and redder where it turns away from the viewer
+  float ink = smoothstep(0.012, 0.05, dot(outgoingLight, vec3(0.3, 0.59, 0.11)));
+  vec3 flat1 = mix(outgoingLight, fEven.rgb, fEven.a * smoothstep(0.25, 0.6, dot(outgoingLight, vec3(0.3, 0.59, 0.11))));
+  vec3 paint = flat1 * fTint * mix(mix(fDeep, fShade, dark), vec3(1.0), lit); ink = max(ink, fInk);
+  paint *= mix(vec3(1.0), fWarm, smoothstep(0.34, 0.0, abs(edge - fHow.x - 0.02)) * (0.3 + 0.35 * lit) * open);
+  if (fMore.w < 0.5) paint *= 0.955 + 0.075 * smoothstep(-0.2, 1.0, light) * lit;
+  if (fSkin > 0.5) {
     paint *= mix(vec3(0.95, 0.925, 0.925), vec3(1.035, 1.02, 1.005), smoothstep(-0.1, 0.95, light) * lit);
     paint *= mix(vec3(1.0), vec3(0.97, 0.83, 0.82), 0.42 * pow(clamp(1.0 - dot(n, v), 0.0, 1.0), 2.4));
   }
-  if (fBlush.x > 0.0) { // strongest on the cheeks, and fading all the way out over her face, without an edge
+  if (fBlush.x > 0.0) {
     vec3 wide = vec3(0.78, 1.25, 0.7) / fBlush.y, a = (vCut - fCheeks[0]) * wide, b = (vCut - fCheeks[1]) * wide;
     paint *= mix(vec3(1.0), vec3(1.0, 0.7, 0.71), fBlush.x * min(1.0, exp(-dot(a, a)) + exp(-dot(b, b))));
   }
   if (fMore.z > 0.5) {
     float up = n.y + strand * 0.3, face = smoothstep(0.12, 0.3, n.z), ring = fStep(0.36, up) * (1.0 - fStep(0.52 + strand * 0.2, up)) * face * step(-0.12, strand), low = fStep(0.02, up + strand * 0.25) * (1.0 - fStep(0.075, up + strand * 0.25)) * face * step(0.06, strand);
-    float hairs = 0.5 + 0.5 * sin(atan(vCut.x - fCrown.x, vCut.z - fCrown.z) * 150.0 + 9.0 * strand); paint *= 1.0 - 0.075 * smoothstep(0.5, 1.0, hairs) * smoothstep(-0.25, 0.3, strand) * (0.4 + 0.6 * lit); paint *= mix(vec3(0.93, 0.93, 1.0), vec3(1.03, 1.0, 1.0), smoothstep(-0.13, 0.06, vCut.y - fCrown.y)); // single hairs; cooler towards the tips
+    float hairs = 0.5 + 0.5 * sin(atan(vCut.x - fCrown.x, vCut.z - fCrown.z) * 150.0 + 9.0 * strand); paint *= 1.0 - 0.075 * smoothstep(0.5, 1.0, hairs) * smoothstep(-0.25, 0.3, strand) * (0.4 + 0.6 * lit); paint *= mix(vec3(0.93, 0.93, 1.0), vec3(1.03, 1.0, 1.0), smoothstep(-0.13, 0.06, vCut.y - fCrown.y));
     paint = mix(paint, fGloss, clamp(ring + 0.45 * low, 0.0, 1.0) * fHow.z * open * mix(0.35, 1.0, lit));
   } else {
     float g = dot(n, normalize(fLight + v)) + bent * 0.3, spot = fStep(fHow.y, g) * lit; paint += fGloss * spot * fHow.z * ink;
     paint += fSheen * fHow.w * smoothstep(0.35, 0.95, dot(n, normalize(vec3(0.62, 0.12, 0.72)))) * ink;
   }
-  // Light of what shines around her: screens, an ember, the wire, the clasps.
   for (int i = 0; i < 4; i++) { vec3 to = fLamps[i].xyz + vSeen; float far = length(to), reach = fLamps[i].w; if (reach <= 0.0) continue; float falls = pow(clamp(1.0 - far / reach, 0.0, 1.0), 1.6), hits = fStep(0.12, dot(n, to / far) + bent * 0.5) * 0.75 + 0.25 * clamp(dot(n, to / far) * 0.5 + 0.5, 0.0, 1.0); paint += fLampColours[i] * falls * hits * (0.10 + 0.75 * outgoingLight) * ink; }
   float out1 = 1.0 - dot(n, v), rim = smoothstep(0.57, 0.73, out1) * smoothstep(0.22, 0.55, abs(n.x)); vec3 glow = n.x < 0.0 ? fRimA : fRimB;
   outgoingLight = mix(paint, max(paint, vec3(0.0)) * 0.38 + glow * 0.8, rim * fRim * ink);
@@ -90,7 +83,7 @@ export class Finish {
   constructor(body) {
     this.body = body; this.level = 0; this.away = 0; const rules = Object.entries(body.character.finish || {}).map(([kind, names]) => [kind, new RegExp(names)]), colour = (c) => ({ value: new THREE.Color(c || "#000000") });
     this.shared = { fLight: { value: LIGHT.clone() }, fRimA: colour(RIMS[0]), fRimB: colour(RIMS[1]), fBack: { value: new THREE.Vector3() }, fShadow: { value: null }, fSize: { value: 2048 }, fSpread: { value: 2.6 }, fSoft: { value: SOFT }, fToLight: { value: new THREE.Matrix4() }, fLamps: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, fLampColours: { value: Array.from({ length: 4 }, () => new THREE.Color()) }, fCrown: { value: new THREE.Vector3() } };
-    this.onFace = { fShadow: { value: null }, fSize: { value: 1024 }, fSpread: { value: 15 }, fToLight: { value: new THREE.Matrix4() } }; // its nose and lips would stain it
+    this.onFace = { fShadow: { value: null }, fSize: { value: 1024 }, fSpread: { value: 15 }, fToLight: { value: new THREE.Matrix4() } };
     const cheeks = body.character.blush; this.warmth = this.blush = 0; // [left, up, ahead, size]
     this.shared.fCheeks = { value: [new THREE.Vector3(), new THREE.Vector3()] }; this.shared.fBlush = { value: new THREE.Vector2() }; this.onFace.fBlush = { value: new THREE.Vector2(0, cheeks?.[3] || 1) };
     this.points = 2048;
@@ -115,7 +108,6 @@ export class Finish {
     if (seen) this.shared.fCrown.value.copy(crown.divideScalar(seen));
   }
 
-  // How fine: points along one side of what the light sees.
   edge(soft) { this.shared.fSoft.value = soft; }
 
   detail(points) { this.points = points; this.shared.fSize.value = points; this.onFace.fSize.value = points / 2; }
@@ -130,7 +122,6 @@ export class Finish {
       this.faceEye = new THREE.OrthographicCamera(-0.24, 0.24, 0.24, -0.24, 0.1, 4); this.faceEye.layers.set(CASTS + 1); this.farFace = map(this.points / 2); this.onFace.fShadow.value = this.farFace.depthTexture;
       this.body.vrm.scene.traverse((o) => { if (!o.isMesh || /line/.test([o.material].flat()[0].name) || /eye|Eyebrow|teeth|mouth/i.test(o.name + o.parent.name)) return; o.layers.enable(CASTS); if (!/^Head/.test(o.name) && !/^Head/.test(o.parent.name)) o.layers.enable(CASTS + 1); });
     }
-    // One of the two in each picture, in turn.
     const { overrideMaterial } = scene, draw = (eye, middle, to) => { eye.position.copy(middle).addScaledVector(LIGHT, 2); eye.lookAt(middle); eye.updateMatrixWorld(); scene.overrideMaterial = this.near; renderer.setRenderTarget(to); renderer.clear(); renderer.render(scene, eye); renderer.setRenderTarget(null); scene.overrideMaterial = overrideMaterial; };
     this.turn = !this.turn; const first = !this.drawn; this.drawn = true;
     if (this.turn || first) { const hips = position(this.body.bone("hips")); draw(this.eye, new THREE.Vector3(hips.x, 0.9, hips.z), this.far); }

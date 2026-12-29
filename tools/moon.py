@@ -1,7 +1,6 @@
-"""Makes avatar/page/assets/moon.webp: the near side of the moon from NASA's colour and height maps, lit from one side.
+"""Makes avatar/page/assets/moon.webp from NASA's maps, https://svs.gsfc.nasa.gov/4720/.
 
-Quick test, with lroc_color_2k.jpg and ldem_3_8bit.jpg from https://svs.gsfc.nasa.gov/4720/ (CGI Moon Kit) in this folder:
-    uv run --with numpy --with pillow python moon.py lroc_color_2k.jpg ldem_3_8bit.jpg moon.webp 420
+Usage: uv run --with numpy --with pillow python moon.py lroc_color_2k.jpg ldem_3_8bit.jpg moon.webp 420
 """
 import sys, numpy as np
 from PIL import Image
@@ -17,7 +16,7 @@ e=.006; hs=lambda a,b: sample(h,*at(*(lambda p:(p[0]/p[3],p[1]/p[3],p[2]/p[3]))(
 k=.034/e/2*1.0; gx=(hs(1,0)-hs(-1,0))*k*1.6; gy=(hs(0,1)-hs(0,-1))*k*1.6
 N=np.stack([x-gx,y-gy,z],-1); N/=np.linalg.norm(N,axis=-1,keepdims=True)
 sun=np.array([.62,.16,.77]); sun/=np.linalg.norm(sun); d=np.clip(N@sun,0,1); flat=np.clip(np.stack([x,y,z],-1)@sun,0,1)
-light=(d**.62)*np.clip(flat*9,0,1)                       # the moon is nearly as bright at its edge as in its middle
+light=(d**.62)*np.clip(flat*9,0,1)
 out=np.clip((np.clip(col-.02,0,1)*1.32)**1.3*light[...,None]*1.12,0,1); out=out/(1+out*.18)*1.16; night=1-np.clip(light*3.2,0,1); out=out*(1-night[...,None])+night[...,None]*(np.array([.10,.13,.22])*(.5+col)); a=np.clip((1-r)*s/2/1.02+.5,0,1)*(1-night*.72)
 im=np.dstack([out,a]).reshape(n,3,n,3,4); w=im[...,3:].copy(); rgb=(im[...,:3]*w).sum((1,3))/np.maximum(w.sum((1,3)),1e-6); A=w.mean((1,3))
 Image.fromarray((np.dstack([rgb,A])*255+.5).astype('uint8'),'RGBA').save(sys.argv[3],lossless=False,quality=88,alpha_quality=95); print(sys.argv[3])

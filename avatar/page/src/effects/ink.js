@@ -10,7 +10,7 @@ export class Ink {
     this.body = body; this.points = []; this.level = 0; this.glow = new Ribbon(scene, COUNT, 13); this.core = new Ribbon(scene, COUNT, 14);
   }
 
-  // draw: the hand, or "hold". ink: colours of glow and line, for a straight stroke
+  // draw: the hand, or "hold"
   update(dt, time, pose, camera) {
     const waits = pose[pose.draw]?.heart && this.body.hands[pose.draw].begun === undefined;
     const tip = pose.draw && !waits && this.body.bone(pose.draw + "IndexDistal");

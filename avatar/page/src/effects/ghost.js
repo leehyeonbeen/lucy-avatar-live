@@ -1,4 +1,4 @@
-// Her copy of light: it leaves her, flies about and works by itself.
+// Her copy of light.
 import * as THREE from "three";
 import { PALETTES } from "./palettes.js";
 import { Keys } from "./keys.js";
@@ -6,8 +6,8 @@ import { REST } from "../motions.js";
 import { canvas, position, gain } from "../shared.js";
 
 const V3 = THREE.Vector3, Quat = THREE.Quaternion, WAIST = 1.0;
-const LAG = 0.07, FAR = 0.06; // seconds its limbs are behind; metres at most
-const CLEAR = [0.14, 0.36]; // metres from her at which it begins to show, and shows fully
+const LAG = 0.07, FAR = 0.06; // seconds; metres at most
+const CLEAR = [0.14, 0.36]; // metres from her
 const QUIET = { look: [0, 0], faceDown: 0, talk: 0, voice: 0, fixed: {}, mouth: {} };
 
 export class Ghost {
@@ -22,7 +22,6 @@ export class Ghost {
     own.forEach((mesh, i) => {
       const from = [shared[i].material].flat()[0], look = { map: from.map || null, color: from.color || "#ffffff", alphaTest: from.alphaTest || 0.02, side: from.side, transparent: true };
       mesh.geometry.dispose(); mesh.geometry = shared[i].geometry; mesh.material = this.glass(new THREE.MeshBasicMaterial({ ...look, depthWrite: false, toneMapped: false })); mesh.renderOrder = 9;
-      // Depth only, so that only her outer side is seen.
       const front = mesh.clone(); front.material = this.glass(new THREE.MeshBasicMaterial({ ...look, colorWrite: false }), true); front.renderOrder = 8;
       if (mesh.isSkinnedMesh) front.bind(mesh.skeleton, mesh.bindMatrix);
       if (mesh.morphTargetInfluences) front.morphTargetInfluences = mesh.morphTargetInfluences;
@@ -35,7 +34,7 @@ export class Ghost {
     this.stream.frustumCulled = false; this.stream.renderOrder = 10; this.stream.visible = false; scene.add(this.stream);
   }
 
-  // front: only hides what is behind it, and nothing once nearly gone, or it is cut out of the screens.
+  // front: hides what is behind it.
   glass(material, front = false) {
     material.customProgramCacheKey = () => "glass" + front;
     material.onBeforeCompile = (shader) => {
@@ -48,9 +47,9 @@ export class Ghost {
       shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vEye; varying float vTall; uniform vec3 g_main, g_hot, g_deep; uniform float g_time, g_level, g_own, g_heat;")
         .replace("#include <opaque_fragment>", `#include <opaque_fragment>
           ${front ? "if (g_level < 0.14) discard;" : ""}
-          float light = dot(outgoingLight, vec3(0.3, 0.59, 0.11)), edge = pow(clamp(1.0 - abs(dot(normalize(cross(dFdx(vEye), dFdy(vEye))), normalize(vEye))), 0.0, 1.0), 1.7); // models may come without normals
+          float light = dot(outgoingLight, vec3(0.3, 0.59, 0.11)), edge = pow(clamp(1.0 - abs(dot(normalize(cross(dFdx(vEye), dFdy(vEye))), normalize(vEye))), 0.0, 1.0), 1.7);
           vec3 tone = mix(g_deep, g_main, smoothstep(0.0, 0.45, light)); tone = mix(tone, g_hot, smoothstep(0.4, 0.95, light) * g_heat) + g_main * edge * 0.55;
-          tone = mix(tone, outgoingLight * (0.75 + g_main * 0.45), g_own); // some of her own colours stay
+          tone = mix(tone, outgoingLight * (0.75 + g_main * 0.45), g_own);
           float lines = 0.9 + 0.1 * sin(gl_FragCoord.y * 1.05 - g_time * 9.0), foot = smoothstep(0.0, 0.62, vTall);
           gl_FragColor = vec4(tone * lines, clamp(0.8 + 0.2 * edge, 0.0, 1.0) * foot * g_level * diffuseColor.a);`);
     };
@@ -58,7 +57,6 @@ export class Ghost {
   }
 
   update(dt, time, pose, { body: real }) {
-    // Cut short, it flies home first.
     const home = !pose.ghost && this.last && this.at.length() > 0.16, g = pose.ghost || (home ? { ...this.last, at: [0, 0.03, -0.12], size: 1, fly: 1, left: this.last.right, face: { blink: 1 } } : null), group = this.group;
     if (pose.ghost) this.last = pose.ghost; else if (!home) this.last = null;
     this.level += ((g ? g.level ?? 0.9 : 0) - this.level) * gain(dt, g ? 3.5 : 5);
@@ -66,12 +64,11 @@ export class Ghost {
     if (!group.visible) { this.out = false; this.at.set(0, 0, 0); this.speed.set(0, 0, 0); this.goal.set(0, 0, 0); this.size = this.tall = 1; this.yaw = 0; this.keys.update(dt, time, {}, null, { on: false }); return; }
     if (!this.out) for (let n = 0; n < 8; n++) this.body.update({ ...pose, wire: 0, heart: 0 }, 0.12, time, QUIET);
     this.out = true;
-    const act = { ...REST, ...(g || {}) }, [x, y, z] = g?.at || [0, 0, 0], w = 2 * Math.PI * (g?.fly || 0.55), steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps; // the goal eases too
+    const act = { ...REST, ...(g || {}) }, [x, y, z] = g?.at || [0, 0, 0], w = 2 * Math.PI * (g?.fly || 0.55), steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps;
     for (let n = 0; n < steps; n++) { this.goal.lerp(new V3(x, y, z), gain(h, w * 1.3)); this.speed.addScaledVector(this.goal.clone().sub(this.at), w * w * h).multiplyScalar(Math.exp(-2 * 0.85 * w * h)); this.at.addScaledVector(this.speed, h); }
     this.tall += ((g?.size ?? 1) - this.tall) * gain(dt, 4); this.size += (this.tall - this.size) * gain(dt, 4); this.yaw += ((g?.yaw || 0) + this.speed.x * 0.45 - this.yaw) * gain(dt, 6);
     const pace = this.speed.length(); this.rush += (Math.max(0, pace - 0.25) - this.rush) * gain(dt, 8);
 
-    // Posed in the middle, then put where it flies: her hair follows.
     group.position.set(0, 0, 0); group.quaternion.identity(); group.scale.setScalar(1); group.updateMatrixWorld(true);
     const late = this.speed.clone().multiplyScalar(-LAG).clampLength(0, FAR);
     for (const [side, out] of [["left", 1], ["right", -1]]) {
@@ -84,7 +81,6 @@ export class Ghost {
     group.position.copy(this.at).add(waist.clone().multiplyScalar(this.size)).sub(waist.applyQuaternion(turn).multiplyScalar(this.size)); group.updateMatrixWorld(true);
     this.vrm.update(dt);
 
-    // Seen only once clear of her, or it looks caught in her back.
     if (pose.ghost) this.deep = !!pose.deep;
     const c = home ? this.tint : (this.tint = this.deep ? PALETTES.dive : this.screens.colours), light = this.light, seen = this.level * THREE.MathUtils.smoothstep(this.at.length(), CLEAR[0], CLEAR[1]);
     light.own.value = this.deep ? 0.1 : 0.42; light.heat.value = this.deep ? 0.3 : 0.75;

@@ -1,13 +1,13 @@
-// A keyboard of light; a key lights up when a finger over it goes down.
+// A keyboard of light.
 import * as THREE from "three";
 import { canvas, position, gain } from "../shared.js";
 
 const V3 = THREE.Vector3, Quat = THREE.Quaternion;
-// Metres, radians. It lies UNDER her finger tips.
-const WIDE = 0.34, DEEP = 0.15, SLOPE = 0.3, UNDER = 0.009, BEFORE = 0.012, TIP = 0.9; // TIP: in lengths of the part before it
-const ROWS = [13, 12, 11, 10]; // keys in each row
-const FINGERS = ["Index", "Middle", "Ring", "Little"], DOWN = 0.55, NEAR = 0.03; // strikes when so far down (0 to 1) and so near, metres
-const WIDTH = 660, HEIGHT = 210, GAP = 6, TALL = (HEIGHT - 16 - GAP * 4) / 5; // points
+// Metres, radians. Under her finger tips.
+const WIDE = 0.34, DEEP = 0.15, SLOPE = 0.3, UNDER = 0.009, BEFORE = 0.012, TIP = 0.9;
+const ROWS = [13, 12, 11, 10];
+const FINGERS = ["Index", "Middle", "Ring", "Little"], DOWN = 0.55, NEAR = 0.03;
+const WIDTH = 660, HEIGHT = 210, GAP = 6, TALL = (HEIGHT - 16 - GAP * 4) / 5;
 const KEYS = ROWS.flatMap((count, row) => { const wide = (WIDTH - 16 - GAP * (count - 1)) / count; return [...Array(count).keys()].map((k) => [8 + k * (wide + GAP), 8 + row * (TALL + GAP), wide]); });
 { const y = 8 + 4 * (TALL + GAP), side = (WIDTH - 16 - GAP * 6 - 250) / 6; for (let k = 0; k < 7; k++) KEYS.push([8 + (k < 3 ? k : k - 1) * (side + GAP) + (k > 3 ? 250 + GAP : 0), y, k === 3 ? 250 : side]); }
 
@@ -26,7 +26,6 @@ export class Keys {
     g.globalAlpha = 1; this.map.needsUpdate = true;
   }
 
-  // copy: whether it is there, its colours and its matrix
   update(dt, time, pose, camera, copy) {
     if (copy && !copy.on) { this.level = 0; this.mesh.visible = false; return; }
     const typing = !!(pose.left?.typing || pose.right?.typing), on = copy ? copy.on && typing : !!pose.holo && !pose.deep && typing;

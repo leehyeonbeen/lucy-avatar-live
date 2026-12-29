@@ -37,31 +37,28 @@ import { Wire } from "./effects/wire.js";
 import { HAND, ALARMS, ASIDES, AWAY, BACK, CHECK, ENOUGH, FULL, FULL_FRONT, FULL_LOW, JACK_IN, MENU, PAUSE, REACTIONS, REST, RISE, STATES, TOUCH, WAITING, WORN, canFlip, flip } from "./motions.js";
 import { facing, position, gain } from "./shared.js";
 
-const MARGIN = 0.035; // empty part of her box above her hair and below her boots
+const MARGIN = 0.035; // parts of her box above and below her
 const PAD = { top: 0.22, bottom: 0.03 }; // as in Overlay.swift
 const CAMERA_HEIGHT = 1.2; // metres
-const HEAD_AT = 1.515; // metres; every character is brought to this height of its head bone
-const FACE_DOWN = 0.06; // radians, to the camera below her eyes
-const SETTLE = 1.6; // seconds between thinking and work
-// Seconds a motion gets before she leaves it for another state; a shorter one is played to its end.
+const HEAD_AT = 1.515; // metres
+const FACE_DOWN = 0.06; // radians
+const SETTLE = 1.6; // seconds
+// Seconds a motion gets before another state.
 const STAY = 6;
-const QUIET = 1.5; // seconds without her voice before her hands rest; between two sentences it is silent for 0.6
-const LAG = 2.5; // seconds she may be behind the session
-const BUSY = { speaking: 1 }; // a touch does not take her hands off this
+const QUIET = 1.5; // seconds
+const LAG = 2.5; // seconds
+const BUSY = { speaking: 1 };
 const WHOLE = { alarm: 1, "jack in": 1 };
 const TENDER = { chest: 1, belly: 1, hips: 1 };
-const FITTING = 0.5; // how often a motion of that kind of work is chosen over a general one
-// Kinds of work with a picture of their own. Often over in a second, so she owes it for KEEP seconds.
+// Work with a picture of its own, owed for KEEP seconds, as most of it is over in one.
 const OWN = { web: 1, read: 1, edit: 1, agent: 1 }, KEEP = 8;
-const LONG = 15, REST_TIME = 120; // seconds a command takes before she gets bored, and until she may be again
-const FRESH = 300; // seconds until a motion is as likely as before
-const HARD = 480, WORN_AGAIN = 1500; // seconds of work until she is worn out, and until she may be again
-const AWAY_FOR = 300; // seconds without the mouse
-const ASIDE = [70, 160]; // seconds between two small asides
-const RARE = 100, SCENE = 0.4; // seconds between the great scenes; how often one comes after that
+const LONG = 15, REST_TIME = 120; // seconds of a command until she is bored; until she may be again
+const HARD = 480, WORN_AGAIN = 1500; // the same for being worn out
+const AWAY_FOR = 300; // seconds
+const ASIDE = [70, 160]; // seconds
 
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-// pixels: per point of the window. shadows: 0 for none; finer than 1024 looks no different. rate: pictures a second, which is what costs.
+// rate: pictures a second
 const QUALITY = { low: { pixels: 1, shadows: 0, lamps: false, rate: 20 }, medium: { pixels: 1.5, shadows: 1024, lamps: true, rate: 30 }, best: { pixels: 3, shadows: 1024, lamps: true, rate: 60 } };
 let frames = window.FRAMES || 0; // 0: as the quality has it; -1: Auto
 let quality = { ...(QUALITY[window.QUALITY] || QUALITY.medium), ...(frames && { rate: frames }) };
@@ -75,25 +72,25 @@ const post = (message) => window.webkit?.messageHandlers?.avatar?.postMessage(me
 let vrm = null, body = null, ghost = null, machine = null, paint = null, screens = null, eyes = null, cable = null, smoke = null, bubble = null, caption = null, hit = null, extras = [], tall = 1.72, last = 0, closeUp = false;
 let orbit = 0, orbitGoal = 0; // radians
 let state = "standby", wanted = "standby", since = 0, talk = 0, quietFor = 9;
-let kind = "", busy = 0, begun = 0, until = 0, lastRare = -30, nextAside = 60; // kind: what the tool at work does; busy: when it began
-let lastBored = -99, wantedSince = 0, rests = false, span = 1; // wantedSince: when the session last changed; span: how long this pastime takes
-let asked = false; // chosen from the menu
-let bored = false, finish = null; // finish: what she still does when the wait is over
-let motion = null, seen = {}, tempo = 1, key = 0, left = 0, forced = null, forcedOther = false; // seen: when each was last begun; tempo: how briskly she does this one
-let reaction = null, clicks = [], plugged = false; // plugged: the cable is in her neck
-const SOON = 300; // seconds in which she does not plug in again
+let kind = "", busy = 0, begun = 0, until = 0, nextAside = 60; // kind: what the tool does; busy: when it began
+let lastBored = -99, wantedSince = 0, rests = false, span = 1;
+let asked = false;
+let bored = false, finish = null; // finish: what she still does after a wait
+let motion = null, tempo = 1, key = 0, left = 0, forced = null, forcedOther = false;
+let reaction = null, clicks = [], plugged = false;
+const SOON = 300; // seconds
 let cableIn = -999;
-const UNPLUG = 4; // seconds of rest after which the cable goes
-let owed = -99, owedKind = "", shownUntil = 0, hurry = false; // owed: when a kind of work of OWN came; shownUntil: its motion has its time; hurry: she turns to thinking at once
+const UNPLUG = 4; // seconds
+let owed = -99, owedKind = "", shownUntil = 0, hurry = false; // owed: when work of OWN came; shownUntil: its motion has its time
 const cursor = { x: 0, y: 0, near: false, at: null, solid: null };
 const lips = { level: 0, wide: 0, round: 0, at: -9, now: 0, w: 0, r: 0 };
-let skipped = 0; // seconds simulate() ran ahead
+let skipped = 0;
 const clock = () => performance.now() / 1000 + skipped;
-let hardSince = 0, lastWorn = -WORN_AGAIN, worn = false, broken = false; // hardSince: when she last began to work; broken: something failed and is not put right yet
-let jolt = 0; // seconds her picture is still torn
+let hardSince = 0, lastWorn = -WORN_AGAIN, worn = false, broken = false; // broken: a failure not put right yet
+let jolt = 0;
 const mouse = { x: 0, y: 0, at: 0, turns: [], way: 0, from: 0, next: 0 };
-let lipsAt = null; // see smile()
-const fixed = {}; // held by set()
+let lipsAt = null;
+const fixed = {};
 
 function decode(text) {
   const raw = atob(text), bytes = new Uint8Array(raw.length);
@@ -101,7 +98,7 @@ function decode(text) {
   return bytes.buffer;
 }
 
-// Skin under clothes comes through them where she bends far; a character's settings name what is drawn in.
+// Skin comes through clothes where she bends far.
 function tuck(scene, [names, by] = []) {
   if (!names) return;
   const rule = new RegExp(names), parts = [];
@@ -167,7 +164,7 @@ function aimCamera() {
   camera.position.set(Math.sin(orbit) * distance, CAMERA_HEIGHT, Math.cos(orbit) * distance);
   camera.lookAt(0, tall / 2 + (box * (PAD.top - PAD.bottom)) / 2, 0);
   camera.updateProjectionMatrix();
-  camera.updateMatrixWorld(); // a frame late, light and shadow lag behind when she is turned
+  camera.updateMatrixWorld(); // or light and shadow lag a picture behind
 }
 
 function resize() {
@@ -175,20 +172,19 @@ function resize() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
   aimCamera();
-  if (last) renderer.render(scene, camera); // a new size empties the picture
+  if (last) renderer.render(scene, camera);
 }
 
-// "skip" leaves motions out, "weight" makes them more or less likely
 const likely = (m) => character.motions?.weight?.[m.name] ?? 1;
-// A show, for filming: the motions of "show" in character.json in order, with nothing that comes by chance.
+// For filming: the motions of "show" in character.json, in order.
 let order = null;
 let show_ = null;
 const dice = Math.random;
 const between = (hold) => (Array.isArray(hold) ? hold[0] + (show_ ? 0.5 : Math.random()) * (hold[1] - hold[0]) : hold);
 
-// What she has just done comes back only slowly.
-function pick(list) {
-  const time = clock(), worth = list.map((m) => likely(m) * (0.02 + Math.min(1, (time - (seen[m.name] ?? -FRESH)) / FRESH) ** 2));
+// Each is as likely as the others, but none comes twice in a row.
+function pick(all) {
+  const others = all.filter((m) => m.name !== motion?.name), list = others.length ? others : all, worth = list.map(likely);
   let at = Math.random() * worth.reduce((sum, w) => sum + w, 0);
   return list[Math.max(0, worth.findIndex((w) => (at -= w) <= 0))];
 }
@@ -196,29 +192,29 @@ function pick(list) {
 function choose() {
   if (forced && !bored) return begin(forced, state === "coding" && WAITING.includes(forced), forcedOther);
   if (show_ && order?.[state]?.length) {
-    const due = state === "coding" && clock() - owed < KEEP && STATES.coding.find((m) => m.for?.includes(owedKind) && !m.rare && m.name !== motion?.name);
+    const due = state === "coding" && clock() - owed < KEEP && STATES.coding.find((m) => m.for?.includes(owedKind) && m.name !== motion?.name);
     if (due) owed = -99;
     const list = order[state], name = due ? due.name : list[show_[state]++ % list.length], next = [...STATES[state], ...WAITING].find((m) => m.name === name) || STATES[state][0];
     begin(next); tempo = 1; left = between(motion.keys[0].hold); bored = false; worn = false;
     return;
   }
-  const time = clock(), all = STATES[state], usable = all.filter((m) => m !== WORN && !character.motions?.skip?.includes(m.name) && !(m.rare && time - lastRare < RARE) && !(m.later && time - since < 3)); // worn out comes only after long work
+  const time = clock(), all = STATES[state], usable = all.filter((m) => m !== WORN && !character.motions?.skip?.includes(m.name) && !(m.later && time - since < 3));
   if (worn && state === "standby") { worn = false; return begin(WORN); }
   let list = usable, must = false;
   if (state === "coding") {
-    const due = time - owed < KEEP ? owedKind : "", fits = usable.filter((m) => m.for?.includes(due || kind) && m.name !== motion?.name && !(due && m.rare)); // not the same again at once
+    const due = time - owed < KEEP ? owedKind : "", fits = usable.filter((m) => m.for?.includes(due || kind) && m.name !== motion?.name);
     must = !!due && fits.length > 0 && !bored; owed = bored ? owed : -99;
-    list = fits.length && (must || Math.random() < FITTING) ? fits : usable.filter((m) => !m.for);
+    // The first motion of a tool shows what it does.
+    list = fits.length && (must || begun < busy) ? fits : usable.filter((m) => !m.for || m.for.includes(kind));
   }
-  if (bored) { bored = false; finish = ending({ ...REST, ...motion.keys[motion.keys.length - 1] }); left = finish[0].hold; lastBored = time; return; } // one pastime is enough
+  if (bored) { bored = false; finish = ending({ ...REST, ...motion.keys[motion.keys.length - 1] }); left = finish[0].hold; lastBored = time; return; }
   const waits = dull(time) && !must;
-  const scenes = list.concat(usable).filter((m) => m.rare); if (scenes.length && !must && Math.random() < SCENE) list = scenes; else list = list.filter((m) => !m.rare);
   if (waits) list = WAITING;
   if (state === "standby") { const turn = list.filter((m) => !!m.quiet === !motion?.quiet); if (turn.length) list = turn; }
   begin(pick(list), waits, Math.random() < 0.5);
   if (must) shownUntil = begun + Math.min(span, STAY);
-  if (time > nextAside && time - since > 3 && !waits && !motion.rare && !reaction && (state === "thinking" || state === "coding")) {
-    const small = pick(ASIDES); seen[small.name] = time; nextAside = time + between(ASIDE); play("aside", Math.random() < 0.5 && canFlip(small) ? small.keys.map(flip) : small.keys);
+  if (time > nextAside && time - since > 3 && !waits && !motion.whole && !reaction && (state === "thinking" || state === "coding")) {
+    const small = pick(ASIDES); nextAside = time + between(ASIDE); play("aside", Math.random() < 0.5 && canFlip(small) ? small.keys.map(flip) : small.keys);
   }
 }
 
@@ -226,9 +222,9 @@ const dull = (time) => state === "coding" && wanted === "coding" && time - busy 
 
 function begin(next, waits = false, other = false) {
   const own = next.keys, keys = other && canFlip(next) ? own.map(flip) : own;
-  if (!waits) screens?.recast(!!show_); // not for a wait: her screens stay as they are
+  if (!waits) screens?.recast(!!show_);
   until = 0; asked = false; motion = { ...next, keys: waits ? [...(bored ? [] : AWAY[Math.floor(Math.random() * AWAY.length)].map((k) => (other ? flip(k) : k))), ...(Math.random() < 0.65 && !forced ? [other ? CHECK : flip(CHECK)] : []), ...keys] : keys }; bored = waits; tempo = forced ? 1 : 0.92 + Math.random() * 0.2;
-  seen[next.name] = clock(); span = motion.keys.reduce((sum, k) => sum + (Array.isArray(k.hold) ? (k.hold[0] + k.hold[1]) / 2 : k.hold), 0) / tempo; key = 0; left = between(motion.keys[0].hold) / tempo; begun = clock(); if (next.rare) lastRare = begun;
+  span = motion.keys.reduce((sum, k) => sum + (Array.isArray(k.hold) ? (k.hold[0] + k.hold[1]) / 2 : k.hold), 0) / tempo; key = 0; left = between(motion.keys[0].hold) / tempo; begun = clock();
 }
 
 function enter() {
@@ -237,16 +233,15 @@ function enter() {
 }
 
 function ending(now) {
-  // Mirrored if she threw her screens with the other hand.
   const turn = (v) => v && [v[0], -v[1], -v[2]], way = (k) => (screens.side < 0 ? { ...k, ...(k.turn && { turn: turn(k.turn) }), ...(k.spine && { spine: turn(k.spine) }), ...(k.head && { head: turn(k.head) }), ...(k.look && { look: [-k.look[0], k.look[1]] }), ...(k.left && k.right ? { left: k.right, right: k.left } : {}) } : k);
   const low = now.hips[1] < -0.3, rise = { ...RISE, leftFoot: now.leftFoot.map((v) => v * 0.5), rightFoot: now.rightFoot.map((v) => v * 0.5) }, back = BACK.map(way);
-  const keys = wanted === "thinking" ? [low ? rise : { ...back[2], hold: 0.7 }] // the next thought does not wait
+  const keys = wanted === "thinking" ? [low ? rise : { ...back[2], hold: 0.7 }]
     : now.front ? [FULL_FRONT] : [{ ...now, ...(low ? FULL_LOW : way(FULL)) }, ...(low ? [rise] : []), ...(wanted === "standby" ? [] : back)];
   return [...keys, { ...keys[keys.length - 1], hold: 0.3, close: 1 }].map((k) => ({ ...REST, ...k, holo: "wait", done: 1 }));
 }
 
 function statePose(dt, time) {
-  const voice = wanted === "speaking" || wanted === "listening" || hurry; // is not kept waiting
+  const voice = wanted === "speaking" || wanted === "listening" || hurry;
   if (bored && !finish && !asked && (wanted !== state || until)) { bored = false; lastBored = time; if (!voice) { finish = ending({ ...REST, ...motion.keys[key] }); left = finish[0].hold; } }
   if (finish && voice) { finish = null; motion = null; }
   if (finish) {
@@ -258,11 +253,10 @@ function statePose(dt, time) {
   const goal = wanted === "thinking" && !hurry && (time - owed < KEEP || time < shownUntil) ? "coding" : wanted, asks = goal === wanted ? wantedSince : owed;
   if (goal !== state && !asked) {
     const swap = goal !== "standby" && goal !== "listening" && goal !== "speaking" && state !== "standby" && state !== "listening" && !hurry;
-    if (!swap || (time - since > SETTLE && (!motion || time - asks > LAG || time >= begun + Math.min(span, STAY)) && !motion?.rare)) { state = goal; since = time; motion = null; if (state === "speaking") quietFor = 0; enter(); }
+    if (!swap || (time - since > SETTLE && (!motion || time - asks > LAG || time >= begun + Math.min(span, STAY)) && !motion?.whole)) { state = goal; since = time; motion = null; if (state === "speaking") quietFor = 0; enter(); }
   }
-  // Bored, she ends this motion first: cut short, her copy was still out.
+  // Cut short, her copy would still be out.
   if (!motion || (until && time >= until)) choose();
-  // What she was about to do waits, or it goes on unseen and is half over.
   if (reaction?.name === "jack in" || reaction?.name === "aside") { if (shownUntil > time) shownUntil += dt; return { ...REST, ...motion.keys[key], ...(key ? {} : { ghost: undefined }) }; }
   left -= dt;
   if (left <= 0) { key++; if (key < motion.keys.length) left = between(motion.keys[key].hold) / tempo; else choose(); }
@@ -274,7 +268,6 @@ function statePose(dt, time) {
   return { ...REST, ...held, ...now, speed: (now.speed || 1) * tempo };
 }
 
-// While she works or speaks only her face, head and back take part.
 function reactionPose(pose, dt) {
   if (!reaction) return pose;
   reaction.left -= dt;
@@ -302,7 +295,7 @@ function update(dt, time) {
   const next = statePose(dt, time);
   if (plugged) cableIn = time;
   if (character.cable && !plugged && !reaction && (state === "coding" || next.plug) && next.plug !== "out") {
-    if (time - cableIn < SOON && !next.plug) plugged = true; // in a moment ago: without the whole motion
+    if (time - cableIn < SOON && !next.plug) plugged = true;
     else plugIn();
   }
   const pose = reactionPose(next, dt);
@@ -311,7 +304,6 @@ function update(dt, time) {
   const m = lips.now, open = Math.max(0, 1 - lips.w - lips.r);
   const around = Math.atan2(Math.sin(orbit), Math.cos(orbit)), seen = Math.max(0, Math.cos(around * 0.75));
   const wander = [Math.sin(time * 0.43) * 0.1 + Math.sin(time * 0.91 + 1) * 0.05, Math.sin(time * 0.37) * 0.04];
-  // Turned a little she keeps looking at the viewer; talking she faces them, not the pointer.
   const free = cursor.near ? [cursor.x * 0.75 * Math.cos(around), cursor.y * 0.55] : wander, look = free.map((v, i) => v + (wander[i] - v) * talk * 0.9);
   const chews = pose.chew ? Math.max(0, Math.sin(time * 7.5)) * (0.6 + 0.4 * Math.sin(time * 1.1)) : 0;
   jolt -= dt; if (pose.glitch && !torn) jolt = 0.34; torn = !!pose.glitch;
@@ -333,7 +325,7 @@ function update(dt, time) {
 }
 
 let deepLit = 0, deepSeen = 0;
-// Only the first four are used (finish.js): what matters most comes first.
+// finish.js uses only the first four.
 function lamps(pose, time) {
   const list = [], at = (name, x = 0, y = 0, z = 0) => position(body.bone(name)).add(new THREE.Vector3(x, y, z)), light = (place, colour, power, reach) => list.push([place, new THREE.Color(colour).multiplyScalar(power), reach]);
   for (const [out, hand] of [[pose.wire, pose.mirror ? "left" : "right"], [pose.wire2, pose.mirror ? "right" : "left"]]) if (out) light(at(hand + "Hand", 0, 0, 0.1), "#ff8a1f", 0.75 * out, 0.75);
@@ -351,7 +343,6 @@ function lamps(pose, time) {
   return list;
 }
 
-// The window lets clicks through where nothing of her is drawn.
 function feel() {
   if (!cursor.at) return;
   const [x, y] = cursor.at, gl = renderer.getContext(), size = 7, pixels = new Uint8Array(size * size * 4);
@@ -364,13 +355,13 @@ function feel() {
   cursor.at = null;
 }
 
-// Auto (-1): 60 pictures a second, 120 while she moves fast. Nothing between: on a 120 Hz screen 90 is uneven.
+// Auto: 60 or 120, as 90 is uneven on a 120 Hz screen.
 const CALM = 60, QUICK = 120, BRISK = 150, HOLDS = 0.3; // BRISK: points of the screen a second; HOLDS: seconds
 const places = new WeakMap(), spot = new THREE.Vector3(), seenBy = new THREE.Matrix4();
 let quickUntil = 0;
 const rate = (now) => (quality.rate > 0 ? quality.rate : now < quickUntil ? QUICK : CALM);
 
-// How fast the point in `spot` moves on the screen. Only what goes on the same way counts: screens that jump and flicker look no smoother at 120.
+// Speed of `spot` on the screen. What flickers to and fro does not count.
 function pace(thing, n, dt, now) {
   spot.applyMatrix4(seenBy);
   const x = (spot.x / 2) * window.innerWidth, y = (spot.y / 2) * window.innerHeight, points = places.get(thing) || places.set(thing, []).get(thing), was = points[n];
@@ -394,7 +385,7 @@ function watchSpeed(dt, now) {
 let due = 0;
 function pump(force) {
   const now = clock();
-  // Counted on from picture to picture, or 90 a second become all of the screen's 120.
+  // Counted on, or 90 a second become 120.
   if (!whole || ((away || now < due - 0.004) && !force)) return;
   due = Math.max(due, now - 2 / rate(now)) + 1 / rate(now);
   const dt = Math.min(0.05, now - last);
@@ -408,8 +399,8 @@ function pump(force) {
 }
 
 let torn = false;
-let away = false; // nothing is worked out or drawn
-let whole = false; // all of her is made; drawn before, she stays half made if the rest fails
+let away = false;
+let whole = false; // or she stays half made if the rest fails
 function draw(time) {
   paint.shade(renderer, scene, camera);
   if (jolt <= 0) return renderer.render(scene, camera);
@@ -422,7 +413,7 @@ function draw(time) {
   renderer.setScissorTest(false);
 }
 
-let screenAsked = 0; // ms
+let screenAsked = 0;
 function frame() { screenAsked = performance.now(); pump(); requestAnimationFrame(frame); }
 
 const asides = { until: 0, after: ["standby", ""], lips: false };
@@ -432,10 +423,8 @@ function talkTo(name, seconds) {
   asides.after = after;
 }
 
-// what: the kind of work, for "coding"
 function show(name, what = "") {
   if (!STATES[name]) return;
-  // She does not plug in for writing an answer; once the cable is in, it is typed like the rest.
   if (name === "coding" && what === "write" && !plugged && !show_) { name = "thinking"; what = ""; }
   asides.after = [name, what]; if (asides.until > clock() && name !== "speaking" && name !== "listening") return;
   asides.until = 0;
@@ -451,7 +440,7 @@ function show(name, what = "") {
   if (name === "coding" && OWN[what] && !(state === "coding" && motion?.for?.includes(what))) { owed = now; owedKind = what; }
   if (name !== "coding" || what === kind) return;
   kind = what;
-  if (state === "coding" && motion && !motion.rare && !asked) until = Math.max(clock(), begun + Math.min(span, STAY));
+  if (state === "coding" && motion && !motion.whole && !asked) until = Math.max(clock(), begun + Math.min(span, STAY));
 }
 
 function play(name, keys, side = 1) { reaction = { name, keys, key: 0, left: between(keys[0].hold), side }; }
@@ -471,9 +460,7 @@ function follow(x, y, near, px, py) {
   if (mouse.turns.length >= 5 && near && free && now > mouse.next) { mouse.turns = []; mouse.next = now + 25; react("chase", x < 0 ? -1 : 1); }
 }
 
-// Another error meanwhile does not start over.
 let alarms = 0;
-// In the deep dive a touch or an error only makes her body flinch; the copy hurries home.
 function roused() {
   if (motion?.name !== "deep dive" || !motion.keys[key]) return false;
   const back = motion.keys.findIndex((k, i) => k.ghost && !motion.keys[i + 1]?.ghost);
@@ -493,7 +480,6 @@ function alarm() {
   play("alarm", ALARMS[alarms++ % ALARMS.length]);
 }
 
-// Played to its end in any state, unless she has to listen or speak.
 function ask(name) {
   const [from, what, n] = name.split("/");
   if (from === "reactions") return react(what, 1);
@@ -505,7 +491,6 @@ function ask(name) {
   reaction = finish = null; begin(found, bored && WAITING.some((m) => m.name === what)); asked = true;
 }
 
-// The part nearest to a point, measured against its own size in metres.
 const PARTS = [["hair", "head", 0.09, [0, 0.12, 0]], ["face", "head", 0.075, [0, 0.015, 0.05]], ["chest", "chest", 0.1, [0, 0.04, 0.05]], ["belly", "spine", 0.085, [0, 0, 0.05]], ["hips", "hips", 0.09, [0, -0.01, 0.05]],
   ...["left", "right"].flatMap((s) => [["shoulder", s + "UpperArm", 0.075, [0, 0, 0]], ["arm", s + "UpperArm", 0.055, , s + "LowerArm"], ["arm", s + "LowerArm", 0.045, , s + "Hand"], ["hand", s + "Hand", 0.05, , s + "MiddleProximal"], ["thigh", s + "UpperLeg", 0.08, , s + "LowerLeg"], ["leg", s + "LowerLeg", 0.065, , s + "Foot"], ["foot", s + "Foot", 0.07, [0, -0.04, 0.05]]])];
 function touched(x, y) {
@@ -523,10 +508,9 @@ function touched(x, y) {
   return [behind && /chest|belly/.test(best[0]) ? "back" : best[0], where, eye.clone().addScaledVector(way, (spotAt || spot("chest")).distanceTo(eye) - 0.14), behind];
 }
 
-// Each part of her gets used to touches by itself; many at once bring the monowire.
-const AGAIN = 10, TIRED = 25, past = []; // seconds; past: her last reactions
-const SAYS = 0.3, DISTURBED = 0.25, said = []; // how often she speaks; how much of that, at work, is about the work
-const known = {}; let spent = -99; // known: touches each part still has in mind; spent: when her patience was last out
+const AGAIN = 10, TIRED = 25, past = []; // seconds
+const SAYS = 0.3, DISTURBED = 0.25, said = [];
+const known = {}; let spent = -99; // known: touches each part has in mind; spent: when her patience was last out
 function remark(name) {
   const at = { standby: "", thinking: "thinking", coding: "working" }[wanted]; if (at === undefined || show_ || Math.random() >= SAYS) return;
   const list = (character.says?.[at && Math.random() < DISTURBED ? at : name] || []).filter(([english]) => !said.includes(english)); if (!list.length) return;
@@ -535,7 +519,6 @@ function remark(name) {
 
 function click(x, y) {
   const now = clock(), last = clicks[clicks.length - 1]; let [part, side, at, behind] = touched(x, y);
-  // Her own hand lies there by now: what is meant is under it.
   if (last && reaction && now - last.at < AGAIN && /^(hand|arm|shoulder)$/.test(part) && last.part !== "hand" && Math.hypot((x - last.x) * camera.aspect, y - last.y) < 0.06) ({ part, side } = last);
   clicks = clicks.filter((c) => now - c.at < AGAIN).concat({ at: now, part, side, x, y });
   const was = known[part], habit = was ? was.n * Math.exp((was.at - now) / TIRED) : 0, first = TENDER[part] && habit < 0.3, start = first ? 1 : 1 / (1 + 0.6 * habit); known[part] = { n: habit + 1, at: now }; hit.show(at, part === "hair" ? 1 : 0.55);
@@ -547,14 +530,14 @@ function click(x, y) {
   const weigh = (a) => (a.still ? 0.4 + 0.6 * habit : 1); let dice = Math.random() * list.reduce((sum, a) => sum + weigh(a), 0);
   const next = list.find((a) => (dice -= weigh(a)) < 0) || list[list.length - 1], out = many || next.last; past.push(next.name); if (past.length > 3) past.shift();
   body.shove(part, side, behind, next.still ? 0.12 : start);
-  lastBored = Math.max(lastBored, now - REST_TIME + 20); // back to work, not to a pastime
+  lastBored = Math.max(lastBored, now - REST_TIME + 20);
   if (out) { const before = spent; spent = now; clicks = []; if (now - before < 30) { remark("sulk"); return react("sulk", 1); } }
   remark(next.name);
   const eased = next.keys.map((k, i) => (i || !k.blush ? k : { ...k, blush: k.blush * start, face: { surprised: start, oh: 0.5 * start }, shrug: k.shrug.map((v) => v * start), speed: 1 + ((k.speed || 1) - 1) * (0.4 + 0.6 * start) }));
   play(out ? "enough" : part, side < 0 && !next.one ? eased.map(flip) : eased);
 }
 
-// Close-up: middle and height, in metres.
+// metres
 function view(x, y, height, angle = 0) {
   closeUp = true; camera.fov = 18;
   const distance = height / 2 / Math.tan(THREE.MathUtils.degToRad(9));
@@ -565,29 +548,27 @@ function view(x, y, height, angle = 0) {
 window.avatar = {
   show_: (on = !show_, lists = character.show) => {
     order = lists;
-    // Other dice fall the same every run too.
     if (on) { let seed = 20261228; Math.random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; } else Math.random = dice;
     if (on && !show_) cableIn = -999;
     show_ = on ? { standby: 0, thinking: 0, coding: 0, speaking: 0, listening: 0 } : null; forced = null; motion = null; nextAside = clock() + (on ? 1e9 : between(ASIDE)); return !!show_; },
-  // For when the screen does not ask; a second asker makes the pictures uneven.
+  // For when the screen does not ask.
   pump: (force) => { if (force || performance.now() - screenAsked > 50) pump(force); },
   show, talkTo, view, click, touched, react, alarm, jackIn: () => { plugged = false; plugIn(); },
   resize: () => { closeUp = false; resize(); },
-  // For checking. high: metres in sight, angle: degrees to the viewer's right
+  // For checking. high: metres, angle: degrees
   close: (bone, high, angle = 0, up = 0) => { closeUp = true; const p = position(body.bone(bone)), a = (angle * Math.PI) / 180; p.y += up; camera.fov = 18; const far = high / 2 / Math.tan((9 * Math.PI) / 180); camera.position.set(p.x + Math.sin(a) * far, p.y, p.z + Math.cos(a) * far); camera.lookAt(p); camera.updateMatrixWorld(); camera.updateProjectionMatrix(); },
   carry: (x, y) => body.carried(+x || 0, +y || 0),
   shown: (yes) => { away = !yes; },
   edge: (soft) => paint.edge(soft),
-  quality: (name) => { if (typeof name === "object" && name.rate) frames = name.rate; quality = { ...(typeof name === "object" ? { ...quality, ...name } : QUALITY[name] || quality), ...(frames && { rate: frames }) }; resize(); paint?.detail(quality.shadows); }, // a level, or single settings
+  quality: (name) => { if (typeof name === "object" && name.rate) frames = name.rate; quality = { ...(typeof name === "object" ? { ...quality, ...name } : QUALITY[name] || quality), ...(frames && { rate: frames }) }; resize(); paint?.detail(quality.shadows); },
   caption: (text, silent) => caption.say(String(text || ""), clock(), silent), // silent: without her voice
-  rotate: (turn) => { orbitGoal -= turn * Math.PI; }, // a drag as wide as she is tall is half a turn
-  // wide, round: how close the sound is to "ee" and "oo"
+  rotate: (turn) => { orbitGoal -= turn * Math.PI; },
+  // wide, round: how close to "ee" and "oo"
   lip: (level, wide = 0, round = 0) => { lips.level = Math.max(0, Math.min(1, +level || 0)); lips.wide = +wide || 0; lips.round = +round || 0; lips.at = clock(); },
   gaze: (x, y, near, px, py) => { follow(+x || 0, +y || 0, !!near, px, py); cursor.x = +x || 0; cursor.y = +y || 0; cursor.near = !!near; cursor.at = [px, py]; },
   menu: (name) => (name === "front" ? (orbitGoal = Math.round(orbitGoal / (2 * Math.PI)) * 2 * Math.PI) : ask(name)),
   // For checking, from here on.
   play: (from, name, other = false) => { forcedOther = other; bored = false; forced = name ? [...STATES[from], ...WAITING].find((m) => m.name === name) : null; finish = null; state = wanted = from; motion = null; },
-  // hands may be given by name
   pose: (key) => { forced = { name: "pose", keys: [{ hold: 99, ...key, left: HAND[key.left] || key.left || HAND.hang, right: HAND[key.right] || key.right || HAND.hang }] }; forcedOther = false; finish = null; state = wanted = "standby"; motion = null; },
   set: (name, value) => { fixed[name] = value; },
   simulate: (seconds, voice) => { for (let t = 0; t < seconds; t += 1 / 60) { skipped += 1 / 60; last = clock(); if (voice) { lips.level = Math.max(0, 0.5 + 0.5 * Math.sin(last * 17) * Math.sin(last * 5)); lips.at = last; } update(1 / 60, last); } },
@@ -595,7 +576,7 @@ window.avatar = {
   now: () => ({ state, motion: motion?.name, key, wanted, waits: bored || !!finish, rests, pictures: rate(clock()) }),
   speed: (dt) => watchSpeed(dt, clock()),
   keys: () => motion?.keys.length || 0,
-  // How far the corners of her mouth are above its middle, in parts of its width; about -0.3 is level.
+  // How far the corners of her mouth are up; -0.3 is level.
   smile: () => {
     const head = []; vrm.scene.traverse((o) => { if (o.morphTargetDictionary?.flat !== undefined && !o.userData.noSmile) head.push(o); });
     if (!lipsAt) for (const o of head) {
@@ -611,7 +592,7 @@ window.avatar = {
   rolls: (side) => body.rolls(side),
   pierce: (side) => body.pierce(side),
   shapes: () => screens.shapes(),
-  width: () => { // metres to each side
+  width: () => {
     const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, rows = 90, line = new Uint8Array(w * 4), v = new THREE.Vector3(0, 1, 0).project(camera), u = new THREE.Vector3(1, 1, 0).project(camera), metre = ((u.x - v.x) / 2) * w, mid = ((v.x + 1) / 2) * w; let low = mid, high = mid;
     renderer.render(scene, camera); for (let r = 0; r < rows; r++) { gl.readPixels(0, Math.floor((r + 0.5) * h / rows), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, line); for (let x = 0; x < low; x++) if (line[x * 4 + 3] > 70) { low = x; break; } for (let x = w - 1; x > high; x--) if (line[x * 4 + 3] > 70) { high = x; break; } }
     return [(mid - low) / metre, (high - mid) / metre];
@@ -647,7 +628,6 @@ window.addEventListener("resize", resize);
 load().then(() => {
   const start = location.hash.slice(1);
   if (STATES[start]) state = wanted = start;
-  // Her springs come to rest before she is shown.
   vrm.springBoneManager?.reset();
   for (let i = 0; i < 120; i++) update(1 / 60, i / 60);
   last = clock(); whole = true;

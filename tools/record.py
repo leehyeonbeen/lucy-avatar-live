@@ -1,7 +1,6 @@
-"""Records the avatar for the README: plays scenes in windows of their own and writes them as GIFs into docs/.
+"""Records the README's GIFs into docs/.
 
-Quick test (after ./install.sh --build; needs ffmpeg):
-    uv run --with pillow python tools/record.py think
+Usage (after ./install.sh --build; needs ffmpeg): uv run --with pillow python tools/record.py think
 """
 import base64, io, json, math, os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -14,11 +13,10 @@ FPS = 10
 FONT = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 15)
 STAND = "avatar.quality('best');avatar.play('standby','stand');avatar.simulate(2.5);"
 WORK = STAND + "avatar.play('coding','type');avatar.simulate(9);"
-# A click where (across, down) on a spot, 0 to 1, then the reaction that is wanted.
 CLICK = lambda spot, across, down, part, n: ("{const at=[];for(let y=.05;y<.95;y+=.005)for(let x=.3;x<.7;x+=.005)if(avatar.touched(x,y)[0]==='%s')at.push([x,y]);const range=(k,p)=>{const v=at.map((q)=>q[k]),a=Math.min(...v);return a+(Math.max(...v)-a)*p};"
                                        "const X=range(0,%f),Y=range(1,%f),far=(q)=>Math.hypot(q[0]-X,q[1]-Y),[x,y]=at.reduce((a,b)=>far(b)<far(a)?b:a);avatar.click(x,y);avatar.touch('%s',%s);"
                                        "window.webkit.messageHandlers.avatar.postMessage({type:'clicked',x,y})}" % (spot, across, down, part, json.dumps(n)))
-# name: eight cells, four in a row, each (caption, what happens before, [(seconds, what starts it, what is done for every picture), ...]); talks: her lips move
+# name: eight cells of (caption, what happens before, [(seconds, start, for every picture), ...])
 SCENES = {
     "think": dict(wide=190, cells=[("choose a plan", STAND, [(7.5, "avatar.play('thinking','choose a plan');avatar.simulate(1.5)", "")]), ("go through her notes", STAND, [(7.5, "avatar.play('thinking','go through her notes');avatar.simulate(1)", "")]),
                                    ("turn a cube", STAND, [(7.5, "avatar.play('thinking','cube')", "")]), ("twirl a pen", STAND, [(7.5, "avatar.play('thinking','twirl a pen')", "")]),
@@ -32,7 +30,6 @@ SCENES = {
                                     ("fidget spinner", STAND, [(7.5, "avatar.play('standby','fidget spinner');avatar.simulate(1)", "")]), ("braindance", STAND, [(7.5, "avatar.play('standby','a braindance')", "")]),
                                     ("draw a heart", STAND, [(7.5, "avatar.play('standby','draw a heart')", "")]), ("drink water", STAND, [(7.5, "avatar.play('standby','drink water')", "")]),
                                     ("gaze at the moon", STAND, [(7.5, "avatar.play('standby','gaze at the moon')", "")]), ("blow a bubble", STAND, [(7.5, "avatar.play('standby','blow a bubble')", "")])]),
-    # a flinch is over in a quarter of a second
     "touch": dict(wide=190, fps=20, cells=[("a knock on the head", STAND, [(1, "", ""), (5, CLICK("hair", 0.6, 0.55, "hair", "ow"), "")]), ("hands off", STAND, [(1, "", ""), (5, CLICK("hand", 1, 0.5, "hips", "the wire comes out"), "")]),
                                            ("poke back", STAND, [(1, "", ""), (5, CLICK("face", 0.6, 0.6, "face", "poke back"), "")]), ("startled", STAND, [(1, "", ""), (5, CLICK("belly", 0.6, 0.5, "belly", "ticklish"), "")]),
                                            ("smack it", STAND, [(1, "", ""), (5, CLICK("hand", 0.5, 0.5, "hand", "smack it"), "")]), ("kick it off", STAND, [(1, "", ""), (5, CLICK("leg", 0.5, 0.5, "leg", "kick it off"), "")]),
@@ -46,19 +43,10 @@ ACROSS = 4
 
 
 def pointer(sheet, x, y, seconds):
-    """Draws the mouse pointer on a cell's picture: it comes to the place, presses there and goes away again.
-
-    The strokes of the click are drawn too, as in hit.js but larger and for longer: her own are lost in a GIF this small.
-
-    Args:
-        sheet: The picture that is drawn on.
-        x: Where the click is, in points of the picture.
-        y: The same, downwards.
-        seconds: Time since the click; before it, less than 0.
-    """
+    """Draws the mouse pointer and its click on a cell's picture."""
     age = seconds / 0.4
     if 0 <= age < 1:
-        big, out = Image.new("RGBA", (400, 400)), 1 - (1 - age) ** 3  # 4x, for smooth edges
+        big, out = Image.new("RGBA", (400, 400)), 1 - (1 - age) ** 3
         for k in range(9):
             turn, near, far = 0.3 + k * 2 * math.pi / 9, 30 + 45 * out, 30 + 45 * out + 40 * (1 - age * 0.6) * (1 if k % 2 else 0.75)
             ImageDraw.Draw(big).line([(200 + math.cos(turn) * r, 200 + math.sin(turn) * r) for r in (near, far)], fill=(255, 216, 77, int(255 * min(1, (1 - age) * 1.8))), width=10)
@@ -82,7 +70,7 @@ def pointer(sheet, x, y, seconds):
 
 
 def record(cell, talks, fps):
-    """Plays one cell in a window of its own and returns its caption, its pictures and its click: (which picture, x, y), or None."""
+    """Plays one cell: its caption, pictures and click (picture, x, y) or None."""
     caption, before, parts = cell
     window = subprocess.Popen([os.path.join(BUILD, "avatar-overlay"), "80", "80", "300", BUILD], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 

@@ -1,19 +1,12 @@
-"""The voice behind the Read and Talk buttons. Audio only: init.js talks to OpenCode.
+"""The voice behind Read and Talk. JSON commands, one per line, by "do":
 
-Quick test of the voice alone (after install.sh --voice): local/voice/speak "Hello there. 안녕하세요."
+read (text, note)     a note is left out if another text comes before it is heard
+remark (text)         said at once or not at all
+stop, talk, quiet, done
+speed (value)         0.8 to 1.2
+models (english, korean)
 
-Reads one JSON command per line from stdin and exits when stdin closes:
-  {"do": "read", "text": ...}   read a text, after any being read; with "note": true it is not the
-                                reply yet, so Talk keeps waiting, and it is left out if another text
-                                comes before it is heard
-  {"do": "remark", "text": ...} say a few words at once, or not at all if they would come late
-  {"do": "stop"}                stop reading
-  {"do": "talk"} / {"do": "quiet"}   start / end listening
-  {"do": "done"}                there is nothing to read, so listen again
-  {"do": "speed", "value": N}   how fast she speaks from the next sentence on, 0.8 to 1.2
-  {"do": "models", "english": B, "korean": B}   which voice models are in memory; at the start only English
-Writes {"status": ...}, {"begun": true} as a text is first heard or left out, {"caption": sentence} as each sentence is, {"hearing": text so far},
-{"said": whole turn}, {"lip": level, "wide": ..., "round": ...} while she speaks and {"error": text} lines to stdout.
+It writes status, begun, caption, hearing, said, lip and error.
 """
 import collections
 import json
@@ -34,24 +27,24 @@ import speak
 
 SPOKEN, KEEP = os.path.join(os.environ["VOICE_HOME"], "spoken"), 10
 
-RATE, FRAME = 16000, 512  # 32 ms frames, as Silero VAD takes
+RATE, FRAME = 16000, 512  # 32 ms, as Silero VAD takes
 VAD = "mlx-community/silero-vad"
-START_FRAMES = 3  # 0.1 s of voice starts a turn
-END_FRAMES = 94  # 3 s without voice ends it
-KEEP_FRAMES = 16  # 0.5 s from before the start
+START_FRAMES = 3  # 0.1 s
+END_FRAMES = 94  # 3 s
+KEEP_FRAMES = 16  # 0.5 s
 LIVE_FRAMES = 25  # 0.8 s
 
 lines = queue.Queue()  # (generation, text, note or "remark", number); None ends a reply
 made = queue.Queue()  # (generation, text, samples, note, number); None ends a reply
 talking = threading.Event()
 one_talk = threading.Lock()  # off and on again must not open two microphones
-state = {"status": "", "generation": 0, "player": None, "making": False, "hush": 0.0, "newest": 0, "asked": 0.0, "remark": False}  # asked: when the last remark was; remark: one is being made or heard; newest: the number of the last text to read; making: a reply is being made into sound; hush: until when the room still rings with her voice
-LATE = 1.5  # seconds until a remark no longer fits
-HUSH = 0.4  # seconds the microphone is deaf after her last sound
+state = {"status": "", "generation": 0, "player": None, "making": False, "hush": 0.0, "newest": 0, "asked": 0.0, "remark": False}  # hush: until when the room rings with her voice
+LATE = 1.5  # seconds
+HUSH = 0.4  # seconds
 
 
 def muted():
-    """Whether her own voice is in the air: what the microphone picks up then is not theirs."""
+    """Whether the microphone may hear her own voice."""
     return state["player"] is not None or time.monotonic() < state["hush"]
 
 
@@ -60,7 +53,7 @@ def write(message):
 
 
 class LipStream:
-    """Turns TTS PCM pieces into mouth levels paced at the rate they are played."""
+    """Turns sound into mouth levels, at the pace it is played."""
 
     STEP = 0.05
 
@@ -116,10 +109,7 @@ _LIP_LAST = 0.0
 
 
 def vowel(block):
-    """How close a block of speech is to "ee" (lips wide) and to "oo" (lips round), each 0 to 1.
-
-    The limits come from 아 이 우 에 오 spoken by the Mac voice Yuna.
-    """
+    """How close a sound is to "ee" and to "oo", 0 to 1."""
     power = np.abs(np.fft.rfft(block * np.hanning(len(block)))) ** 2
     hz = np.fft.rfftfreq(len(block), 1 / speak.RATE)
     low, mid, high = (power[(hz >= a) & (hz < b)].sum() + 1e-9 for a, b in ((150, 650), (700, 1500), (1900, 3600)))
@@ -130,7 +120,7 @@ def vowel(block):
 
 
 def emit_lip(level, force=False, shape=(0.0, 0.0)):
-    """Writes a lip level and the shape of the lips, dropping exact repeats unless forced."""
+    """Writes a lip level, repeats only if forced."""
     global _LIP_LAST
     level = round(float(level), 2)
     with _LIP_LOCK:
@@ -144,12 +134,8 @@ LIP = LipStream()
 
 
 def trace(word):
-    """Notes in spoken/player.log how a text ended, to look up when its end was not heard.
-
-    Args:
-        word: What happened.
-    """
-    try:  # a note that cannot be written must not stop her voice
+    """Notes in spoken/player.log how a text ended."""
+    try:
         os.makedirs(SPOKEN, exist_ok=True)
         name = os.path.join(SPOKEN, "player.log")
         if os.path.exists(name) and os.path.getsize(name) > 64000:
@@ -164,7 +150,7 @@ def trace(word):
 
 
 class SyncedPlayer:
-    """Plays TTS PCM through sounddevice and emits lip levels from the actual output blocks."""
+    """Plays samples and writes the lip levels of what is really heard."""
 
     BLOCK = int(0.05 * speak.RATE)
 
@@ -175,7 +161,7 @@ class SyncedPlayer:
         self.stream = None
         self.closed = False
         self.queued = 0
-        self.trouble = 0  # times the device had no sound in time
+        self.trouble = 0
 
     def _ensure(self):
         if self.stream is None:
@@ -192,7 +178,7 @@ class SyncedPlayer:
             self.stream.start()
 
     def play(self, audio, caption=None):
-        """caption: the sentence that begins with this sound; it is written when the sound is reached."""
+        """caption: the sentence that begins with this sound."""
         if self.closed:  # stopped meanwhile: the stream would never be closed
             return
         a = np.asarray(audio, dtype=np.float32).reshape(-1).copy()
@@ -229,7 +215,7 @@ class SyncedPlayer:
         emit_lip(level, shape=vowel(data) if level > 0 else (0.0, 0.0))
 
     def finish(self):
-        # The device plays later than it is fed, wireless earphones much later: closed too soon, the last word is cut off.
+        # Wireless earphones play late: closed too soon, the last word is cut off.
         late = float(getattr(self.stream, "latency", 0) or 0)
         silence = np.zeros(int((0.3 + min(1.0, late)) * speak.RATE), dtype=np.float32)
         with self.lock:
@@ -309,10 +295,10 @@ def outdated(note, number):
 
 
 def make(models):
-    """Turns queued texts into sound for as long as the program runs, ahead of what is being heard."""
+    """Turns queued texts into sound, ahead of what is heard."""
     while True:
         item = lines.get()
-        if item[0] == "models":  # all model work is done on this thread
+        if item[0] == "models":
             speak.use(models, item[1], item[2])
             continue
         generation, text, note, number = item
@@ -337,7 +323,7 @@ def make(models):
         for audio in speak.pieces(models, text):
             if generation != state["generation"]:
                 break
-            if not isinstance(audio, str):  # a sentence's text comes before its sound
+            if not isinstance(audio, str):
                 said.append(audio)
             made.put((generation, text, audio, note, number))
         state["making"] = False
@@ -361,7 +347,7 @@ def play():
                 skip = outdated(note, number)
             elif number != last:
                 last = number
-                skip = outdated(note, number)  # never mid-sentence
+                skip = outdated(note, number)
                 write({"begun": True})
             if skip:
                 continue
@@ -430,11 +416,7 @@ def keep(text, said):
 
 
 def listen(frames, vad):
-    """Waits for one spoken turn and returns its samples, or None when the chat ends.
-
-    She listens all the time, also while the session works: what is said then is sent after what was said before. Only her own
-    voice is kept out, in talk().
-    """
+    """Returns one spoken turn as samples, or None when the chat ends."""
     before = collections.deque(maxlen=KEEP_FRAMES)
     turn, memory, loud, quiet, live = None, None, 0, 0, None
     while talking.is_set():
@@ -482,7 +464,7 @@ def transcribe(samples):
 
 
 def read_devices():
-    """Reads the sound devices again, to notice headphones connected later. Closes open streams."""
+    """Reads the sound devices again, to notice new headphones. Closes open streams."""
     import sounddevice as sd
 
     sd._terminate()
@@ -490,11 +472,7 @@ def read_devices():
 
 
 def microphone():
-    """Returns the number of the microphone to listen with, or None for the one chosen in macOS.
-
-    That one is followed unless it is a Bluetooth headset: macOS puts a headset in call mode while its
-    microphone is open, with worse sound and another volume. The Mac's own is used then.
-    """
+    """The microphone, None for the one of macOS. A Bluetooth headset's would put it in call mode."""
     import sounddevice as sd
 
     read_devices()
@@ -576,7 +554,7 @@ def obey(commands):
             state.update(remark=True, asked=time.monotonic())
         if todo in ("read", "remark"):
             if text := speakable(command["text"]):
-                state["newest"] += todo == "read"  # a remark takes no other text's place
+                state["newest"] += todo == "read"
                 lines.put((state["generation"], text, note, state["newest"]))
         elif todo == "talk":
             talking.set()

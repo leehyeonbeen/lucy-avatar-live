@@ -4,7 +4,7 @@ import { blocks } from "./blocks.js";
 import { position, gain } from "../shared.js";
 
 const V3 = THREE.Vector3, Quat = THREE.Quaternion;
-// [x, y, z, width, height, depth, colour, belongs to the head]. It looks along z.
+// [x, y, z, width, height, depth, colour, of the head]
 const PARTS = [
   [0, 0.02, -0.02, 0.5, 0.24, 0.66, 0], [0, 0.17, -0.06, 0.42, 0.1, 0.5, 0], [0, 0.16, -0.38, 0.26, 0.14, 0.14, 0], [0, 0.24, -0.45, 0.16, 0.1, 0.1, 0], [0.27, 0.08, -0.06, 0.07, 0.17, 0.4, 3], [-0.27, 0.08, -0.06, 0.07, 0.17, 0.4, 3],
   [0, 0.4, 0.2, 0.34, 0.32, 0.34, 0, 1], [0, 0.35, 0.43, 0.2, 0.07, 0.16, 1, 1], [0.175, 0.45, 0.26, 0.02, 0.09, 0.09, 2, 1], [-0.175, 0.45, 0.26, 0.02, 0.09, 0.09, 2, 1], [0, 0.585, 0.17, 0.1, 0.07, 0.12, 0, 1],

@@ -27,7 +27,6 @@ export class Cable {
 
   place(bone, [x, y, z]) { return new V3(x, y, z).applyQuaternion(this.body.turnOf(bone)).add(position(this.body.bone(bone))); }
 
-  // Pushes a point out of the deck by its nearest side.
   clearDeck(p, [low, high]) {
     const hips = position(this.body.bone("hips")), turn = facing(this.body.bone("hips")), q = p.clone().sub(hips).applyQuaternion(turn.clone().invert()), gap = 0.008;
     if (q.x < low[0] - gap || q.x > high[0] + gap || q.y < low[1] - gap || q.y > high[1] + gap || q.z < low[2] - gap || q.z > high[2] + gap) return;

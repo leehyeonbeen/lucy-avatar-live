@@ -8,7 +8,7 @@ const FINGERS = ["Index", "Middle", "Ring", "Little"], JOINTS = [["Proximal", 1.
 const BALL = new V3(0, -0.092, 0.105); // from the ankle
 // right, ahead in metres, turned in radians
 const FEET = { left: [0.086, 0.0, 0.36], right: [-0.088, 0.035, -0.16] };
-const FLATTER = 1.1; // from 1.2 on the corners of her mouth become fangs
+const FLATTER = 1.1;
 const LIDS = 0.18;
 const FACES = ["aa", "ih", "ou", "ee", "oh", "happy", "angry", "surprised", "blink", "think", "wink", "wince", "flat", "short"];
 
@@ -36,7 +36,7 @@ function follow(s, goal, dt, speed = 1) {
   return s.x;
 }
 
-// The outline of a part of her body around its bone, measured on the model.
+// A part of her body around its bone, measured on the model.
 class Shell {
   constructor(points) {
     const low = Math.min(...points.map((p) => p.y)), high = Math.max(...points.map((p) => p.y));
@@ -58,7 +58,6 @@ class Shell {
     return row(this.rows[i]) * (1 - f) + row(this.rows[i + 1]) * f;
   }
 
-  // side: 1 or -1, where a point near the middle leaves
   out(p, gap, side) {
     const edge = Math.min(1, (p.y - this.low + 0.01) / 0.05, (this.high + 0.01 - p.y) / 0.05);
     const x = p.x - this.x, z = p.z - this.z, inside = (s, u, w) => this.far(p.y, x + u * s, z + w * s) + gap - Math.hypot(x + u * s, z + w * s);
@@ -75,9 +74,7 @@ class Shell {
 }
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-// How a touch pushes her: speeds given to the head [down, turn, tilt], the spine [forward, turn, tilt] and the hips [aside, up, ahead].
-// Only the first three startle her, and her thigh a little: there also the shoulders [up], the hand on that side and the other one [outwards, up, ahead], and her
-// face. Anywhere else she hardly stirs.
+// Speeds a touch gives to her head, spine, hips, shoulders and hands.
 const SHOVES = {
   chest: [[2.8, 0, 0], [-3.8, -1.8, 0], [0, 0, -0.7], 2.6, [-0.7, 2.4, 0.9], [-0.7, 2.1, 0.9]],
   belly: [[3, 0, 0], [6, 0, 0.8], [0, -0.25, -1], 1.2, [-1, 0.6, 1.1], [-0.9, 0.5, 1]],
@@ -105,8 +102,7 @@ function handTurn(side, fingers, palm) {
 }
 
 export class Body {
-  // character: see characters/README.md. stand: turns of the pose it was modelled in, if not a T-pose. soles: height of each ankle over a flat
-  // sole.
+  // stand: turns of the pose it was modelled in. soles: height of each ankle.
   constructor(vrm, character, stand = {}, soles) {
     this.vrm = vrm; this.character = character; this.rig = new Rig(vrm);
     this.stand = Object.fromEntries(this.rig.names.map((name) => [name, stand[name] ? new Quat(...stand[name]) : new Quat()]));
@@ -169,7 +165,7 @@ export class Body {
     this.shells = Object.fromEntries(Object.entries(points).map(([part, list]) => [part, new Shell(list)]).filter(Boolean));
   }
 
-  // The furthest any part would push a point inside of it, or null. head: how much her head does so, 0 to 1
+  // The furthest any part would push a point, or null.
   escape(p, gap, side, head = 1) {
     let most = null;
     for (const part in this.shells) {
@@ -188,11 +184,11 @@ export class Body {
     node.updateWorldMatrix(false, true);
   }
 
-  // Two-bone IK. The joint of a named limb swings at its own pace: its direction is unsteady while the limb is almost straight.
+  // Two-bone IK. The joint swings at its own pace: its direction is unsteady while the limb is straight.
   limb(s, a, b, goal, out, give, name, pace) {
     const line = goal.clone().sub(s), soft = (a + b) * give, full = (a + b) * 0.9995 - soft;
     let d = Math.max(Math.abs(a - b) + 0.01, line.length());
-    if (d > full) d = full + soft * (1 - Math.exp((full - d) / soft)); // gradually, or the joint snaps
+    if (d > full) d = full + soft * (1 - Math.exp((full - d) / soft));
     line.normalize();
     const along = (a * a - b * b + d * d) / (2 * d);
     const side = out.clone().addScaledVector(line, -out.dot(line)).normalize(), before = name && this.joints[name]; let swing = 0;
@@ -211,7 +207,7 @@ export class Body {
     this.aim(lower, position(lower), position(end), to.end);
   }
 
-  // The upper arm rolls on from where it was: counted from the T-pose, an arm flips over.
+  // Counted on from where it was, or an arm flips over.
   hinge(side, upper, lower, hand, arm, body, dt) {
     const h = this.hands[side], out = new V3(side === "left" ? 1 : -1, 0, 0), axis = arm.joint.clone().sub(position(upper)).normalize();
     const wanted = arm.side.clone().negate(); wanted.addScaledVector(axis, -wanted.dot(axis)).normalize();
@@ -268,7 +264,7 @@ export class Body {
     return follow(this.along, [-0.025 * (l[1] + r[1]), 0.07 * (r[2] - l[2]) + 0.045 * (l[0] + r[0]), 0.055 * (l[1] - r[1]), 0.1 * l[1], 0.1 * r[1]].map((x) => x * much), dt);
   }
 
-  // foot: up, out, ahead in metres, heel lift and turn in radians, how far the knee points out
+  // [up, out, ahead, heel lift, turn, knee out]
   stepFeet(pose, dt, time, speed) {
     for (const side of ["left", "right"]) {
       this.shake[side] += ((pose.jiggle === side ? 1 : 0) - this.shake[side]) * gain(dt, 7);
@@ -333,14 +329,14 @@ export class Body {
     const last = goal.clone();
     if (h.at) {
       const own = body.clone().invert(), now = new V3(...h.at.x).applyQuaternion(own), to = goal.clone().applyQuaternion(own), out = side === "left" ? 1 : -1;
-      // An arm over her head comes down before her side: straight down the forearm would turn right round.
+      // Before her side, or the forearm turns right round.
       if (now.y > 0.3 && to.y < 0.14) goal.copy(new V3(0.25 * out, 0.12, 0.2).applyQuaternion(body));
       else if (now.z * to.z < 0 && Math.abs(to.z) > 0.03 && Math.min(now.y, to.y) < 0.1) goal.copy(new V3(0.27 * out, Math.min(-0.12, (now.y + to.y) / 2), now.x * out < 0.2 ? now.z * 0.6 : to.z).applyQuaternion(body));
-      else if (now.y < 0.02 && to.y > 0.1 && now.z < 0.15 && !pose.wire) goal.copy(new V3(0.16 * out, Math.max(-0.2, Math.min(0.03, now.y + 0.17)), 0.25).applyQuaternion(body)); // close past the shoulder the arm folds up
+      else if (now.y < 0.02 && to.y > 0.1 && now.z < 0.15 && !pose.wire) goal.copy(new V3(0.16 * out, Math.max(-0.2, Math.min(0.03, now.y + 0.17)), 0.25).applyQuaternion(body));
       else if (to.y > 0.36 && now.y < 0.12) goal.copy(new V3(0.23 * out, 0.24, 0.2).applyQuaternion(body));
     }
     if (!h.at) { h.at = spring(1.3, 0.8, goal.toArray()); h.slow.copy(body); h.turn.copy(body); }
-    // Put on the heart's line directly: through the spring it comes late and cuts the lobes short.
+    // Directly: the spring cuts the lobes short.
     if (p.heart) {
       const tip = position(this.bone(side + "IndexDistal")), wrist = position(this.bone(side + "Hand")); h.asked ??= time;
       if (h.begun === undefined && (Math.hypot(...h.at.v) < 0.05 || time - h.asked > 0.6)) { h.begun = time; h.heart = tip.clone().sub(heart(0, h.own)); }
@@ -368,7 +364,7 @@ export class Body {
     pole.addScaledVector(there, -pole.dot(there)).applyQuaternion(new Quat().setFromUnitVectors(there, ahead)).applyQuaternion(new Quat().setFromUnitVectors(ahead, at.clone().sub(top).normalize()));
     let arm = this.limb(top, a, b, at, pole, 0.03, side + "Arm", dt * 9 * speed);
     const planned = at.clone();
-    // Moves the arm out until fingers to elbow are outside of her body; a hand may touch her head.
+    // Moves the arm out until it is outside of her body.
     const tips = (h.tips || [[0.07, 0, 0], [0.13, 0, 0]].map(([x]) => new V3(side === "left" ? x : -x, 0, 0))).map((t) => t.clone().applyQuaternion(h.turn));
     for (let n = 0; n < 10; n++) {
       const fore = [[arm.joint.clone().lerp(arm.end, 0.7), 0.036], [arm.joint.clone().lerp(arm.end, 0.35), 0.042]], parts = [[arm.end, gap(0.016, 0.03)], ...tips.map((t) => [arm.end.clone().add(t), gap(0.002, 0.014 + far)]), ...(h.thumb ? [[arm.end.clone().add(h.thumb.clone().applyQuaternion(h.turn)), -0.008]] : []), ...fore];
@@ -382,7 +378,6 @@ export class Body {
       if (aside) pole.addScaledVector(aside, 1.5 * (1 - h.apart));
       arm = this.limb(top, a, b, at, pole, 0.03);
     }
-    // Gradually, or the hand twitches at the first touch.
     at.sub(planned); h.push ||= { x: new V3(), v: new V3() }; chase(h.push, at, (at.length() > h.push.x.length() ? 26 : 10) * speed, dt);
     const out = arm.joint.clone().sub(top).normalize(); h.out ||= out.clone();
     h.out.applyQuaternion(new Quat().slerp(new Quat().setFromUnitVectors(h.out, out), 1 - Math.exp(-22 * speed * dt))).normalize();
@@ -394,13 +389,13 @@ export class Body {
       const swing = p.wave ? Math.sin(time * 8.5 - 0.5) * 0.3 * p.wave : 0;
       wanted = around.clone().multiply(handTurn(side, [p.fingers[0] + (side === "left" ? swing : -swing), p.fingers[1], p.fingers[2]], p.palm));
       const off = along.clone().invert().multiply(wanted); twist = wrap(2 * Math.atan2(off.x, off.w));
-      const on = (h.wound ?? twist) + wrap(twist - (h.wound ?? twist)); if (Math.abs(on) < 3.5) twist = on; // past half a turn, or the forearm unwinds the other way round
+      const on = (h.wound ?? twist) + wrap(twist - (h.wound ?? twist)); if (Math.abs(on) < 3.5) twist = on; // or the forearm unwinds the other way round
       h.wound = twist; twist *= 0.6;
     } else h.wound = undefined;
-    // On a long way the hand first goes along with the forearm, or its wrist is bent back while the arm hangs.
+    // Or the wrist is bent back while the arm hangs.
     const carries = p.hold || pose.bottle || pose.cigarette || pose.wire || pose.cube || pose.globe || pose.duck === side || pose.pen === side || pose.spinner === side || pose.lighter === side, way = last.distanceTo(new V3(...h.at.x));
     const goalThere = carries ? 1 : 1 - 0.8 * smooth(0.1, 0.3, way); h.there = h.there === undefined ? goalThere : h.there + (goalThere - h.there) * gain(dt, 14); twist *= h.there;
-    h.twist = h.twist === undefined ? twist : h.twist + Math.max(-dt * speed * 5, Math.min(dt * speed * 5, (twist - h.twist) * gain(dt, speed * 7))); // not the shorter way: a forearm turns back the way it came
+    h.twist = h.twist === undefined ? twist : h.twist + Math.max(-dt * speed * 5, Math.min(dt * speed * 5, (twist - h.twist) * gain(dt, speed * 7)));
     lower.quaternion.multiply(turned(h.twist, 0, 0)); lower.updateWorldMatrix(false, true); along = facing(lower);
     if (p.fingers) {
       const angle = along.angleTo(wanted);
@@ -432,20 +427,20 @@ export class Body {
     const thumb = this.bone(side + "ThumbDistal"); h.thumb = thumb && local(position(thumb).multiplyScalar(1.8).addScaledVector(position(this.bone(side + "ThumbProximal")), -0.8));
   }
 
-  // x, y: how far she was moved, in widths of her box
+  // in widths of her box
   carried(x, y) {
     const k = (v, most) => Math.max(-most, Math.min(most, v)), add = (s, i, v, most) => { s.v[i] = k(s.v[i] + v, most); };
     add(this.spine, 2, k(x * 7, 0.5), 1.6); add(this.head, 2, k(x * 9, 0.6), 2); add(this.hips, 0, k(-x * 0.5, 0.04), 0.14);
     add(this.spine, 0, k(-y * 3, 0.3), 1); add(this.hips, 1, k(-y * 0.7, 0.05), 0.18); add(this.shrug, 0, k(y * 3, 0.3), 1); add(this.shrug, 1, k(y * 3, 0.3), 1);
   }
 
-  shove(part, side, behind, much = 1) { // side: 1 on the viewer's right; much: less for one that no longer startles her
+  shove(part, side, behind, much = 1) {
     const [head, spine, hips, shrug, near, far] = SHOVES[part] || SHOVES.chest, back = behind ? -1 : 1, turn = [1, side, side];
     head.forEach((v, i) => { this.head.v[i] += 0.6 * much * v * turn[i]; }); spine.forEach((v, i) => { this.spine.v[i] += 0.6 * much * v * turn[i]; }); hips.forEach((v, i) => { this.hips.v[i] += 0.6 * much * v * [side, 1, back][i]; });
     if (!shrug) return;
     if (part !== "thigh") { this.started = 0; this.startled = much; } for (const i of [0, 1]) this.shrug.v[i] = Math.min(3, this.shrug.v[i] + much * shrug);
     for (const [name, out] of [["left", 1], ["right", -1]]) {
-      const v = this.hands[name].at?.v; if (!v) continue; // clicked many times they would fly off
+      const v = this.hands[name].at?.v; if (!v) continue;
       (out === side ? near : far).forEach((x, i) => { v[i] = Math.max(-2.6, Math.min(2.6, v[i] + much * x * [out, 1, 1][i])); });
     }
   }
@@ -464,7 +459,7 @@ export class Body {
   }
 
   // For checking, in metres.
-  pierce(side) { // without her head: [metres, which point of the arm, which part of her]
+  pierce(side) {
     const at = (name) => position(this.bone(side + name)), elbow = at("LowerArm"), wrist = at("Hand"); let top = [0, "", ""];
     for (const [name, q] of [["elbow", elbow], ["forearm", elbow.clone().lerp(wrist, 0.35)], ["forearm 2", elbow.clone().lerp(wrist, 0.7)], ["wrist", wrist], ["palm", at("MiddleProximal")], ["fingers", at("MiddleDistal")], ["index", at("IndexDistal")]]) for (const part in this.shells) {
       if (part === "head") continue;
@@ -485,12 +480,12 @@ export class Body {
     this.started += dt; const start = (this.startled || 0) * Math.min(1, this.started / 0.07) * (1 - smooth(0.4, 0.8, this.started));
     for (const name of ["happy", "angry", "blink", "think", "wink", "wince"]) value[name] *= 1 - start; value.surprised = Math.max(value.surprised, start); value.oh = Math.max(value.oh, 0.5 * start);
     value.blink = value.wink > 0.1 || (value.wince > 0.1 && manager.getExpression("wince")) ? value.blink * Math.max(0, 1 - 2 * Math.max(value.wink, value.wince)) : Math.max(value.blink, lid * (1 - start), LIDS * Math.max(0, 1 - 3 * value.surprised));
-    // Her drawn mouth smiles more the further her head is bowed or raised: held level as it is seen.
+    // Her drawn mouth smiles more the further her head is tilted.
     const ahead = new V3(0, 0, 1).applyQuaternion(facing(this.bone("head"))), bowed = Math.asin(Math.max(-1, Math.min(1, -ahead.y)));
     const usual = Math.min(1.06, Math.max(0.62, Math.min(0.9, 0.74 + 1.05 * (bowed - 0.14))) + 3 * Math.max(0, 0.05 - bowed)) * Math.max(0, 1 - value.happy / 0.3) * (1 - Math.min(1, value.wince));
     value.flat = usual + (FLATTER - usual) * Math.min(1, value.flat);
     value.short = Math.max(0, Math.min(0.7, 2.2 * (bowed - 0.12)));
-    if (!manager.getExpression("think")) { value.angry += value.think * 0.35; value.ou += value.think * 0.3; } // only Lucy's model has these
+    if (!manager.getExpression("think")) { value.angry += value.think * 0.35; value.ou += value.think * 0.3; }
     if (!manager.getExpression("wince")) { value.blink = Math.min(1, value.blink + value.wince); value.angry += value.wince * 0.6; value.ee += value.wince * 0.4; }
     for (const name of FACES) manager.setValue(name === "wink" ? "blinkLeft" : name, Math.max(0, Math.min(1, (live.fixed[name] ?? value[name]) / (name === "flat" ? FLATTER : 1))));
   }

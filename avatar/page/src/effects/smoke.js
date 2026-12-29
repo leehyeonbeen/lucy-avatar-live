@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { canvas, facing, position, gain } from "../shared.js";
 
-const POINTS = 130, LIFE = 2.9; // of a thread; seconds
+const POINTS = 130, LIFE = 2.9; // seconds
 
 class Thread {
   constructor(scene, seed) {
@@ -16,7 +16,6 @@ class Thread {
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 12; scene.add(this.mesh);
   }
 
-  // tip: where it burns, or null
   update(dt, time, tip, camera) {
     for (const q of this.points) {
       q.age += dt; const free = Math.min(1, q.age * 0.9), a = time * 0.9 + this.seed;
@@ -25,7 +24,7 @@ class Thread {
     while (this.points.length && this.points[this.points.length - 1].age > LIFE) this.points.pop();
     this.wait += dt;
     if (!tip) this.last = null;
-    else if (this.wait >= 0.03 || !this.last) { // closer when the hand is quick, or it breaks
+    else if (this.wait >= 0.03 || !this.last) {
       const from = this.last || tip, count = Math.min(6, Math.max(1, Math.ceil(from.distanceTo(tip) / 0.007)));
       for (let i = 1; i <= count; i++) this.points.unshift({ p: from.clone().lerp(tip, i / count), age: this.wait * (1 - i / count) });
       this.points.length = Math.min(this.points.length, POINTS - 1); this.last = tip.clone(); this.wait = 0;
@@ -34,7 +33,7 @@ class Thread {
     const { position, color } = this.mesh.geometry.attributes, view = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2), end = line.length - 1, side = new THREE.Vector3();
     for (let i = 0; i < POINTS; i++) {
       const n = Math.min(end, i), { p, age } = line[n], k = Math.min(1, age / LIFE), turn = line[Math.min(end, n + 5)].p.clone().sub(line[Math.max(0, n - 5)].p).cross(view).normalize();
-      if (turn.dot(side) < 0) turn.negate(); side.lerp(turn, i ? 0.16 : 1); // or a wide end folds into spikes
+      if (turn.dot(side) < 0) turn.negate(); side.lerp(turn, i ? 0.16 : 1);
       const across = side.clone().multiplyScalar(0.004 + 0.03 * k ** 0.8);
       position.setXYZ(i * 2, p.x + across.x, p.y + across.y, p.z + across.z); position.setXYZ(i * 2 + 1, p.x - across.x, p.y - across.y, p.z - across.z);
       const clear = i > end ? 0 : 0.95 * (1 - k) ** 1.3 * Math.min(1, (end - i) / 6); color.setW(i * 2, clear); color.setW(i * 2 + 1, clear);

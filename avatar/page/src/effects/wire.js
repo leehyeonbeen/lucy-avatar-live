@@ -5,22 +5,20 @@ import { blocks } from "./blocks.js";
 import { position, gain } from "../shared.js";
 
 const COUNT = 40, LINK = 0.017, SPLINTERS = 44, TRAIL = 64, V3 = THREE.Vector3;
-// Direction at the beginning and end of a stroke, degrees from the right; time: seconds.
+// Degrees from the right; seconds.
 const STROKES = { 1: { begin: 124, end: -62, time: 0.36, forward: 1.9, tears: 1 }, 2: { begin: -82, end: 138, time: 0.4, forward: 2.6, tears: 1 }, 3: { begin: 268, end: 124, time: 0.5, forward: -2.6 } };
-const DELAY = 0.2; // seconds the bend needs to its tip
-const CIRCLE = 0.385; // where the screens hang
+const DELAY = 0.2; // seconds
+const CIRCLE = 0.385;
 
 export class Wire {
-  // other: her other wrist (pose.wire2, cut2)
+  // other: her other wrist
   constructor(scene, body, other = false) {
     this.other = other; this.body = body; this.level = 0; this.points = null; this.stroke = null; this.age = 9; this.last = 0;
-    // Drawn twice: inside the circle of screens and outside.
     this.layers = [[7, 8, 9], [13, 14, 15]].map((orders) => orders.map((order) => new Ribbon(scene, COUNT, order)));
     this.trails = [[1, 1], [0.62, 0.7]].map(([at, strength]) => ({ node: Math.round(at * (COUNT - 1)), strength, path: [], glow: new Ribbon(scene, TRAIL, 12), core: new Ribbon(scene, TRAIL, 13) }));
     this.bits = blocks(scene, SPLINTERS, 13); this.flying = Array.from({ length: SPLINTERS }, () => ({ p: new V3(), v: new V3(), turn: new THREE.Euler(), size: 0, age: 9 }));
   }
 
-  // Each part does what the hand did, a little later.
   shape(root, link, age) {
     const { begin, end, time, forward } = this.stroke, line = [root.clone()];
     for (let i = 1; i < COUNT; i++) {
@@ -65,7 +63,7 @@ export class Wire {
   trace(dt, camera, lash) {
     for (const trail of this.trails) {
       for (const q of trail.path) q.age += dt; trail.path = trail.path.filter((q) => q.age < 0.24);
-      if (lash && this.age > 0.05 + DELAY * (trail.node / (COUNT - 1)) ** 1.15) for (const back of [0.75, 0.5, 0.25, 0]) { // between two frames too: the tip is quick
+      if (lash && this.age > 0.05 + DELAY * (trail.node / (COUNT - 1)) ** 1.15) for (const back of [0.75, 0.5, 0.25, 0]) {
         const root = lash.root.clone().lerp(this.root || lash.root, back); trail.path.unshift({ p: this.shape(root, lash.link, this.age - back * dt)[trail.node], age: back * dt }); trail.path.length = Math.min(trail.path.length, TRAIL);
       }
       const shown = trail.path.length > 3; trail.glow.mesh.visible = trail.core.mesh.visible = shown; if (!shown) continue;

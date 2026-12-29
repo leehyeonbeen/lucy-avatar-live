@@ -1,21 +1,18 @@
 #!/usr/bin/env bash
-# Installs the avatar into OpenCode Desktop. Safe to run again, also after every change.
-#
-#   ./install.sh              the avatar; asks whether to add Read and Talk, which need voice models on this Mac (about 6 GB)
-#   ./install.sh --voice      with Read and Talk, without asking
-#   ./install.sh --no-voice   without them, without asking
-#   ./install.sh --build      only builds the avatar again, after a change in avatar/ or characters/; she reloads herself
-#   ./install.sh --model      makes characters/lucy/lucy.vrm again from the downloads in local/lucy, see avatar/README.md
-#   --config DIR              OpenCode's config folder, if it is not where OpenCode looks by itself
+# Installs the avatar into OpenCode Desktop. Run it again after every change.
+#   --voice, --no-voice   with or without Read and Talk (about 6 GB), without asking
+#   --build               only the avatar; she reloads herself
+#   --model               makes lucy.vrm again, see avatar/README.md
+#   --config DIR          OpenCode's config folder
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-LOCAL="$HERE/local" # all that is built or downloaded: the avatar, the voice model and its Python; not in git
+LOCAL="$HERE/local"
 BUILD="$LOCAL/build"
 VOICE="$LOCAL/voice"
 ID=opencode-lucy-avatar
 PLUGIN_FILES="init.js plugin.toml voice.py speak.py voice.wav voice-ko.wav"
-VOICE_MODELS="mlx-community/Qwen3-TTS-12Hz-0.6B-Base-bf16 mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit" # the ones named in plugin/speak.py
+VOICE_MODELS="mlx-community/Qwen3-TTS-12Hz-0.6B-Base-bf16 mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"
 VAD_MODEL="mlx-community/silero-vad"
 
 say() { echo "$(date +%T) $*"; }
@@ -29,7 +26,7 @@ while [ $# -gt 0 ]; do
         --no-voice) voice=no ;;
         --build | --model) only=$1 ;;
         --config) [ $# -ge 2 ] || fail "--config needs a folder"; config=$2; shift ;;
-        -h | --help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h | --help) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) fail "unknown option $1; see ./install.sh --help" ;;
     esac
     shift
@@ -130,13 +127,12 @@ SPEAK
     hf download "$VAD_MODEL" --quiet >/dev/null
     say "voice: what she says at a click. New lines are made on this Mac, about twenty minutes the first time"
     say "voice: each is said up to 20 times; kept is the one that is most like her voice, easy to understand, and neither cut off nor stiff"
-    (. "$VOICE/env.sh"; HF_HUB_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1 python "$HERE/plugin/speak.py" --lines "$HERE"/characters/*/character.json 2>/dev/null | grep -E "^[0-9:]{8} ") || true # nothing new to make
+    (. "$VOICE/env.sh"; HF_HUB_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1 python "$HERE/plugin/speak.py" --lines "$HERE"/characters/*/character.json 2>/dev/null | grep -E "^[0-9:]{8} ") || true
     say "voice: ready in $VOICE"
 }
 
 # Into OpenCode
 
-# As OpenCode finds it.
 config_dir() {
     local dir=${config:-${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode}}
     if [ ! -d "$dir" ]; then
@@ -156,12 +152,11 @@ copy_plugin() {
         cp "$HERE/plugin/$f" "$tmp/$f"
     done
     cp "$HERE/README.md" "$tmp/README.md"
-    # Where the plugin finds what was built here; VOICE_HOME is only used if Read and Talk were installed.
     printf 'AVATAR_HOME="%s"\nVOICE_HOME="%s"\n' "$BUILD" "$VOICE" > "$tmp/paths.sh"
     chmod 0644 "$tmp"/*
     mkdir -p "$dest"
     for f in "$tmp"/*; do mv -f "$f" "$dest/"; done
-    rm -f "$dest/voice-en.wav" # the name voice.wav had before
+    rm -f "$dest/voice-en.wav"
     rm -rf "$tmp"
     say "installed in $dest"
 }
@@ -174,7 +169,7 @@ esac
 build_avatar
 if [ "$voice" = ask ]; then
     if [ -x "$VOICE/.venv/bin/python" ]; then
-        voice=yes # they are there already and are kept up to date
+        voice=yes
     elif [ -t 0 ]; then
         echo
         echo "Read and Talk: she reads replies aloud, and you can talk with the session hands-free."

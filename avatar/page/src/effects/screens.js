@@ -15,7 +15,7 @@ const FOUND = [["arasaka subnet map", "nc://wiki/arasaka/net"], ["icebreaker che
 const ERRORS = ["ERR exit status 1", "ICE detected", "connection reset", "access denied", "trace 87%", "daemon killed", "rollback shard 12", "ERR checksum", "re-routing...", "patching hole"];
 const THOUGHTS = ["parse intent", "recall ctx", "weigh paths", "check facts", "plan steps", "hmm...", "what if...", "trace cause"];
 
-// The screens hang on a circle around her: [degrees to the viewer's right, up from her chest, radius, width, height].
+// [degrees to the viewer's right, up from her chest, radius, width, height]
 const LAYOUTS = {
   desk: { matrix: [-37, 0.25, 0.37, 0.27, 0.3], log: [41, 0.18, 0.37, 0.2, 0.24], strip: [0, 0.455, 0.33, 0.3, 0.075] },
   deskLog: { matrix: [-37, 0.25, 0.37, 0.27, 0.3], log: [35, 0.25, 0.31, 0.24, 0.29], strip: [0, 0.455, 0.33, 0.3, 0.075] },
@@ -32,7 +32,6 @@ const LAYOUTS = {
   mindC: { trend: [47, 0.1, 0.215, 0.2, 0.085], todo: [50, 0.0, 0.215, 0.11, 0.08], status: [-49, 0.14, 0.21, 0.14, 0.048], memo: [-60, 0.03, 0.21, 0.11, 0.09] },
   mindTerm: { term: [18, 0.0, 0.2, 0.25, 0.17], status: [-49, 0.14, 0.21, 0.14, 0.048], memo: [-60, 0.03, 0.21, 0.11, 0.09], chip: [-47, 0.19, 0.21, 0.09, 0.03] },
   mindMemo: { term: [47, 0.085, 0.215, 0.2, 0.137], status: [-49, 0.14, 0.21, 0.14, 0.048], memo: [-18, 0.0, 0.2, 0.17, 0.14], chip: [-47, 0.19, 0.21, 0.09, 0.03] },
-  // On one circle 0.34 m from her middle, whichever way she turns her head.
   aroundNotes1: { nodes: [-30, -0.19, 0.34, 0.135, 0.2], term: [0, -0.19, 0.34, 0.23, 0.2], todo: [30, -0.19, 0.34, 0.135, 0.2], trend: [-30, -0.36, 0.34, 0.149, 0.2], memo: [0, -0.36, 0.34, 0.121, 0.2], status: [30, -0.36, 0.34, 0.149, 0.2] },
   aroundNotes2: { nodes: [-30, -0.19, 0.34, 0.135, 0.2], term: [-2, -0.19, 0.34, 0.149, 0.2], todo: [28, -0.19, 0.34, 0.203, 0.2], trend: [-30, -0.36, 0.34, 0.149, 0.2], memo: [0, -0.36, 0.34, 0.121, 0.2], status: [30, -0.36, 0.34, 0.149, 0.2] },
   aroundNotes3: { nodes: [-30, -0.19, 0.34, 0.135, 0.2], term: [0, -0.18, 0.34, 0.149, 0.2], todo: [30, -0.19, 0.34, 0.135, 0.2], trend: [-30, -0.36, 0.34, 0.149, 0.2], memo: [0, -0.35, 0.34, 0.189, 0.2], status: [30, -0.36, 0.34, 0.149, 0.2] },
@@ -43,7 +42,6 @@ const LAYOUTS = {
   edit: { diff: [-46, 0.24, 0.39, 0.29, 0.32], doc: [48, 0.24, 0.39, 0.22, 0.3], strip: [0, 0.455, 0.33, 0.28, 0.07] },
   web: { tabs: [-48, 0.24, 0.39, 0.27, 0.27], log: [50, 0.26, 0.39, 0.22, 0.26], strip: [0, 0.455, 0.33, 0.28, 0.07] },
   agents: { matrix: [0, -0.02, 0.4, 0.2, 0.2], strip: [0, 0.455, 0.33, 0.28, 0.07] },
-  // Bent around a point far behind her; the copy flies from one to the next.
   dive: { matrix: [13.5, 0.15, 1.1, 0.15, 0.19, 0, 0.03], doc: [-19.5, 0.14, 1.1, 0.13, 0.15, 0, 0.12], log: [-13, 0.38, 1.1, 0.15, 0.19, 0, -0.05], map: [-14, -0.1, 1.1, 0.15, 0.15, 0, 0.06], net: [13, 0.42, 1.1, 0.16, 0.14, 0, -0.04], code: [4, 0.6, 1.1, 0.13, 0.11, 0, 0.1], tail: [-5, -0.3, 1.1, 0.13, 0.11, 0, -0.08], diff: [15, -0.14, 1.1, 0.13, 0.15, 0, 0.09], tabs: [-5, 0.64, 1.1, 0.14, 0.13, 0, 0.13], strip: [2, -0.4, 1.1, 0.18, 0.05, 0, -0.06], vitals: [0, 0.03, 0.34, 0.2, 0.13] },
   slide: { slide: [-42, 0.2, 0.42, 0.31, 0.207] },
   team: { matrix: [0, -0.07, 0.39, 0.44, 0.2], strip: [0, 0.075, 0.39, 0.3, 0.05], tabs: [60, -0.14, 0.39, 0.18, 0.16], doc: [12.5, 0.2, 1.1, 0.15, 0.2, 0, 0.03], net: [14.5, 0.5, 1.1, 0.16, 0.14, 0, -0.05], diff: [21, 0.02, 1.1, 0.14, 0.15, 0, 0.09], code: [3, 0.67, 1.1, 0.14, 0.12, 0, 0.1], log: [-12.5, 0.44, 1.1, 0.15, 0.19, 0, -0.05], map: [-15, 0.06, 1.1, 0.15, 0.15, 0, 0.06], tail: [-21.5, 0.21, 1.1, 0.14, 0.12, 0, -0.08] },
@@ -56,19 +54,18 @@ const LAYOUTS = {
   alarm: { warning: [0, -0.05, 0.42, 0.34, 0.15], matrix: [-44, 0.27, 0.39, 0.27, 0.3], log: [44, 0.27, 0.39, 0.24, 0.3], strip: [0, 0.455, 0.33, 0.3, 0.08] },
 };
 
-// The screens she worked at go behind her as they are, with the bar.
-const BAR = [-138, -0.1, 0.4, -0.27, 0.157], rest = (from) => ({ ...Object.fromEntries(Object.entries(LAYOUTS[from]).map(([name, [degrees, ...more]]) => [name, [degrees + 180, ...more]])), waiting: BAR }); // at the side she throws to and looks round to
+const BAR = [-138, -0.1, 0.4, -0.27, 0.157], rest = (from) => ({ ...Object.fromEntries(Object.entries(LAYOUTS[from]).map(([name, [degrees, ...more]]) => [name, [degrees + 180, ...more]])), waiting: BAR });
 LAYOUTS.wait = rest("desk");
-// Metres to the side at most; a screen beyond is moved to her front.
+// Metres to the side at most.
 const SIDE = 0.325;
-// 25 cm before where the copy works: nearer, its arms come through.
+// Nearer, the copy's arms come through.
 const BEHIND = { team: ["doc", "log", "map", "net", "code", "tail", "diff"] }, BEFORE = { ...Object.fromEntries(["dive", "danger", "fled", "burst", "after"].map((name) => [name, ["vitals"]])) };
 const FAR = /^(dive|danger|fled|burst|after)$/;
 for (const layout of [...Object.entries(LAYOUTS)].filter(([name]) => !/^(call|wait|around)/.test(name) && !FAR.test(name)).map(([, l]) => l)) for (const place of Object.values(layout)) {
   const [degrees, , r, w] = place, half = (w / 2 / r) * (180 / Math.PI), most = r > SIDE ? (Math.asin(SIDE / r) * 180) / Math.PI : 90;
   if (Math.abs(degrees) + half > most && Math.abs(degrees) < 180 - most) place[0] = Math.sign(degrees) * Math.max(0, most - Math.min(half, most));
 }
-// Only their size: they stand on turntable.js.
+// Placed by turntable.js.
 LAYOUTS.menu = Object.fromEntries([0, 1, 2, 3, 4].map((n) => ["option" + n, [0, 0, 1, 0.115, 0.146]]));
 
 function frame(g, w, h, c, title, time) {
@@ -88,7 +85,6 @@ function pane(g, w, h, c) {
   g.globalAlpha = 1; g.strokeStyle = c.main; g.lineWidth = 5; g.strokeRect(2.5, 2.5, w - 5, h - 5);
 }
 
-// Each screen may show any of its list, no two the same.
 const CAST = { log: ["log", "tail", "map", "radar", "net", "code", "diff"], matrix: ["matrix", "map", "radar", "net", "diff"], term: ["term", "nodes", "trend"], nodes: ["nodes", "trend"], trend: ["trend", "nodes"], todo: ["todo", "memo"] };
 const AS_IS = /^(read|edit|alarm|denied|team|dive|danger|fled|burst|after|call|wait|menu|slide|around)/;
 
@@ -98,14 +94,13 @@ function typed(g, x, y, wide, lines, time, c, px = 13) {
   g.globalAlpha = 1; g.font = `700 ${px}px Menlo, monospace`; g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = c.hot; g.fillText(text, x, y, wide * 0.66);
   if (done) { g.textAlign = "right"; g.fillStyle = c.soft; g.fillText(answer, x + wide, y, wide * 0.32); }
 }
-// Returns its width and height.
 function readout(g, x, y, rows, c, px = 12) {
   g.font = `700 ${px}px Menlo, monospace`; const wide = Math.max(...rows.map((r) => g.measureText(r).width)) + 10, tall = rows.length * (px + 3) + 7;
   g.globalAlpha = 0.85; g.fillStyle = c.deep; g.fillRect(x, y, wide, tall); g.globalAlpha = 1; g.strokeStyle = c.hot; g.lineWidth = 1.2; g.strokeRect(x + 0.5, y + 0.5, wide, tall);
   g.textAlign = "left"; g.textBaseline = "middle"; rows.forEach((r, i) => { g.fillStyle = i ? c.soft : c.hot; g.fillText(r, x + 5, y + 5 + (px + 3) * (i + 0.5)); }); return [wide, tall];
 }
 
-// k: 0 to 1. Works on what the last call left. Never brighter: as a negative it flashed.
+// k: 0 to 1. Never brighter: as a negative it flashed.
 function ruin(g, w, h, k) {
   const c = g.canvas; g.save(); g.globalAlpha = 1; g.imageSmoothingEnabled = false;
   for (let i = 0; i < 2 + 6 * k; i++) { const y = Math.random() * h, tall = 3 + Math.random() * (0.05 + 0.2 * k) * h; g.drawImage(c, 0, y, w, tall, (Math.random() - 0.5) * w * (0.15 + 0.9 * k), y, w, tall); }
@@ -209,7 +204,7 @@ const DRAW = {
     glass(g, w, h, tone, bad > 0.3 ? "VITALS  UNSTABLE" : "VITALS  LUCY.K");
     g.textAlign = "right"; g.fillStyle = tone.hot; g.font = "800 64px Menlo, monospace"; g.globalAlpha = bad > 0.3 && Math.sin(time * 14) > 0 ? 0.55 : 1; g.fillText(String(rate), w - 96, 98); g.font = "700 24px Menlo, monospace"; g.fillText("BPM", w - 26, 108);
     const trace = info.trace || [], low = 96, tall = 60; g.globalAlpha = 1; g.strokeStyle = tone.hot; g.lineWidth = 4; g.lineJoin = "round"; g.beginPath();
-    trace.forEach((v, i) => { const x = 252 - (trace.length - 1 - i) * 0.8; if (x < 22) return; g.lineTo(x, low - v * tall); }); g.stroke(); // 80 px a second
+    trace.forEach((v, i) => { const x = 252 - (trace.length - 1 - i) * 0.8; if (x < 22) return; g.lineTo(x, low - v * tall); }); g.stroke();
     g.fillStyle = tone.hot; g.beginPath(); g.arc(252, low - (trace[trace.length - 1] || 0) * tall, 6, 0, 7); g.fill();
     [["SYNC", 0.92 - 0.5 * bad + 0.03 * Math.sin(time * 2)], ["O2", 0.97 - 0.12 * bad], ["TEMP", 0.45 + 0.4 * bad], ["ICE", 0.1 + 0.85 * bad]].forEach(([name, v], i) => {
       const y = 160 + i * 32; g.font = "700 20px Menlo, monospace"; g.textAlign = "left"; g.fillStyle = tone.soft; g.globalAlpha = 0.9; g.fillText(name, 24, y);
@@ -369,7 +364,7 @@ const DRAW = {
   },
   status(g, w, h, c, time) {
     pane(g, w, h, c); const ease = (u) => u * u * (3 - 2 * u), noise = (n) => { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math.floor(s); };
-    const span = 7.5, round = Math.floor(time / span), u = (time % span) / span, count = 9, left = 14, wide = w - 28, top = 54, tall = 30, kept = 0.14; // kept: what is left of a round
+    const span = 7.5, round = Math.floor(time / span), u = (time % span) / span, count = 9, left = 14, wide = w - 28, top = 54, tall = 30, kept = 0.14;
     const sizes = Array.from({ length: count }, (_, i) => 0.6 + noise(round * 13 + i)), sum = sizes.reduce((x, y) => x + y, 0), step = Math.min(count, (u / 0.84) * count), press = ease(Math.max(0, (u - 0.87) / 0.13));
     g.globalAlpha = 0.22; g.fillStyle = c.main; g.fillRect(left, top, wide, tall);
     const pressed = 1 - press * (1 - kept / 0.96); let x = kept, full = kept;
@@ -566,11 +561,11 @@ export class Screens {
   constructor(scene, body) {
     this.body = body; this.level = 0; this.scheme = "work"; this.layout = "desk"; this.slide = 0; this.waited = 0; this.shown = 0; this.table = new Turntable(scene); this.behind = 1; this.closing = 0; this.shock = 0; this.panels = {}; this.info = { plans: [0, 1, 2, 3, 4], view: -1, picked: 0, doneFor: 0, progress: 0, phase: 0, since: 0, name: "", picture: null };
     this.callers = body.character.callers.map(({ name, picture }) => ({ name, picture: picture ? Object.assign(new Image(), { src: picture }) : null }));
-    for (const name in SIZES) { // a picture without a size is only shown on another's screen
+    for (const name in SIZES) {
       const c = document.createElement("canvas"), texture = new THREE.CanvasTexture(c); [c.width, c.height] = SIZES[name];
       texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
       const readable = /^(warning|call|voice|option.|slide|waiting|code|tail|vitals|map|net)$/.test(name), shape = new THREE.PlaneGeometry(1, 1, 14, 1);
-      // The viewer sees the writing the wrong way round, except on those meant for them.
+      // The viewer sees the writing the wrong way round.
       if (!readable) for (let i = 0, uv = shape.attributes.uv; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
       const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
       mesh.frustumCulled = false;
@@ -581,7 +576,7 @@ export class Screens {
 
   get colours() { return PALETTES[this.scheme]; }
 
-  // Torn along the line of the wire. blade: the wire
+  // Torn along the line of the wire.
   strike(p, camera) {
     const v = p.mesh.geometry.attributes.position, uv = p.mesh.geometry.attributes.uv, columns = v.count / 2, at = (i) => new THREE.Vector3().fromBufferAttribute(v, i), flat = (q) => { const s = q.clone().project(camera); return [s.x * camera.aspect, s.y]; };
     const [cx, cy] = flat(p.middle); let wire = this.blade.points.map((n) => flat(n.p)), near = { far: 9 };
@@ -627,7 +622,6 @@ export class Screens {
     }
   }
 
-  // After give() a new one opens, in so many seconds.
   take(name) {
     const p = this.panels[name]; if (!p?.mesh.visible || !p.middle || p.grow < 1) return null;
     const at = p.mesh.geometry.attributes.position, columns = at.count / 2, v = (i) => new THREE.Vector3().fromBufferAttribute(at, i), across = v(columns - 1).sub(v(0)), up = v(0).sub(v(columns));
@@ -643,15 +637,13 @@ export class Screens {
     return { place: new THREE.Vector3(across * w, high * h, out).applyQuaternion(turn).add(new THREE.Vector3(x, y, z)), turn };
   }
 
-  // across, high: parts of its size from the middle; out: metres towards the middle of the circle; frame: middle and facing, if not the
-  // layout's
+  // across, high: parts of its size; out: metres
   point([degrees, up, radius, w, h, tiltX = 0, tiltZ = 0], across, high, out = 0, [middle, facing] = [this.middle, this.facing]) {
     const angle = (degrees * Math.PI) / 180 + (across * w) / radius, turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(tiltX, 0, tiltZ)).premultiply(facing);
     const place = new THREE.Vector3(Math.sin(angle) * (radius - out), up + high * h, Math.cos(angle) * (radius - out)).applyQuaternion(turn).add(middle);
     return { place, turn: turn.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle + (w < 0 ? Math.PI : 0))) };
   }
 
-  // For checking: 1 is not drawn out.
   shapes() {
     return Object.fromEntries(Object.entries(this.panels).filter(([name, p]) => p.mesh.visible).map(([name, { mesh, size }]) => {
       const v = mesh.geometry.attributes.position, columns = v.count / 2, at = (i) => new THREE.Vector3().fromBufferAttribute(v, i); let wide = 0;
@@ -678,7 +670,7 @@ export class Screens {
     info.finger = row;
   }
 
-  // same: all show their own, as the checks need it
+  // same: for the checks
   recast(same) {
     this.cast = {}; const taken = new Set();
     this.info.slide = same ? 0 : Math.floor(Math.random() * SLIDES.length);
@@ -689,10 +681,10 @@ export class Screens {
   shows(name) { const other = this.cast?.[name], layout = this.layout === "wait" ? this.prior || "desk" : this.layout; return other && !AS_IS.test(layout) && !(other !== name && other in LAYOUTS[layout]) ? other : name; }
 
   paint(name, p, order, time, pose, eye, face) {
-    // What is nearer is drawn later; the chip must not sink into her hair.
+    // What is nearer is drawn later.
     p.mesh.renderOrder = 10 + Math.max(0, Math.min(1.9, 1 + p.middle.dot(eye))); p.mesh.material.depthTest = name !== "chip" || !face;
     const picture = this.shows(name);
-    // Broken further 12 times a second, not drawn anew: that was six times as slow.
+    // Drawing it anew was six times as slow.
     if (p.ruin) { if (time - p.drawn < 1 / 12 && time >= p.drawn) return; ruin(p.g, ...p.size, p.ruin); p.texture.needsUpdate = true; p.drawn = time; return; }
     if (time - p.drawn <= 1 / RATE[picture] && !(name === "waiting" && pose.done && this.info.progress < 1) && time >= p.drawn) return;
     const colours = name === "warning" && /^(danger|fled|burst)$/.test(this.layout) ? PALETTES.dive : p.red > time || (this.layout === "after" && this.info.danger > 0.3) ? PALETTES.alarm : this.colours;
@@ -721,8 +713,8 @@ export class Screens {
       this.scheme = scheme;
     }
     if (pose.holo === "menu" && (this.layout !== "menu" || (this.info.picked && !pose.pick))) this.info.plans = PLANS.map((_, i) => [Math.random(), i]).sort((a, b) => a[0] - b[0]).slice(0, 5).map(([, i]) => i);
-    if (pose.holo !== "wait") this.turned = !!pose.mirror; // thrown, each keeps its place, whichever hand throws
-    if (on && pose.holo === "wait" && this.layout !== "wait") this.side = pose.mirror ? -1 : 1; // for all of the wait: her pastime may be mirrored
+    if (pose.holo !== "wait") this.turned = !!pose.mirror;
+    if (on && pose.holo === "wait" && this.layout !== "wait") this.side = pose.mirror ? -1 : 1;
     if (on && pose.holo === "wait" && this.layout !== "wait") LAYOUTS.wait = rest(this.prior = !/^(read|edit)$/.test(this.layout) && (AS_IS.test(this.layout) || /^mind/.test(this.layout)) ? "desk" : this.layout);
     if (on) this.layout = this.info.layout = pose.holo;
     if (pose.call && pose.call !== this.info.phase) {
@@ -734,7 +726,7 @@ export class Screens {
     this.info.doneFor = over || (waits && pose.done) ? this.info.doneFor + dt : 0; this.closing = over || (waits && pose.close) ? this.closing + dt : 0;
     if (over) this.info.progress = 1; else if (!waits) this.info.progress = 0; else this.info.progress += ((pose.done ? 1.002 : 0.95 * (1 - Math.exp(-((this.waited + 1.4 * Math.sin(this.waited * 0.7)) * 2.2) / (pose.span || 40)))) - this.info.progress) * gain(dt, pose.done ? 11 : 1.2);
     this.info.progress = Math.max(0, Math.min(1, this.info.progress)); const gone = Math.min(1, this.closing / 0.25);
-    if (pose.holo === "menu") { this.info.view = pose.view ?? 2; // the table needs one
+    if (pose.holo === "menu") { this.info.view = pose.view ?? 2;
       this.info.picked = pose.pick ? this.info.picked + dt : 0; }
     this.info.danger = (this.info.danger || 0) + ((on && /^(danger|fled)$/.test(pose.holo) ? 1 : 0) - (this.info.danger || 0)) * gain(dt, on && /^(burst|after)$/.test(pose.holo) ? 0.3 : 2.5);
     for (this.tick = Math.min(3, (this.tick || 0) + dt), this.info.trace ||= []; this.tick > 0.01; this.tick -= 0.01) { this.info.beat = (this.info.beat || 0) + (0.01 * (58 + 86 * this.info.danger)) / 60; this.info.trace.push(pulse(this.info.beat)); } this.info.trace.splice(0, this.info.trace.length - 300);
@@ -750,7 +742,7 @@ export class Screens {
     const faces = mind ? facing(bone) : new THREE.Quaternion(), viewer = calls ? (Math.atan2(camera.position.x, camera.position.z) * 180) / Math.PI : 0;
     const wait = waits || over;
     if (wait) {
-      const goal = pose.front ? 0 : 1, step = dt / (goal ? 1.6 : 2.1); if (this.aside !== 1) this.behind = goal; // thrown in 1.6 s, fetched in 2.1
+      const goal = pose.front ? 0 : 1, step = dt / (goal ? 1.6 : 2.1); if (this.aside !== 1) this.behind = goal;
       if (this.behind === 0 || this.behind === 1) this.thrown = !!goal;
       if (waits) this.behind += Math.max(-step, Math.min(step, goal - this.behind));
     }
@@ -761,15 +753,15 @@ export class Screens {
     else if (!lens) middle.set(middle.x * 0.5, 1.2 + (middle.y - 1.2) * 0.6, 0);
     const near = gain(dt, lens ? 9 : 5.5), aside = wait ? 1 : this.layout === "menu" ? 2 : FAR.test(this.layout) ? 3 : 0, fresh = !this.middle || this.level < 0.02 || aside !== this.aside || wait; this.aside = aside;
     this.middle = fresh ? middle : this.middle.lerp(middle, near); this.facing = fresh ? faces : this.facing.slerp(faces, near);
-    const jumped = aside !== this.was && aside + this.was !== 1; // not to and from a wait: they are the same screens
+    const jumped = aside !== this.was && aside + this.was !== 1;
     if (jumped) this.level = Math.min(this.level, 0.3);
-    const back = this.was === 1 && aside !== 1, dark = this.level <= 0.01; // back: the wait is over at this moment
+    const back = this.was === 1 && aside !== 1, dark = this.level <= 0.01;
     this.was = aside;
     const shown = this.shown = waits ? Math.min(1, this.waited / 0.25) * (1 - gone) : 1 - gone;
     this.table.update(dt, this.layout === "menu" && this.level > 0.02, this.info.view, this.colours.main, this.info.picked ? 0 : this.level);
     const eye = camera.position.clone().setY(0).normalize(), face = new THREE.Vector3(0, 0, 1).applyQuaternion(facing(this.body.bone("head"))).dot(eye) > 0.3;
     const layout = LAYOUTS[this.layout], names = Object.keys(layout);
-    // Her copy's screens open once it is past them and close before it comes home, or its head goes through.
+    // Open only while the copy is clear of them, or its head goes through.
     const leaves = pose.ghost && this.layout !== "fled" && this.copy?.z > -0.32, returns = pose.ghost && pose.ghost.at[2] > -0.3;
     for (const [name, p] of Object.entries(this.panels)) {
       const itsOwn = FAR.test(this.layout) ? !BEFORE[this.layout]?.includes(name) : BEHIND[this.layout]?.includes(name), there = itsOwn && (leaves || (returns && (this.layout === "team" || /^(code|net)$/.test(name)))) ? null : layout[name]; if (there) p.place = there; else if (name.startsWith("option") || dark) p.fade = 0;
@@ -780,13 +772,12 @@ export class Screens {
       p.mesh.visible = this.level > 0.01 && !!place && p.grow !== 0;
       if (!p.mesh.visible) { p.at = null; p.clear = undefined; p.red = p.nextRed = p.nextTear = p.mend = undefined; continue; }
       const [degrees, up, radius, w, h, ...tilt] = place, own = calls ? 0 : order, float = lens ? [Math.sin(time * 0.6 + own * 2) * 2.2, Math.sin(time * 0.83 + own * 1.7) * 0.007] : [0, Math.sin(time * 0.9 + order) * 0.006];
-      const shape = p.size[0] / p.size[1], tall = w > 0 ? Math.min(w / shape, h * 1.15) : h, broad = w > 0 ? tall * shape : w; // a screen keeps the shape of its picture
+      const shape = p.size[0] / p.size[1], tall = w > 0 ? Math.min(w / shape, h * 1.15) : h, broad = w > 0 ? tall * shape : w;
       const goal = [(pose.mirror ? -degrees : degrees) + float[0], up + float[1], radius, broad, tall, ...tilt], ease = gain(dt, 5.5);
       const open = (there ? Math.max(0, Math.min(1, this.level * 1.7 - order * Math.min(0.16, 0.7 / names.length))) : 1) * (p.grow ?? 1), flicker = open < 0.98 ? 0.55 + 0.45 * Math.sin(time * 60 + order) : 0.96 + 0.04 * Math.sin(time * 23 + order * 2);
       if (name.startsWith("option")) { this.plan(p, +name.slice(6), pose, w, h, dt); p.mesh.material.opacity = Math.min(1, open * 1.2) * flicker * 0.94 * p.clear; this.paint(name, p, order, time, pose, eye, face); continue; }
       let clear = 1;
       if (wait) goal[0] = ((name === "waiting" ? this.side < 0 : this.turned) ? -degrees : degrees) + float[0];
-      // Each takes the turn itself, or it sweeps round.
       if (back && p.at) { p.at[0] += (this.side || 1) * 180 * (1 - k); p.at[0] -= 360 * Math.round((p.at[0] - goal[0]) / 360); }
       if (wait && there) p.at = [goal[0], up, radius * (1 + 0.3 * Math.sin(Math.PI * k)), broad, tall, ...tilt];
       p.clear = p.at && p.clear !== undefined ? p.clear + (clear - p.clear) * ease : clear;
@@ -795,7 +786,7 @@ export class Screens {
       const worse = /^(danger|fled|burst)$/.test(this.layout) ? Math.min(1, (time - (this.panic ?? time)) / 7) : 0;
       if (FAR.test(this.layout) && there && !BEFORE[this.layout]?.includes(name) && (name !== "warning" || worse > 0.35)) {
         const calm = this.layout === "dive", often = calm ? 3 : 1 / (1 + 14 * worse * worse + 1.5);
-        if (!calm && p.alarmed !== this.panic) { p.alarmed = this.panic; p.nextTear = p.nextRed = undefined; } // or one whose next fault was set in the calm stands untouched
+        if (!calm && p.alarmed !== this.panic) { p.alarmed = this.panic; p.nextTear = p.nextRed = undefined; }
         if (calm) { if (p.mend === undefined) p.red = p.mend = Math.random() < 0.5 ? time + 1.5 + Math.random() * 5.5 : 0; }
         else if (time > (p.nextRed ??= time + Math.random() * 3.5)) { p.red = worse > 0.45 ? time + 99 : time + 1.4 + Math.random() * 2.2 + 5 * worse; p.nextRed = p.red + (2 + Math.random() * 7) * often; }
         if (time > (p.nextTear ??= time + Math.random() * (calm ? 9 : 1.2))) { p.tear = time + 0.1 + Math.random() * (0.22 + 0.3 * worse); p.nextTear = p.tear + (0.8 + Math.random() * 4) * often; }
@@ -806,7 +797,7 @@ export class Screens {
       if (p.gone) torn = 0;
       const hers = [this.middle, this.facing]; if (its) [this.middle, this.facing] = [new THREE.Vector3(0, 1.2, -1.22), new THREE.Quaternion()];
       if (BEFORE[this.layout]?.includes(name)) [this.middle, this.facing] = [new THREE.Vector3(0, 1.2, 0), new THREE.Quaternion()];
-      if (there) p.frame = [this.middle.clone(), this.facing.clone()]; else if (p.frame) [this.middle, this.facing] = p.frame; // one that goes stays where it hung
+      if (there) p.frame = [this.middle.clone(), this.facing.clone()]; else if (p.frame) [this.middle, this.facing] = p.frame;
       const seen = wait && name !== "waiting" ? 1 : shown, big = there ? 0.75 + 0.25 * seen : 1;
       p.middle = this.hang(p.mesh, [p.at[0] + viewer + (its ? 0 : this.slide), p.at[1], p.at[2], p.at[3] * big * (0.5 + 0.5 * open), p.at[4] * big * (0.5 + 0.5 * open), ...tilt], shake);
       [this.middle, this.facing] = hers;

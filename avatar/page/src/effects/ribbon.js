@@ -12,7 +12,7 @@ export class Ribbon {
     this.mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.visible = false; scene.add(this.mesh);
   }
 
-  // width: a function of the place along the line, 0 to 1; clear: how solid it is at a point, 0 to 1
+  // width, clear: functions of the place along the line
   lay(points, camera, width, colour, opacity, clear) {
     const { position: at, color } = this.mesh.geometry.attributes, view = new V3().setFromMatrixColumn(camera.matrixWorld, 2), end = points.length - 1;
     for (let i = 0; i < this.count; i++) {

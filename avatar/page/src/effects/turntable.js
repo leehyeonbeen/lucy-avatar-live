@@ -2,10 +2,10 @@
 import * as THREE from "three";
 import { gain } from "../shared.js";
 
-const V3 = THREE.Vector3, RADIUS = 0.43, NARROW = 0.66, STEP = 50; // metres; narrower than deep; degrees between plans
+const V3 = THREE.Vector3, RADIUS = 0.43, NARROW = 0.66, STEP = 50; // metres; degrees between plans
 const FOLLOW = 0.4;
 
-// angle: degrees to the viewer's right of the front
+// angle: degrees
 function onRing(degrees, lower = 0, wider = 0) {
   const a = (degrees * Math.PI) / 180, r = RADIUS + wider, x = Math.sin(a) * r * NARROW, z = Math.cos(a) * r;
   return new V3(x, 1.25 + 0.37 * (r - z) + 0.42 * (Math.sqrt(x * x + 0.003) - 0.055) - lower, z - 0.03);
@@ -21,7 +21,6 @@ export class Turntable {
     this.ticks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.003, 0.016, 0.003), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }), 36); this.ticks.frustumCulled = false; this.ticks.renderOrder = 9; this.ticks.visible = false; scene.add(this.ticks);
   }
 
-  // view: 0 to 4
   update(dt, on, view, colour, level) {
     if (!on) { this.spread = 0; this.turn = 0; }
     this.spread += ((on ? 1 : 0) - this.spread) * gain(dt, 4.5); if (on) this.turn += ((view - 2) * STEP * FOLLOW - this.turn) * gain(dt, 4.5);

@@ -2,8 +2,8 @@
 import * as THREE from "three";
 import { canvas, facing, position, gain } from "../shared.js";
 
-const V3 = THREE.Vector3, W = 256, H = 180, BALL = 0.026, TAKEN = "log", HELD = 0.135; // which screen; its width in her hands
-const ACROSS = 16, DOWN = 11; // faces of the sheet
+const V3 = THREE.Vector3, W = 256, H = 180, BALL = 0.026, TAKEN = "log", HELD = 0.135;
+const ACROSS = 16, DOWN = 11;
 
 export class Toss {
   constructor(scene, body, screens) {
@@ -15,10 +15,9 @@ export class Toss {
     const flat = new THREE.PlaneGeometry(1, 1, ACROSS, DOWN); flat.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(flat.attributes.position.count * 3).fill(1), 3));
     this.sheet = mesh(flat, { map, depthWrite: false, vertexColors: true });
     const ball = new THREE.IcosahedronGeometry(1, 2), p = ball.attributes.position, colour = []; for (let i = 0; i < p.count; i++) { const v = new V3().fromBufferAttribute(p, i), k = 0.86 + 0.17 * Math.sin(v.x * 9 + v.y * 5) * Math.sin(v.y * 8 - v.z * 7); p.setXYZ(i, v.x * k, v.y * k, v.z * k); if (i % 3 === 0) { const shade = 0.45 + ((Math.sin(i * 12.9) * 43758.5) % 1 + 1) % 1 * 0.55; for (let n = 0; n < 3; n++) colour.push(shade, shade, shade); } } ball.setAttribute("color", new THREE.Float32BufferAttribute(colour, 3));
-    this.ball = mesh(ball, { vertexColors: true, side: THREE.FrontSide }); // no dark edge: on a thing of light it looks like a hole
+    this.ball = mesh(ball, { vertexColors: true, side: THREE.FrontSide });
   }
 
-  // k: 0 to 1
   fold(k, tall) {
     const p = this.sheet.geometry.attributes.position, colour = this.sheet.geometry.attributes.color, wrap = 0.001 + 2.9 * k, crease = (u, v) => Math.abs(Math.sin(u * 11 + v * 4 + 1)) + Math.abs(Math.sin(v * 13 - u * 6 + 2)) + 0.6 * Math.abs(Math.sin((u + v) * 17)) - 1.4;
     for (let i = 0; i < p.count; i++) {

@@ -1,10 +1,9 @@
-// A braindance: a clasp on each temple, and what she sees as a band around her head.
+// A braindance: clasps on her temples, a band around her head.
 import * as THREE from "three";
 import picture from "../../assets/braindance.webp"; // made by tools/braindance.py from a photograph by NASA
 import { canvas, facing, position, gain } from "../shared.js";
 
 const V3 = THREE.Vector3, BAND = { x: 0.262, z: 0.225, tall: 0.158, up: 0.05, reach: 1.34 }; // radii, height, level, how far round to each side
-// Metres from the head bone to her left.
 const SPINE = [[0.056, 0.106], [0.0715, 0.094], [0.081, 0.073], [0.0825, 0.049], [0.0765, 0.028]];
 const STEEL = "#dd93c6", DARK = "#7a3a6c", INK = "#3c2140", GLOW = "#ff3fc4", WHITE = new THREE.Color("#ffffff");
 
@@ -19,10 +18,10 @@ export class Braindance {
       fragmentShader: `uniform sampler2D map; uniform float time, level, torn; varying vec2 at;
         void main() {
           float row = floor(at.y * 26.0), slip = torn * (fract(sin(row * 12.9 + floor(time * 24.0) * 78.2) * 43758.5) - 0.5) * 0.09, side = abs(at.x * 2.0 - 1.0); vec2 p = vec2(at.x + slip, at.y);
-          vec3 c = vec3(texture2D(map, p + vec2(0.0022, 0.0)).r, texture2D(map, p).g, texture2D(map, p - vec2(0.0022, 0.0)).b); // the colours lie a little apart, as in any cheap projection
+          vec3 c = vec3(texture2D(map, p + vec2(0.0022, 0.0)).r, texture2D(map, p).g, texture2D(map, p - vec2(0.0022, 0.0)).b);
           float bright = dot(c, vec3(0.3, 0.55, 0.15)), lines = 0.86 + 0.14 * sin(at.y * 165.0 - time * 7.0), edge = smoothstep(0.045, 0.0, min(at.y, 1.0 - at.y)), sweep = smoothstep(0.05, 0.0, abs(fract(time * 0.17) * 1.5 - 0.25 - at.x));
           c = pow(c, vec3(0.72)) * 1.45; vec3 tone = c * vec3(1.0, 0.92, 1.04) + vec3(1.0, 0.45, 0.86) * (0.05 + edge * 0.75 + sweep * 0.22);
-          float open = smoothstep(side - 0.16, side, level * 1.25); // it unrolls from the middle to the sides
+          float open = smoothstep(side - 0.16, side, level * 1.25);
           float a = (mix(0.08, 0.95, smoothstep(0.26, 0.52, side)) * (0.34 + 0.95 * sqrt(bright)) + edge * mix(0.35, 0.75, side) + sweep * 0.12) * smoothstep(1.0, 0.90, side) * lines * open * min(1.0, level * 1.4);
           gl_FragColor = vec4(tone, clamp(a, 0.0, 0.92)); #include <colorspace_fragment>
         }`.replace("; #include <colorspace_fragment>", ";\n#include <colorspace_fragment>\n") }));

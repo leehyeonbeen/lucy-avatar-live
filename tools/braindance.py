@@ -1,9 +1,7 @@
-"""Makes avatar/page/assets/braindance.webp: a wide view of the surface of the moon with the earth above it, for the band of light around her eyes.
+"""Makes avatar/page/assets/braindance.webp: the surface of the moon with the earth above it.
 
-The earth is a photograph by NASA's EPIC camera (2018-09-12 22:03 UTC, over the Pacific), graded to gold and black with a blue
-edge; the ground is a landscape computed here. Quick test, with
-https://epic.gsfc.nasa.gov/archive/natural/2018/09/12/png/epic_1b_20180912220346.png in this folder:
-    uv run --with numpy --with pillow python braindance.py epic_1b_20180912220346.png braindance.webp 900
+The earth: NASA EPIC, https://epic.gsfc.nasa.gov/archive/natural/2018/09/12/png/epic_1b_20180912220346.png
+Usage: uv run --with numpy --with pillow python braindance.py EARTH.png braindance.webp 900
 """
 import sys, numpy as np
 from PIL import Image, ImageFilter
@@ -11,7 +9,7 @@ src, out, W = sys.argv[1], sys.argv[2], int(sys.argv[3]); H = round(W / 4.8); rn
 step = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
 mix = lambda a, b, t: np.asarray(a, float) * (1 - t[..., None]) + np.asarray(b, float) * t[..., None]
 S = 2; w, h = W * S, H * S; X, Y = np.meshgrid((np.arange(w) + .5) / w, (np.arange(h) + .5) / h)
-CENTRE, RADIUS, HORIZON = (.205, .47), .44, .72  # of the earth, in heights of the picture; where the ground begins
+CENTRE, RADIUS, HORIZON = (.205, .47), .44, .72
 
 # ---- the earth
 photo = np.asarray(Image.open(src).convert("RGB").filter(ImageFilter.MedianFilter(3))).astype(float) / 255; lum = photo @ [.3, .5, .2]
@@ -23,7 +21,7 @@ bright = (lum[j, i] * (1 - f) + lum[j, i + 1] * f) * (1 - g) + (lum[j + 1, i] * 
 ring = np.clip((np.minimum(r, .999) * 60).astype(int), 0, 59); haze = np.array([np.percentile(bright[ring == k], 12) if (ring == k).any() else 0 for k in range(60)]); bright = bright - np.interp(np.minimum(r, 1) * 60, np.arange(60) + .5, haze)
 cloud = np.clip(bright / .42, 0, 1)
 bands = lambda x, n, soft=.32: (lambda k, t: (k + step(.5 - soft / 2, .5 + soft / 2, t)) / n)(np.floor(x * n), x * n - np.floor(x * n))
-cloud = .45 * cloud + .55 * bands(cloud, 5)                                       # painted in a few tones
+cloud = .45 * cloud + .55 * bands(cloud, 5)
 sun = np.hypot(ex - .06, (ey - .34) * 1.15); gold = np.exp(-(sun / 1.05) ** 2); depth = 1 - .25 * step(.1, -1, ey)
 c = mix((.42, .31, .17), (1, .90, .66), np.clip(gold * 1.15, 0, 1)) * (cloud ** .85)[..., None]
 sea = np.array([.020, .045, .085]) + np.array([.50, .33, .12]) * (np.exp(-(sun / .30) ** 2) * .5)[..., None] + np.array([1, .86, .55]) * (np.exp(-(sun / .085) ** 2) * .85)[..., None]
@@ -37,7 +35,7 @@ for _ in range(900):
     x, y, a = rng.integers(2, w - 2), rng.integers(2, int(h * HORIZON)), rng.random() ** 3; sky[y, x] += a * np.array([.9, .95, 1]); sky[y, x + 1] += a * .5; sky[y + 1, x] += a * .4
 picture = sky * (1 - inside)[..., None] + earth * inside[..., None] + np.array([.22, .66, .92]) * air[..., None]
 
-# ---- the ground: heights, seen from standing height, nearest first; the light comes low from behind
+# ---- the ground
 G = 1024; k = np.fft.fftfreq(G) * G; kx, kz = np.meshgrid(k, k); amount = np.hypot(kx, kz); amount[0, 0] = 1
 wild = lambda power, seed: (lambda f: f / f.std())(np.real(np.fft.ifft2(np.fft.fft2(np.random.default_rng(seed).normal(size=(G, G))) * amount ** -power)))
 ridge = 1 - np.abs(np.clip(wild(1.9, 2) / 2, -1, 1)); land = .085 * wild(2.5, 1) + .045 * ridge ** 4 + .0050 * wild(1.5, 3) + .0016 * wild(1.0, 5)
@@ -47,14 +45,13 @@ for _ in range(300):
     land += s * .0021 * (np.where(d < 1, d ** 2 - 1, 0) * .9 + .42 * np.exp(-((d - 1.02) / .22) ** 2))
 SCALE = 9.0 / G; gz, gx = np.gradient(land, SCALE); n = np.stack([-gx, np.ones_like(gx), -gz], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True); L = np.array([-.62, .40, .52]); L /= np.linalg.norm(L)
 lit = np.clip(n @ L, 0, 1); far = np.linspace(0, 60, 60); shade = np.ones_like(land)
-for t in range(1, 46):  # what stands in its way
+for t in range(1, 46):
     shade = np.minimum(shade, step(.03, -.01, np.roll(land, (-round(t * L[2] / .81), -round(t * L[0] / .81)), (0, 1)) - land - t * SCALE * L[1] / .81))
 tone = np.clip(.10 + lit * 1.42 * (.14 + .86 * shade), 0, 1.25) * (.92 + .05 * wild(1.2, 7))
 hills = wild(2.6, 11); EYE, FOCUS, top = .92, h * 1.15, np.full(w, h, int); ground = np.zeros((h, w)); seen = np.zeros((h, w), bool); mist = np.zeros((h, w)); z = 1.55; column = np.arange(w)
 while z < 90:
     px = ((column - w / 2) / FOCUS * z / SCALE + 300) % G; pz = (z / SCALE) % G; a, b = px.astype(int), int(pz); fx, fz = px - a, pz - b; a2, b2 = (a + 1) % G, (b + 1) % G
     at = lambda m: (m[b, a] * (1 - fx) + m[b, a2] * fx) * (1 - fz) + (m[b2, a] * (1 - fx) + m[b2, a2] * fx) * fz
-    # Far away only wide, low hills are left of it, or it would stand up in needles.
     flat = 1 / (1 + (z / 4.2) ** 2); hx = ((column - w / 2) / FOCUS * z * 5 + 200) % G; hill = hills[int(z * 9) % G, hx.astype(int)]
     y = np.clip(HORIZON * h + (EYE - at(land) * flat - hill * .010 * z * (1 - flat)) * FOCUS / z, 0, h).astype(int); t = at(tone) * (.35 + .65 * flat) + (.50 + .13 * hill) * .65 * (1 - flat)
     for q in np.where(y < top)[0]:

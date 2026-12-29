@@ -1,32 +1,15 @@
-// Everything she does, as data. A state has several motions; a motion is a list of keys that follow one another.
-//
-// A key lasts `hold` seconds (a number or [shortest, longest]) and may set:
-//   hips [right, up, ahead] m    turn [forward, left, tilt] of the hips    spine [forward, left, tilt]    shrug [left, right]
-//   head [down, turn, tilt]      look [right, up] of eyes and head         follow: how much she minds the cursor
-//   left, right: a HAND          leftFoot, rightFoot: [up, out, ahead, heel lift, turn out, knee out]
-//   face: expressions 0..1       speed: how briskly the springs move       sway, slide, exhale
-//   holo: a layout of screens.js    alarm: they are red    plug: the cable is in her "hand" or "in" her neck
-//   float: 1 lifts her off the floor
-//   cube: "palm" or "build"    globe, spin    send: how many windows are out    wire, wire2: how much of the monowire of each wrist is out, 0 to 1    cut, cut2: their strokes, see wire.js
-//   lighter, spinner: the hand that has it    lid: the lighter is open    flame: it burns    fling: it is thrown up    whirl: the spinner is flicked
-//   view: the option of the menu she looks at, 0 to 4 from the viewer's left    pick: 1 she has chosen it, or the hand that takes it
-//   ghost: a pose of its own for the copy that leaves her body, with at [right, up, ahead] m, size, level, yaw, fly (how briskly) and torn (how much its picture tears)
-//   deep: 1 she is hooked to the big machine for a deep dive: cables in the back of her head, a visor over her eyes, crimson light (machine.js)
-//   moon: it shows above her, -1 on the viewer's left, 1 on the right
-//   bottle: a bottle of water is in her hand    gulp: she drinks
-//   draw: the hand whose finger leaves a line of light, or "hold" to keep it    duck, pen: the hand that has it    twirl: the pen goes round
-//   dream: whom she thinks of appears in the bubble    jiggle: the leg that shakes
-//   front: what she waits for hangs before her instead of behind her
-//   done: the progress bar is full    close: its screens go
-//   call: 1 rings, 2 talking, 3 ended    murmur: her lips move without a voice    cigarette
-//   blush: colour comes to her cheeks and is gone a second later
-// Angles are radians. Positive x is the viewer's right.
-//
-// A HAND is where the wrist goes, seen from a bone: [away from the middle, up, ahead] in metres, the same for both hands.
-// With `rests` it lies on her, and no gap is left.
-// `fiddle` rubs thumb and finger against each other.
-// With `hold` the "filter" of the cigarette or the "bottle" in her hand, or the "nail" of her first finger, goes to her lips instead. With `stay` it is not moved away from her body.
-// A motion may set `later`: not the first one when thinking begins, as it takes screens that must be there by then; `quiet`: she stands still, between two others in standby; `for`: the kinds of work it shows (read, edit, shell, web, agent, write); and `rare`: seldom chosen.
+// Everything she does, as data. A motion is a list of keys, in metres and radians, x to the viewer's right:
+//   hold                 seconds, or [shortest, longest]
+//   hips                 [right, up, ahead]
+//   turn, spine          [forward, left, tilt]
+//   head, look, shrug    [down, turn, tilt], [right, up], [left, right]
+//   left, right          a HAND: where the wrist goes, [outwards, up, ahead] from a bone
+//   leftFoot, rightFoot  [up, out, ahead, heel lift, turn out, knee out]
+//   holo                 a layout of screens.js
+//   ghost                the copy's own pose, with at, size, level, yaw, fly and torn
+//   call                 1 rings, 2 talking, 3 ended
+// What an effect reads is explained in effects/.
+// A motion may be `later` (not the first in thinking), `quiet` (she stands still), `for` kinds of work, `whole` (never cut short).
 export const HAND = {
   hang: { from: "hips", at: [0.185, -0.012, 0], elbow: [0.45, 0, -1], fingers: [0.03, -1, 0.12], palm: [-1, 0, 0.15], curl: 0.38 },
   hangLoose: { from: "hips", at: [0.195, 0, 0.035], elbow: [0.5, 0, -1], fingers: [0, -1, 0.3], palm: [-0.9, 0, -0.35], curl: 0.3 },
@@ -78,7 +61,7 @@ export const HAND = {
   strand: { from: "head", at: [0.088, -0.125, 0.125], stay: 1, elbow: [0.45, -1, 0.35], fingers: [-0.25, 0.92, -0.05], palm: [-0.55, 0, -0.85], curl: [0.3, 0.5, 0.68, 0.76], thumb: 0.45 },
   hairMid: { from: "head", at: [0.15, -0.035, 0.075], stay: 1, elbow: [0.6, -1, 0.35], fingers: [-0.35, 0.85, -0.4], palm: [-0.95, -0.15, -0.1], curl: 0.3, thumb: 0.2 },
   hairTip: { from: "head", at: [0.135, -0.135, 0.075], stay: 1, elbow: [0.5, -1, 0.3], fingers: [-0.25, 0.9, -0.35], palm: [-0.95, 0, -0.2], curl: 0.42, thumb: 0.4 },
-  nose: { from: "head", at: [0.088, -0.037, 0.143], stay: 1, elbow: [0.6, -1, 0.35], fingers: [-0.88, 0.47, 0.02], palm: [-0.1, -0.25, -1], curl: [0.12, 0.72, 0.84, 0.9], thumb: 0.7 }, // lower or nearer it goes into her face
+  nose: { from: "head", at: [0.088, -0.037, 0.143], stay: 1, elbow: [0.6, -1, 0.35], fingers: [-0.88, 0.47, 0.02], palm: [-0.1, -0.25, -1], curl: [0.12, 0.72, 0.84, 0.9], thumb: 0.7 },
   sneeze: { from: "head", at: [0.075, -0.06, 0.15], stay: 1, elbow: [0.75, -1, 0.4], fingers: [-0.72, 0.68, -0.05], palm: [-0.1, 0, -1], curl: 0.2, thumb: 0.2 },
   lips: { from: "head", at: [0, 0, 0.11], hold: "bottle", elbow: [0.7, -1, 0.3], fingers: [-0.55, 0.38, 0.5], palm: [-0.86, -0.1, -0.35], curl: 0.62, thumb: 0.55 },
   whisper: { from: "head", at: [0.092, -0.085, 0.125], elbow: [0.5, -1, 0.35], fingers: [-0.12, 1, 0.12], palm: [-0.85, 0, -0.55], curl: 0.08, thumb: 0.1 },
@@ -92,7 +75,7 @@ export const HAND = {
   browIn: { from: "head", at: [0.125, 0.02, 0.135], stay: 1, elbow: [0.6, -1, 0.7], fingers: [-0.58, 0.8, 0], palm: [-0.2, -0.1, -1], curl: [0.16, 0.16, 0.2, 0.28], thumb: 0.35 },
   browOut: { from: "head", at: [0.17, 0.012, 0.11], stay: 1, elbow: [0.7, -1, 0.65], fingers: [-0.42, 0.9, 0.03], palm: [-0.62, -0.1, -0.8], curl: [0.2, 0.2, 0.24, 0.3], thumb: 0.35 },
   forehead: { from: "head", at: [0.07, 0.0, 0.135], elbow: [0.4, -1, 0.5], fingers: [-0.55, 0.85, -0.2], palm: [-0.3, 0, -1], curl: 0.25 },
-  smokeMouth: { from: "head", at: [0, -0.002, 0.119], hold: "filter", elbow: [0.85, -1, 0.35], fingers: [-0.58, 0.8, 0.02], palm: [-0.1, 0, -1], curl: [0, 0, 0.85, 0.95], thumb: 0.5 }, // bent, her fingers go into her cheek
+  smokeMouth: { from: "head", at: [0, -0.002, 0.119], hold: "filter", elbow: [0.85, -1, 0.35], fingers: [-0.58, 0.8, 0.02], palm: [-0.1, 0, -1], curl: [0, 0, 0.85, 0.95], thumb: 0.5 },
   smokeRest: { from: "chest", at: [0.13, -0.02, 0.17], elbow: [0.45, -1, -0.2], fingers: [-0.1, 0.75, 0.65], palm: [-0.95, 0.1, 0], curl: [0.12, 0.14, 0.5, 0.6], thumb: 0.5 },
 };
 const move = (hand, by, more) => ({ ...hand, at: hand.at.map((v, i) => v + by[i]), ...more });
@@ -117,13 +100,13 @@ const HALF_SQUAT = { turn: [0.05, 0.22, 0], leftFoot: [0, -0.03, -0.01, 0.15, 0.
 const CROSSED = { hips: [-0.052, -0.01, -0.01], turn: [0, -0.1, -0.075], spine: [0, 0.1, 0.125], leftFoot: [0, -0.24, 0.13, 0.8, -0.62, -0.28], rightFoot: [0, 0, 0, 0, -0.05, 0.05] };
 const TOE_UP = { leftFoot: [0.026, -0.237, 0.14, 0.66, -0.62, -0.28] };
 const CROSSING = { hips: [-0.032, -0.012, 0], turn: [0, -0.04, -0.04], leftFoot: [0.045, -0.07, 0.13, 0.3, -0.1, 0.05] };
-const STRETCHED = { ...HAND.across, at: [-0.13, 0.13, 0.3], elbow: [1, 0.4, 0.6] }; // high enough for her upper arm to pass before her chest
-const LENS = { holo: "call", follow: 0.15 }, EASY = { happy: 0.1, surprised: 0.1 }; // EASY: when she plays with something
+const STRETCHED = { ...HAND.across, at: [-0.13, 0.13, 0.3], elbow: [1, 0.4, 0.6] };
+const LENS = { holo: "call", follow: 0.15 }, EASY = { happy: 0.1, surprised: 0.1 };
 const ZIPPO = { ...HAND.grip, at: [0.12, 0.03, 0.22], curl: 0.75, thumb: 0.35 }, POCKET = { ...HAND.hangLoose, at: [0.17, -0.01, 0.05], curl: 0.7 }, SPIN = { ...HAND.pinch, at: [0.11, 0.07, 0.22], curl: [0.2, 0.55, 0.3, 0.25], thumb: 0.6 };
 
 const PUSH = { from: "chest", at: [0.045, 0.1, 0.3], elbow: [1, -0.4, 0], fingers: [-0.97, 0.12, 0.05], palm: [0, 0.05, 1], curl: 0.3 };
 const WIDE = { from: "chest", at: [0.27, 0.36, 0.02], elbow: [0.4, -0.5, -1], fingers: [0.35, 0.95, 0.05], palm: [0.6, -0.5, 0.3], curl: 0.18 };
-const FROM_LIPS = { ...HAND.grip, at: [0.15, 0.0, 0.225], fingers: HAND.lips.fingers, palm: HAND.lips.palm }; // or its mouth goes up over her face
+const FROM_LIPS = { ...HAND.grip, at: [0.15, 0.0, 0.225], fingers: HAND.lips.fingers, palm: HAND.lips.palm };
 const FIDDLE = { ...HAND.strand, fiddle: 1, path: [0.002, 0.004, 1.9] };
 const INKING = { ...HAND.trace, at: [0.215, 0.14, 0.235] };
 const WREATH = { from: "head", at: [0.145, 0.01, 0.1], elbow: [0.7, -1, 0.35], fingers: [-0.3, 0.75, -0.4], palm: [-1, 0, -0.15], curl: [0.2, 0.35, 0.5, 0.6], thumb: 0.3 };
@@ -331,7 +314,7 @@ const STANDBY = [
     { ...RIGHT_LEG, moon: -1, hold: [2, 2.8], left: HAND.aside, right: HAND.heart, exhale: 1, spine: [-0.02, 0.05, 0.09], look: [-0.38, 0.5], head: [-0.08, 0, 0.11], follow: 0, speed: 0.75, face: { ou: 0.2, blink: 0.42 } },
     { hold: 1.4, look: [0, -0.1], head: [0.04, 0, 0], face: { blink: 0.4 } },
   ] },
-  { name: "drink water", keys: [ // the hand comes as it will be while she drinks, or the bottle hangs under her chin
+  { name: "drink water", keys: [
     { ...LEFT_LEG, hold: 0.6, right: HAND.aside, left: HAND.hangLoose, look: [-0.25, -0.25], head: [0.05, 0, 0.04] },
     { ...LEFT_LEG, bottle: 1, hold: 0.7, right: HAND.gripLow, left: HAND.hangLoose, look: [-0.3, -0.3], head: [0.07, 0, 0.05] },
     { ...LEFT_LEG, bottle: 1, hold: 1, right: HAND.grip, left: HAND.hip, look: [-0.15, -0.3], head: [0.07, 0, 0.05] },
@@ -454,9 +437,7 @@ const PONDER = { follow: 0.12, holo: "mind" };
 const NARROW = { blink: 0.32 }, SHUT = { blink: 0.95 };
 const CHIN = { ...PONDER, right: HAND.chin, left: { ...HAND.foldUnder, at: [-0.035, -0.07, 0.15] } };
 const FOLDED = { ...PONDER, left: HAND.foldUnder, right: HAND.fold };
-// A menu opens before her. She looks over the options, cannot decide between two, and then touches one.
-// side: the hand she uses. order: the options she looks at first. pick: the one she takes in the end, near enough for her hand. doubt: the other one.
-// All of it is drawn by lot, so no two times are the same.
+// side: the hand she uses. order: what she looks at first. pick: what she takes. doubt: the other one.
 function choose() {
   const pick = 1 + Math.floor(Math.random() * 3), side = pick === 1 ? "right" : pick === 3 ? "left" : Math.random() < 0.5 ? "right" : "left", doubt = pick === 2 ? (side === "right" ? 1 : 3) : 2;
   const order = [0, 1, 2, 3, 4].map((n) => [Math.random(), n]).sort((a, b) => a[0] - b[0]).slice(0, 3 + Math.round(Math.random())).map(([, n]) => n);
@@ -612,23 +593,18 @@ const THINKING = [
 
 const JACK = { follow: 0.1, sway: 0.8 };
 const SLACK = { from: "hips", at: [0.15, -0.05, 0.03], rests: 1, elbow: [0.3, 0, -1], fingers: [0, -1, 0.05], palm: [-1, 0, -0.1], curl: 0.5 };
-const HOOKED = { ...JACK, plug: "out", deep: 1, sway: 0.15, follow: 0, hips: [0, -0.02, 0.012], spine: [0.05, 0, 0], shrug: [-0.22, -0.22], head: [0.27, 0, 0], left: SLACK, right: SLACK, face: { blink: 1 } }; // leaning she looks ill at ease
+const HOOKED = { ...JACK, plug: "out", deep: 1, sway: 0.15, follow: 0, hips: [0, -0.02, 0.012], spine: [0.05, 0, 0], shrug: [-0.22, -0.22], head: [0.27, 0, 0], left: SLACK, right: SLACK, face: { blink: 1 } };
 const SPENT = { ...JACK, plug: "out", sweat: 1, follow: 0, sway: 0.5 };
-// With her hands on her thighs her upper arms would turn all the way back.
 const DANGLE = { from: "hips", at: [0.19, -0.03, 0.06], elbow: [0.4, 0, -1], fingers: [0, -1, 0.15], palm: [-0.8, 0, -0.4], curl: 0.42 };
-// Deeper, her collar slides in across her chest.
 const DOUBLED = { hips: [0, -0.07, -0.07], spine: [0.32, 0, 0.03], shrug: [0.04, 0.04], head: [0.24, 0, 0.05], look: [0, -0.4], left: DANGLE, right: DANGLE };
-// Quick and shallow, her collar hops.
 const BREATH_IN = { ...SPENT, ...DOUBLED, speed: 0.6, hips: [0, -0.055, -0.06], look: [0, -0.2], face: { blink: 0.8, aa: 0.3 } };
 const BREATH_OUT = { ...SPENT, ...DOUBLED, speed: 0.5, exhale: 1, spine: [0.35, 0, 0.03], shrug: [0, 0], head: [0.3, 0, 0.05], face: { blink: 0.85, oh: 0.45 } };
 const PANT = [{ ...BREATH_IN, hold: 1.2, spine: [0.13, 0, 0.03], shrug: [0.07, 0.07], head: [0.02, 0, 0.05] }, { ...BREATH_OUT, hold: 1.4 }];
 const SOUL = { float: 1, size: 0.67, sway: 0.6, follow: 0, hips: [0, 0, 0], turn: [0.08, 0, 0], spine: [0, 0, 0], shrug: [0, 0], head: [0, 0, 0], look: [0, 0], face: {}, leftFoot: [0.05, -0.03, -0.08, 0, 0, 0.1], rightFoot: [0.2, -0.03, -0.16, 0, 0, 0.12] };
-// With strokes and turns on the way it looked stiff.
 const LEAVES = [
   { hold: 0.85, ghost: { ...SOUL, at: [0.03, 0.34, -0.28], size: 0.92, level: 0.85, fly: 0.6, speed: 0.9, left: HAND.hangLoose, right: HAND.hangLoose, shrug: [0.05, 0.05], head: [0.12, 0, 0.03], face: { blink: 1 } } },
   { hold: 1.4, ghost: { ...SOUL, at: [0.25, 0.36, -0.4], fly: 0.6, speed: 0.9, left: HAND.low, right: move(HAND.touch, [0, -0.04, 0]), spine: [0.06, -0.1, 0], look: [0.4, -0.05], head: [0.04, 0, -0.05], face: { blink: 0.3 } } },
 ];
-// The two never do the same at the same time.
 const TEAM = { ...JACK, holo: "team", left: HAND.type, right: HAND.type, look: [0, -0.22], head: [0.05, 0, 0] };
 const TYPES = { ...SOUL, left: HAND.type, right: HAND.type, look: [0, -0.3], head: [0.05, 0, 0.04] };
 const HERS = move(HAND.touch, [-0.07, -0.07, 0]);
@@ -645,7 +621,6 @@ const DOUBLE = [
   { ...TEAM, ...LEFT_LEG, hold: [2, 2.8], left: HAND.low, right: move(HERS, [0.03, 0.04, 0]), look: [0.05, -0.15], ghost: { ...TYPES, at: [0.24, 0.55, -0.4] } },
   { ...TEAM, hold: 1.2, left: HAND.low, right: HAND.offerIn, look: [0, 0.05], ghost: { ...SOUL, at: [0, 0.03, -0.12], size: 1, level: 0.7, left: HAND.hangLoose, right: HAND.hangLoose, fly: 0.6, face: { blink: 1 } } },
 ];
-// Her elbow out at her side, or her shoulder looks put out.
 const WIND = { ...HAND.whipUp, at: [0.3, 0.34, 0.11], elbow: [1, -0.25, 0.2] };
 const LASH = { ...JACK, holo: "wall", wire: 1, sway: 0.4 }, WHIP = { ...HAND.whipDown, at: [0.03, -0.01, 0.33], elbow: [1, 0, 0.3] };
 const BUILD = { ...JACK, holo: "edit", cube: "build" }, PICK = move(HAND.pinch, [-0.012, 0.012, 0.006]), CLOSED = { curl: [0.5, 0.55, 0.75, 0.82], thumb: 0.95 };
@@ -730,8 +705,8 @@ const WORKING = [
     { ...JACK, ...LEFT_LEG, holo: "agents", send: 4, hold: [2, 3], left: HAND.foldUnder, right: HAND.fold, look: [0.35, 0.05], head: [0.02, 0, 0.03] },
   ] },
   { name: "work with her double", for: ["agent"], keys: DOUBLE },
-  { name: "a double for once", rare: 1, keys: DOUBLE },
-  { name: "monowire", rare: 1, keys: [
+  { name: "a double for once", whole: 1, keys: DOUBLE },
+  { name: "monowire", whole: 1, keys: [
     { ...LASH, wire2: 1, ...RIGHT_LEG, hold: 1.0, speed: 0.9, right: { ...HAND.sweep, at: [0.23, -0.12, 0.12] }, left: { ...HAND.sweep, at: [0.21, -0.14, 0.1] }, spine: [0.02, 0.05, 0.1], look: [-0.15, -0.25], head: [0.07, 0, -0.03], face: { blink: 0.4, angry: 0.1 } },
     { ...LASH, wire2: 1, ...RIGHT_LEG, cut: 3, hold: 0.6, speed: 1.1, hips: [-0.02, 0.006, -0.01], turn: [0, -0.1, -0.02], right: WIND, left: HAND.aside, spine: [-0.1, -0.4, 0.06], shrug: [0, 0.06], look: [0.25, 0.05], head: [0, 0.1, 0.02], face: { angry: 0.3, blink: 0.15 } },
     { ...LASH, wire2: 1, cut: 1, cut2: 3, hold: 0.2, speed: 3.2, hips: [0.03, -0.03, 0.02], turn: [0, 0.12, 0.03], spine: [0.14, 0.46, -0.04], right: WHIP, left: WIND, shrug: [0.06, 0], look: [0.05, -0.1], head: [0.07, -0.06, 0], face: { angry: 0.5, blink: 0.1 } },
@@ -745,12 +720,12 @@ const WORKING = [
 
 
 
-  { name: "deep dive", rare: 1, keys: [
+  { name: "deep dive", whole: 1, keys: [
     { ...JACK, plug: "in", holo: "orbit", hold: 0.5, speed: 1.3, right: HAND.port, left: HAND.hangLoose, head: [0.05, 0.08, 0.13], look: [0.1, -0.15] },
     { ...JACK, plug: "hand", hold: 0.45, speed: 1.3, right: move(HAND.port, [0.05, -0.03, 0.05]), left: HAND.hangLoose, head: [0.03, 0.04, 0.08], look: [0.15, -0.1], face: { blink: 0.5 } },
     { ...JACK, plug: "out", deep: 1, hold: 1.0, left: HAND.hangLoose, right: HAND.hangLoose, spine: [-0.04, 0, 0], look: [0, 0.5], head: [-0.12, 0, 0] },
     { ...JACK, plug: "out", deep: 1, hold: 0.35, speed: 2, hips: [0, 0.012, 0.01], spine: [-0.13, 0, 0], shrug: [0.2, 0.2], head: [-0.34, 0, 0.04], left: HAND.low, right: HAND.low, face: { wince: 0.7, angry: 0.55 } },
-    { ...JACK, plug: "out", deep: 1, hold: 0.7, speed: 1.2, sway: 0.2, spine: [-0.06, 0, 0.03], shrug: [0.14, 0.17], head: [-0.2, 0.05, 0.12], left: HAND.low, right: HAND.low, face: { wince: 0.78, angry: 0.7 } }, // shut all the way she looks asleep
+    { ...JACK, plug: "out", deep: 1, hold: 0.7, speed: 1.2, sway: 0.2, spine: [-0.06, 0, 0.03], shrug: [0.14, 0.17], head: [-0.2, 0.05, 0.12], left: HAND.low, right: HAND.low, face: { wince: 0.78, angry: 0.7 } },
     ...LEAVES.map((k) => ({ ...HOOKED, holo: "dive", speed: 0.7, ...k })),
     { ...HOOKED, holo: "dive", hold: [2, 2.6], ghost: { ...SOUL, at: [0.25, 0.31, -0.4], left: HAND.type, right: HAND.type, look: [0, -0.3], head: [0.05, 0, 0.05] } },
     { ...HOOKED, holo: "dive", hold: 0.6, ghost: { ...SOUL, at: [0.25, 0.34, -0.46], left: HAND.trace, right: HAND.type, look: [0.55, 0.05], speed: 1.3 } },
@@ -765,12 +740,11 @@ const WORKING = [
     { ...HOOKED, sweat: 1, holo: "danger", hold: [1.2, 1.6], ghost: { ...SOUL, at: [0.24, 0.55, -0.4], torn: 0.08, speed: 1.6, left: HAND.type, right: HAND.type, look: [0, -0.3], head: [0.07, 0, 0.05] } },
     { ...HOOKED, sweat: 1, holo: "fled", hold: 0.7, ghost: { ...SOUL, at: [0.24, 0.55, -0.4], left: { ...HAND.trace, at: [0.13, 0.2, 0.24] }, right: HAND.hip, look: [-0.3, 0.45] } },
     { ...HOOKED, sweat: 1, holo: "fled", hold: 1.1, ghost: { ...SOUL, at: [0, 0.03, -0.1], size: 1, level: 0.75, left: HAND.hangLoose, right: HAND.hangLoose, head: [0.05, 0, 0], face: { blink: 1 }, fly: 0.8 } },
-    // An open mouth would look like a laugh.
     { ...SPENT, holo: "burst", hold: 0.4, speed: 1.9, hips: [0, 0, -0.02], left: SLACK, right: SLACK, spine: [-0.14, 0, 0], shrug: [0.04, 0.04], head: [-0.2, 0, 0], look: [0, 0.2], face: { surprised: 1, angry: 0.45, ou: 0.4 } },
     { ...SPENT, holo: "burst", hold: 0.4, speed: 1.5, hips: [-0.02, -0.02, -0.03], left: SLACK, right: SLACK, spine: [0.04, 0, -0.05], shrug: [0.05, 0.03], head: [0.02, 0.07, -0.08], look: [0.2, -0.1], face: { surprised: 0.6, wince: 0.4, angry: 0.6, ou: 0.2 } },
     { ...SPENT, holo: "burst", hold: 0.5, speed: 1.3, hips: [0.02, -0.04, -0.04], left: SLACK, right: SLACK, spine: [0.2, 0, 0.05], shrug: [0.04, 0.04], head: [0.2, -0.05, 0.08], look: [0, -0.3], face: { wince: 0.8, angry: 0.7 } },
     { ...SPENT, ...DOUBLED, holo: "after", hold: 0.6, speed: 1.2, face: { wince: 0.6, angry: 0.3, oh: 0.3 } },
-    ...PANT.map((k) => ({ ...k, holo: "after", hold: k.hold * 0.7, speed: k.speed * 1.4 })), // slow, she seemed to hang there
+    ...PANT.map((k) => ({ ...k, holo: "after", hold: k.hold * 0.7, speed: k.speed * 1.4 })),
     { ...SPENT, ...RIGHT_LEG, holo: "after", hold: 0.7, speed: 1, left: HAND.hip, right: WIPE, spine: [0.08, 0.04, 0.1], look: [0, -0.15], head: [0.07, 0, 0.03], face: { blink: 0.9 } },
     { ...SPENT, ...RIGHT_LEG, holo: "after", hold: 0.6, speed: 1, exhale: 1, left: HAND.hip, right: move(WIPE, [0.055, -0.004, -0.03]), spine: [0.07, 0.04, 0.1], look: [0, -0.15], head: [0.06, -0.05, 0.05], face: { blink: 0.85, ou: 0.3 } },
     { ...JACK, sweat: 1, holo: "desk", hold: 1.6, speed: 0.8, left: HAND.type, right: HAND.type, spine: [0.06, 0, 0.02], shrug: [-0.05, -0.05], look: [0, -0.2], head: [0.09, 0, 0.04], face: { blink: 0.45 } },
@@ -837,7 +811,7 @@ const BORED = [
   { name: "crouch and wait", keys: [
     { hold: 0.9, speed: 0.85, hips: [0, -0.12, -0.04], spine: [0.2, 0, 0], ...HALF_SQUAT, right: HAND.low, left: HAND.low },
     { ...SQUAT, ...LOWERING, hold: 1.05 },
-    { ...SQUAT, hold: 0.65, speed: 0.8, left: { ...HAND.low, at: [0.13, 0.03, 0.2] }, right: move(HAND.hug, [0.05, 0.1, 0.05]), head: [0.02, 0, -0.04] }, // over the knees, not through them
+    { ...SQUAT, hold: 0.65, speed: 0.8, left: { ...HAND.low, at: [0.13, 0.03, 0.2] }, right: move(HAND.hug, [0.05, 0.1, 0.05]), head: [0.02, 0, -0.04] },
     { ...SQUAT, hold: 1.4, speed: 0.8, left: HAND.chinRest, right: HAND.hug, head: [0.02, 0, -0.1] },
     { ...SQUAT, hold: [2.4, 3.6], left: HAND.chinRest, right: HAND.hug, head: [0, 0, -0.16], look: [0.45, 0.05], face: { blink: 0.35 } },
     { ...SQUAT, hold: 1.6, left: HAND.chinRest, right: HAND.hug, spine: [0.45, -0.1, 0.02], shrug: [-0.05, -0.05], head: [0.05, 0, -0.18], look: [0.1, -0.25], exhale: 1, face: { blink: 0.75, ou: 0.4 } },
@@ -848,7 +822,7 @@ const BORED = [
 
 const PASTIMES = ["flick her lighter", "fidget spinner", "drink water", "gaze at the moon", "glitch", "stretch", "side stretch", "shoulder stretch", "smoke", "squat and smoke", "play with her hair", "legs crossed", "blow a bubble", "it is late", "neck", "roll shoulders", "chest stretch"];
 export const WAITING = [...BORED, ...STANDBY.filter((m) => PASTIMES.includes(m.name))];
-// Small things that come over her; what takes long is a pastime.
+// Small things that come over her.
 const SMALL = ["sneeze", "glitch", "tuck hair"];
 export const ASIDES = STANDBY.filter((m) => SMALL.includes(m.name));
 const RACK = [
@@ -1020,8 +994,8 @@ const SPEAKING = [
 // Between sentences.
 export const PAUSE = { ...REST, left: HAND.clasp, right: move(HAND.clasp, [0, 0.02, 0.012]), head: [0.01, 0, 0.04] };
 
-// What she holds goes to the other hand, her screens to the other side (`mirror`, which the effects read).
-const SIDED = ["plug", "target", "view", "deep", "send"]; // these use fixed places
+// Left and right exchanged.
+const SIDED = ["plug", "target", "view", "deep", "send"];
 export const canFlip = (m) => !m.oneSided && !m.keys.some((k) => SIDED.some((name) => k[name]));
 export function flip(key) {
   const k = { ...REST, ...key }, other = { left: "right", right: "left" }, turn = ([a, b, c]) => [a, -b, -c], side = (v) => other[v] || v;
@@ -1030,7 +1004,6 @@ export function flip(key) {
     ghost: k.ghost && { ...flip({ ...k.ghost, mirror: true }), at: [-k.ghost.at[0], k.ghost.at[1], k.ghost.at[2]] } };
 }
 
-// A name stands for the keys of that motion.
 for (const m of STANDBY) m.keys = m.keys.flatMap((k) => (typeof k === "string" ? STANDBY.find((o) => o.name === k).keys : [k]));
 export const WORN = STANDBY.find((m) => m.name === "worn out");
 export const STATES = { standby: STANDBY, listening: LISTENING, thinking: THINKING, coding: WORKING, speaking: SPEAKING };
@@ -1067,12 +1040,12 @@ export const JACK_IN = [
   { hold: 1, plug: "in", holo: "wide", left: { ...HAND.touch, at: [0.19, 0.06, 0.18], curl: 0.08 }, right: { ...HAND.touch, at: [0.19, 0.06, 0.18], curl: 0.08 }, spine: [-0.03, 0, 0], look: [0, 0.05], follow: 0 },
 ];
 
-const ON_ARM = { from: "chest", at: [-0.131, 0.144, 0.089], elbow: [0.46, 0.1, 0.656], fingers: [-0.38, -0.11, -0.92], palm: [0.7, -0.23, -0.67], curl: 0.42, thumb: 0.3, stay: 1 }; // found by trying which place really touches it
+const ON_ARM = { from: "chest", at: [-0.131, 0.144, 0.089], elbow: [0.46, 0.1, 0.656], fingers: [-0.38, -0.11, -0.92], palm: [0.7, -0.23, -0.67], curl: 0.42, thumb: 0.3, stay: 1 };
 const HANGS = { from: "hips", at: [0.218, -0.01, 0.129], elbow: [0.6, 0, -1], fingers: [-0.05, -1, 0.3], palm: [-0.9, 0, -0.3], curl: 0.4 };
 const FIST = { curl: [1, 1, 1, 1], thumb: 0.7 };
 const ON_SHOULDER = { from: "chest", at: [-0.1, 0.18, 0.12], elbow: [0.7, -0.3, 0.8], fingers: [-0.5, 0.2, -0.83], palm: [0.15, -0.6, -0.45], curl: 0.35, thumb: 0.3, stay: 1 };
 const COOL = { follow: 0.4 }, CROSS = { angry: 0.5, blink: 0.2, flat: 1 }, DRY = { angry: 0.35, blink: 0.36, flat: 1 }, GLARE = { angry: 0.65, blink: 0.1, flat: 1 }, FURY = { angry: 0.95, blink: 0.04, flat: 1 };
-const LET_GO = { ...COOL, hold: 0.4, speed: 1.15, left: HAND.hangLoose, right: { ...HAND.low, at: [0.06, -0.06, 0.24], elbow: [0.35, -1, 0.05] }, follow: 1, face: DRY }; // straight down, its elbow goes up past her shoulder
+const LET_GO = { ...COOL, hold: 0.4, speed: 1.15, left: HAND.hangLoose, right: { ...HAND.low, at: [0.06, -0.06, 0.24], elbow: [0.35, -1, 0.05] }, follow: 1, face: DRY };
 const HUG_LOW = { from: "chest", at: [-0.035, -0.075, 0.15], elbow: [0.9, -0.5, 0.1], fingers: [-1, -0.05, -0.1], palm: [0, 0, -1], curl: 0.3 };
 const ON_DECK = { from: "hips", at: [0.17, 0.13, 0.17], elbow: [0.9, 0.1, -0.4], fingers: [-0.25, -0.9, 0.2], palm: [-0.35, -0.1, -0.95], curl: 0.3 };
 // near: the hand on the clicked side. away: turns her head from it.
@@ -1144,10 +1117,8 @@ export const REACTIONS = {
   ],
 };
 
-// What she does when she is touched, by the part of her. She is cool and a little teasing: she keeps her distance, pays it back,
-// or lets it pass, and does not squeal. again: not at the first touch; level: only after so many of the same part in a short time, when her
-// patience is out; still: she does not start at all, more and more often the more she is used to it; last: that is the end of it. Written for a touch on her left, the viewer's right; on the other side it is played
-// the other way round, except where it says `one`: those need a certain hand.
+// What she does when touched. again: not the first time; level: after so many touches; still: she does not start; last: that is the end of it;
+// one: needs a certain hand, so it is not mirrored.
 const again = (times, ...keys) => Array.from({ length: times }, () => keys).flat();
 const ON_HEAD = { from: "head", at: [0.14, 0.18, 0.05], stay: 1, elbow: [1, -0.35, 0.45], fingers: [-0.86, 0.46, -0.2], palm: [-0.45, -0.88, -0.1], curl: 0.24, thumb: 0.2 };
 const STOP = { from: "chest", at: [0.1, 0.09, 0.31], elbow: [0.6, -1, -0.1], fingers: [-0.05, 1, 0.12], palm: [-0.05, 0, 1], curl: 0.05, thumb: 0.05 };
@@ -1181,9 +1152,8 @@ const STARE = [
   { ...COOL, hold: [1.7, 2.4], speed: 0.8, turn: [0, -0.1, 0], left: HAND.hangLoose, right: HAND.hangLoose, head: [0.04, 0.1, 0.03], follow: 1, face: { angry: 0.55, blink: 0.34 } },
   { ...COOL, hold: 1, speed: 0.8, left: HAND.hangLoose, right: HAND.hangLoose, head: [0.01, -0.16, 0.02], look: [-0.5, 0.08], follow: 0, face: { blink: 0.5 } },
 ];
-// What she does about a hand on her body. First of all a person lays her own hands on the place; what comes then is another thing each time.
-// own, other: the hands that cover it, that of the touched side and the other one; start: what the touch does to her; blow: where the hand
-// ends that strikes the other away; down: how far down she looks to the place; tender: she starts, blushes, and is furious.
+// own, other: the hands that cover the place; start: what the touch does; blow: where the striking hand ends; down: how far she looks down;
+// tender: she blushes.
 const onBody = ({ own, other, start, tender, blow, down }) => {
   const first = (more) => ({ hold: 0.5, speed: tender ? 1.9 : 1.6, left: own, right: other, look: [0, down], follow: 0, ...start, ...(tender ? { blush: 1, face: START } : { face: CROSS }), ...more });
   const strike = { ...LEFT_LEG, hold: 0.4, speed: tender ? 2.25 : 2.1, spine: [start.spine[0] * 0.5, tender ? -0.3 : -0.18, -0.06], left: { ...HAND.sweep, at: blow }, look: [0.15, down], follow: 0.3, face: GLARE };

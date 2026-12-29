@@ -1,4 +1,4 @@
-"""Writes every part of the Sketchfab Lucy to parts.npz in glTF axes (y up, facing +z, metres).
+"""Writes every part of the Sketchfab Lucy to parts.npz (glTF axes, metres).
 
 Usage: Blender -b --factory-startup -P export_parts.py -- source/*.fbx parts.npz
 """

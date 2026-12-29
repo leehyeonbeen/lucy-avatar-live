@@ -1,5 +1,4 @@
-// A plain skeleton in world axes, in a T-pose when nothing is turned. The body moves this one, and apply() hands it to the
-// model, whichever way the file faces (VRM 0.x looks backwards) and whichever optional bones it leaves out.
+// A plain skeleton in world axes; apply() hands its turns to the model.
 import * as THREE from "three";
 import { facing, position } from "./shared.js";
 
