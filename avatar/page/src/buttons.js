@@ -1,7 +1,8 @@
 // The small buttons beside her legs. The window keeps the mouse to itself, so where it is and what it presses come in through over(), press() and slide().
 
 const ICONS = { // Lucide (ISC), (c) Lucide Contributors; in part Feather (MIT), (c) Cole Bemis
-  talk: ["M7.9 20A9 9 0 1 0 4 16.1L2 22Z", "M8 12h.01M12 12h.01M16 12h.01"],
+  talk: ["M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3"],
+  chat: ["M7.9 20A9 9 0 1 0 4 16.1L2 22Z", "M8 12h.01M12 12h.01M16 12h.01"],
   voice: ["m5 8 6 6", "m4 14 6-6 2-3", "M2 5h12", "M7 2h1", "m22 22-5-10-5 10", "M14 18h6"],
   volume: ["M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z", "M16 9a5 5 0 0 1 0 6", "M19.364 18.364a9 9 0 0 0 0-12.728"],
   speed: ["m12 14 4-4", "M3.34 19a10 10 0 1 1 17.32 0"],
@@ -11,7 +12,7 @@ const ICONS = { // Lucide (ISC), (c) Lucide Contributors; in part Feather (MIT),
   size: ["M15 3h6v6", "m21 3-7 7", "m3 21 7-7", "M9 21H3v-6"],
   hide: ["M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49", "M14.084 14.158a3 3 0 0 1-4.242-4.242", "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143", "m2 2 20 20"],
 };
-const NAMES = { talk: "Talk to her", voice: "Voice mode", volume: "Voice volume", speed: "Voice speed", front: "Face front", fps: "Frames per second", quality: "Quality", size: "Size", hide: "Hide" };
+const NAMES = { talk: "Talk", chat: "Private chat", voice: "Voice mode", volume: "Voice volume", speed: "Voice speed", front: "Face front", fps: "Frames per second", quality: "Quality", size: "Size", hide: "Hide" };
 const NOTES = { hide: "Type /lucy-avatar\nto show her again" }; // the command is in plugin/init.js
 const DEFAULTS = { voice: "Off", volume: "Medium", speed: "1.1", fps: "60", quality: "Medium", size: "Medium" };
 const CHOICES = { // [value, word, what it is]; columns
@@ -22,18 +23,18 @@ const CHOICES = { // [value, word, what it is]; columns
 };
 const SLIDERS = { volume: [0.5, 1, 1.6], size: [0.65, 1, 1.9] }; // at the ticks; settings() brings the sizes that fit the screen
 const TICKS = ["Small", "Medium", "Large"], MARKS = [0, 0.25, 0.5, 0.75, 1], CATCH = 0.07; // of the slider's length: so near a tick, it is taken
-const SIDES = [["talk", "voice", "volume", "speed", "front"], ["fps", "quality", "size", "hide"]];
+const SIDES = [["talk", "chat", "voice", "volume", "speed"], ["fps", "quality", "size", "front", "hide"]];
 const COMES = 0.4, STAYS = 0.6; // seconds over her before they come, and away before they go
-const ASIDE = 0.3, TOP = 0.56, EDGE = 14; // metres from her middle and from the floor; points around them that still count
-const HIGH = 192, WIDE = 98; // points: a column; at least this far from her middle, or what opens would cover the other column
+const ASIDE = 0.22, TOP = 0.56, EDGE = 14; // metres from her middle and from the floor; points around them that still count
+const HIGH = 184, WIDE = 98; // points: a column; at least this far from her middle, or what opens would cover the other column
 const STYLE = `#buttons { position: fixed; inset: 0; opacity: 0; transition: opacity 0.18s; pointer-events: none; font: 700 11px/13px Menlo, monospace; text-shadow: 0 0 3px var(--deep), 0 0 2px var(--deep); }
 #buttons.on { opacity: 1; }
 #buttons .side { position: absolute; display: flex; flex-direction: column; gap: 6px; width: 32px; height: ${HIGH}px; }
 #buttons .one { position: relative; width: 32px; height: 32px; box-sizing: border-box; border: 1px solid var(--main); border-radius: 9px; background: color-mix(in srgb, var(--deep) 60%, transparent); color: var(--soft); }
-#buttons .one:last-child { margin-top: auto; }
 #buttons .one.lit { z-index: 1; border-color: var(--hot); color: var(--hot); box-shadow: 0 0 10px var(--main); }
 #buttons svg { position: absolute; inset: 6px; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #buttons .more { position: absolute; top: 50%; transform: translateY(-50%); display: none; box-sizing: border-box; width: max-content; padding: 6px; border: 1px solid var(--main); border-radius: 9px; background: color-mix(in srgb, var(--deep) 45%, transparent); color: var(--soft); white-space: nowrap; text-align: center; }
+#buttons .one.on { border-color: #fff; background: var(--state); color: #fff; }
 #buttons .side:first-child .more { left: 36px; } #buttons .side:last-child .more { right: 36px; }
 #buttons .one.lit .more { display: block; }
 #buttons .more > * { display: none; } #buttons .one.open .more > * { display: grid; }
@@ -99,6 +100,12 @@ export class Buttons {
     if (now.sizes) this.stops.size = now.sizes;
     for (const e of this.all.querySelectorAll(".grid span")) e.classList.toggle("now", now[e.closest(".one").dataset.name] === JSON.parse(e.dataset.value));
     for (const name of Object.keys(SLIDERS)) { const one = this.all.querySelector(`[data-name=${name}]`); if (one !== this.held && now[name]) this.knob(one, inPoints(this.stops[name], now[name])); }
+  }
+
+  // doing: what Talk does, or "" while it is off
+  talks(doing, colour) {
+    const one = this.all.querySelector("[data-name=talk]"); one.classList.toggle("on", !!doing);
+    one.style.setProperty("--state", colour); one.querySelector(".more").textContent = doing || NAMES.talk;
   }
 
   knob(one, at) {

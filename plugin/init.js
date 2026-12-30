@@ -198,7 +198,8 @@ module.exports = plugin.defineWindow((ctx) => {
     follow();
     avatarShow(avatarWanted(), false);
     const now = doing(), sign = !(chat || reading) || !LOOKS[now] ? "" : now === "loading" ? "Initializing voice" : LOOKS[now][0];
-    if (sign !== avatar.doing && avatarSend({ type: "voicing", text: sign })) avatar.doing = sign;
+    const told = sign + !!chat;
+    if (told !== avatar.told && avatarSend({ type: "voicing", text: sign, talk: !!chat })) avatar.told = told;
     if (chat && doing() !== drawn) redraw();
   }
 
@@ -281,7 +282,7 @@ module.exports = plugin.defineWindow((ctx) => {
       avatar.visible = true;
       avatarWindow();
       avatarShow(avatarWanted(), true);
-      avatar.doing = "";
+      avatar.told = "";
       avatarSync();
       return;
     }
@@ -327,6 +328,10 @@ module.exports = plugin.defineWindow((ctx) => {
       avatarSync();
     } else if (msg.type === "chat_voice") {
       talkHer();
+    } else if (msg.type === "talk") {
+      if (!voiceThere) fail("Talk needs her voice: run ./install.sh --voice");
+      else if (avatar.inChat) talkHer();
+      else toggleTalk(onScreen || DRAFT, onScreen ? onServer : undefined);
     } else if (msg.type === "chat") {
       task.spawn(() => talkReply(msg));
     } else if (msg.type === "remark") {

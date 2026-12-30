@@ -9,6 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(HERE, "../local/build")
 DOCS = os.path.join(HERE, "../docs")
+PAGE = os.path.join(HERE, "../local/page")
 FPS = 10
 FONT = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 15)
 STAND = "avatar.quality('best');avatar.play('standby','stand');avatar.simulate(2.5);"
@@ -38,6 +39,9 @@ SCENES = {
                                               ("snap", STAND, [(6, "avatar.play('speaking','snap her fingers')", "")]), ("thumbs up", STAND, [(6, "avatar.play('speaking','thumbs up')", "")]),
                                               ("first and second", STAND, [(6, "avatar.play('speaking','first and second')", "")]), ("brush it aside", STAND, [(6, "avatar.play('speaking','brush it aside')", "")]),
                                               ("underline it", STAND, [(6, "avatar.play('speaking','underline it')", "")]), ("who knows", STAND, [(6, "avatar.play('speaking','who knows')", "")])]),
+    # with her buttons and captions; what happens is in controls.js
+    "controls": dict(wide=380, across=2, page=True, cells=[(caption, open(os.path.join(HERE, "controls.js"), encoding="utf8").read() + STAND + "scene('%s');" % name, [(11.8, "", "next(%f)" % (1 / FPS))])
+                                                           for caption, name in (("the buttons beside her", "buttons"), ("Talk", "talk"))]),
 }
 ACROSS = 4
 
@@ -69,10 +73,11 @@ def pointer(sheet, x, y, seconds):
     sheet.alpha_composite(small, (max(0, min(sheet.width - 30, round(x) - 2)), max(0, min(sheet.height - 30, round(y) - 2))))
 
 
-def record(cell, talks, fps):
+def record(cell, scene):
     """Plays one cell: its caption, pictures and click (picture, x, y) or None."""
     caption, before, parts = cell
-    window = subprocess.Popen([os.path.join(BUILD, "avatar-overlay"), "80", "80", "300", BUILD], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    talks, fps, page = scene.get("talks", False), scene.get("fps", FPS), scene.get("page")
+    window = subprocess.Popen([PAGE, BUILD, "638", "855"] if page else [os.path.join(BUILD, "avatar-overlay"), "80", "80", "300", BUILD], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 
     click = None
 
@@ -99,18 +104,21 @@ def record(cell, talks, fps):
     for seconds, start, each in parts:
         run(start)
         for _ in range(round(seconds * fps)):
-            run("%s;avatar.simulate(%f,%s);avatar.pump(true);window.webkit.messageHandlers.avatar.postMessage({type:'shot',png:document.querySelector('canvas').toDataURL('image/png')})" % (each, 1 / fps, "true" if talks else "false"))
+            shot = "" if page else "avatar.simulate(%f,%s);avatar.pump(true);" % (1 / fps, "true" if talks else "false")
+            run("%s;%swindow.webkit.messageHandlers.avatar.postMessage({type:'shot',png:%s})" % (each, shot, "''" if page else "document.querySelector('canvas').toDataURL('image/png')"))
             pictures.append(Image.open(io.BytesIO(base64.b64decode(read("shot")["png"].split(",")[1]))).convert("RGBA"))
     window.terminate()
     return caption, pictures, click
 
 
 def make(name):
-    scene = SCENES[name]
+    scene, across = SCENES[name], SCENES[name].get("across", ACROSS)
+    if scene.get("page"):
+        subprocess.run(["swiftc", os.path.join(HERE, "page.swift"), "-o", PAGE], check=True)
     with ThreadPoolExecutor(len(scene["cells"])) as pool:
-        cells = list(pool.map(lambda cell: record(cell, scene.get("talks", False), scene.get("fps", FPS)), scene["cells"]))
+        cells = list(pool.map(lambda cell: record(cell, scene), scene["cells"]))
     wide = scene["wide"]
-    cut = lambda picture: (int(picture.width * 0.2), int(picture.height * 0.08), int(picture.width * 0.8), picture.height)
+    cut = lambda picture: (int(picture.width * 0.2), int(picture.height * (0.04 if scene.get("page") else 0.08)), int(picture.width * 0.8), picture.height)
     box = cut(cells[0][1][0])
     high = round(wide * (box[3] - box[1]) / (box[2] - box[0]))
     label = 26 if cells[0][0] else 0
@@ -120,8 +128,8 @@ def make(name):
         ImageDraw.Draw(back).line((0, y, wide, y), fill=(17 + 14 * y // high, 19 + 14 * y // high, 28 + 20 * y // high, 255))
     with tempfile.TemporaryDirectory() as folder:
         for n in range(min(len(pictures) for _, pictures, _ in cells)):
-            rows = -(-len(cells) // ACROSS)
-            sheet = Image.new("RGB", (wide * ACROSS, (high + label) * rows), (17, 19, 28))
+            rows = -(-len(cells) // across)
+            sheet = Image.new("RGB", (wide * across, (high + label) * rows), (17, 19, 28))
             for k, (caption, pictures, click) in enumerate(cells):
                 picture = back.copy()
                 w, h = pictures[n].size
@@ -129,13 +137,13 @@ def make(name):
                 picture.alpha_composite(pictures[n].crop(box).resize((wide, high), Image.LANCZOS))
                 if click:
                     pointer(picture, (click[1] * w - box[0]) * wide / (box[2] - box[0]), (click[2] * h - box[1]) * high / (box[3] - box[1]), (n - click[0]) / scene.get("fps", FPS))
-                x, y = wide * (k % ACROSS), (high + label) * (k // ACROSS)
+                x, y = wide * (k % across), (high + label) * (k // across)
                 sheet.paste(picture.convert("RGB"), (x, y))
                 ImageDraw.Draw(sheet).text((x + wide / 2, y + high + 12), caption, font=FONT, fill=(214, 220, 236), anchor="mm")
             sheet.save(os.path.join(folder, "%04d.png" % n))
         out = os.path.join(DOCS, name + ".gif")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(scene.get("fps", FPS)), "-i", os.path.join(folder, "%04d.png"), "-vf",
-                        "split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle", out], check=True)
+                        "split[a][b];[a]palettegen=max_colors=%d:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" % (256 if scene.get("page") else 128), out], check=True)
     print("%s %.1f MB" % (out, os.path.getsize(out) / 1e6), flush=True)
 
 

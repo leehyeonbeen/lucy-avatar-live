@@ -12,8 +12,25 @@ An OpenCode Desktop plugin. Lucy stands on your screen and shows what the sessio
 
 - **Lucy** is amber while the session thinks, teal while it works, red when something fails. On a long wait she gets bored.
 - **Voice mode** (optional) says the point of each reply aloud. Choose it with the buttons beside her legs; a click on what she says stops it.
-- **Talk** (optional) is a hands-free conversation with the session. What you said is also in the history of Hex.
+- **Talk** (optional) is a hands-free conversation with the session. Its button is beside her legs and in the chat box. What you said is also in the history of Hex.
 - She speaks **English**, **Korean**, or the language of the reply (**Adaptive**).
+
+## Controls
+
+<p align="center"><img src="docs/controls.gif" width="70%" alt="Buttons come beside her legs: voice mode, volume, Talk. Then Talk: she listens, thinks and answers, and a sign over her head shows which"></p>
+
+
+| You             | She                                                                                    |
+| --------------- | -------------------------------------------------------------------------------------- |
+| Drag            | moves                                                                                  |
+| Right-drag      | turns around                                                                           |
+| Scroll or pinch | grows or shrinks                                                                       |
+| Click           | reacts, angrier each time, and sometimes talks back: aloud with voice mode             |
+| Rest the mouse on her | small buttons come beside her legs: Talk, private chat, voice mode, volume, speed, frames per second, quality, size, face front, hide |
+| Right-click     | opens the menu of all her motions                                                      |
+| `/lucy-avatar`  | hides or shows                                                                         |
+
+**Private chat** opens a small chat window with her, with no tools. She speaks with the model of the session; another can be chosen there. How she talks is in [`personality.md`](characters/lucy/personality.md).
 
 ## What she does
 
@@ -27,21 +44,6 @@ An OpenCode Desktop plugin. Lucy stands on your screen and shows what the sessio
 | **Waiting**  | ![A cigarette, a lighter, a spinner, a braindance, a heart, water, the moon, a bubble](docs/breaks.gif) |
 | **Speaking** | ![A slide, a secret, a snap, a thumbs up, first and second, brushed aside, underlined, who knows](docs/talk.gif) |
 | **Touched**  | ![Clicks: a sore head, the wire drawn, a poke back, a start, a smack, a kick, an elbow, a heel](docs/touch.gif) |
-
-## Controls
-
-
-| You             | She                                                                                    |
-| --------------- | -------------------------------------------------------------------------------------- |
-| Drag            | moves                                                                                  |
-| Right-drag      | turns around                                                                           |
-| Scroll or pinch | grows or shrinks                                                                       |
-| Click           | reacts, angrier each time, and sometimes talks back: aloud with voice mode             |
-| Rest the mouse on her | small buttons come beside her legs: talk, voice mode, volume, speed, frames per second, quality, size, hide |
-| Right-click     | opens the menu of all her motions                                                      |
-| `/lucy-avatar`  | hides or shows                                                                         |
-
-**Talk to her** opens a small chat window, with no tools. She speaks with the model of the session; another can be chosen there. How she talks is in [`personality.md`](characters/lucy/personality.md).
 
 ## System requirements
 
@@ -89,7 +91,7 @@ Also used: NASA's [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) for the moon a
 
 - [`avatar/`](avatar/README.md): Lucy model
 - [`characters/`](avatar/README.md#characters): other characters (Future work)
-- [`tools/record.py`](tools/record.py): makes the five GIFs on this page
+- [`tools/record.py`](tools/record.py): makes the GIFs on this page, except the first
 
 ## Support
 

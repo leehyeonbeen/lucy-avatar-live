@@ -1,10 +1,10 @@
 // The avatar's window. Usage: avatar-overlay X Y WIDTH PAGE_DIR [one]   one: shared by all windows of OpenCode
 // JSON lines in:
-//   show (clip, kind), alarm, lip (level, wide, round), caption (text), voicing (text), hide, show_window, eval (js), window (x, y, width, height)
+//   show (clip, kind), alarm, lip (level, wide, round), caption (text), voicing (text, talk), hide, show_window, eval (js), window (x, y, width, height)
 //   chat (id, text or error, voiced), chat_about, chat_models, chat_voice, chat_hearing, chat_heard
 // and out:
 //   ready, visibility, error, character (id, name, personality), remark (english, korean), voice_speed, voice_volume, voice_models, voice_stop
-//   chat (id, text, history), chat_open, chat_setting (model, variant), chat_voice (what), chat_focus (on)
+//   chat (id, text, history), chat_open, chat_setting (model, variant), chat_voice (what), chat_focus (on), talk
 import AppKit
 import WebKit
 
@@ -115,7 +115,7 @@ let windows = Windows()
 
 func emit(_ message: [String: Any]) {
     let type = message["type"] as? String ?? ""
-    windows.send(message, only: ["chat", "chat_voice", "remark"].contains(type))
+    windows.send(message, only: ["chat", "chat_voice", "remark", "talk"].contains(type))
 }
 
 // Larger than her box, so raised hands and screens are not cut off.
@@ -659,7 +659,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         case "chat_models": chat.offer(message["models"] as? [[String: String]] ?? [])
         case "lip": call("lip(\(number("level")),\(number("wide")),\(number("round")))")
         case "caption", "voicing":
-            if let data = try? JSONSerialization.data(withJSONObject: [message["text"] as? String ?? ""]), let list = String(data: data, encoding: .utf8) { call("\(message["type"] as? String ?? "")(\(list)[0])") }
+            if let data = try? JSONSerialization.data(withJSONObject: [message["text"] as? String ?? "", message["talk"] as? Bool ?? false]), let list = String(data: data, encoding: .utf8) { call("\(message["type"] as? String ?? "")(...\(list))") }
         case "show_window": setVisible(true)
         case "hide": setVisible(false)
         case "eval": if let code = message["js"] as? String { web.evaluateJavaScript(code, completionHandler: nil) }
@@ -736,7 +736,8 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
     private func set(_ name: String, _ value: Any?) {
         let kept = UserDefaults.standard, number = (value as? NSNumber)?.doubleValue ?? 0, word = value as? String ?? ""
         switch name {
-        case "talk": chat.open(beside: box(window: window.frame), page: page)
+        case "talk": emit(["type": "talk"])
+        case "chat": chat.open(beside: box(window: window.frame), page: page)
         case "hide": setVisible(false)
         case "front": call("menu('front')")
         case "size": web.resize(to: usual * number); return // onSized tells

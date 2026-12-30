@@ -37,6 +37,7 @@ const LINGERS = 1.2; // seconds
 const ABOVE = 0.272, SAID = 0.285; // metres over the bone of her head: the sign, and what she says with its point below
 const STOPS = ["Making voice", "Speaking"], STILL = ["Listening", "Transcribing", "Press Enter"];
 const COLOURS = { Listening: "#12A594", "Hearing you": "#E5484D", Speaking: "#0090FF" }, BUSY = "#D97706"; // of the Talk button, LOOKS in plugin/init.js
+export const colourOf = (doing) => COLOURS[doing] || BUSY;
 
 export class Caption {
   constructor(body) {
@@ -51,7 +52,7 @@ export class Caption {
   say(text, time, silent = false) { this.list = parts(text); this.voiced = 0; this.since = time; this.silent = silent; this.stays = silent ? Math.max(2, letters(text) * PACE + LINGERS) : LINGERS; this.show(0); }
 
   // text: what her voice is doing, or ""
-  voicing(text) { this.doing = text; if (!text) return; this.sign.querySelector("span").textContent = text; this.sign.style.setProperty("--state", COLOURS[text] || BUSY); }
+  voicing(text) { this.doing = text; if (!text) return; this.sign.querySelector("span").textContent = text; this.sign.style.setProperty("--state", colourOf(text)); }
 
   get busy() { return !!(this.text || this.doing); }
 

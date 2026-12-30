@@ -7,7 +7,7 @@ import { Buttons } from "./buttons.js";
 import { Bar } from "./effects/bar.js";
 import { Bottle } from "./effects/bottle.js";
 import { Bubble } from "./effects/bubble.js";
-import { Caption } from "./effects/caption.js";
+import { Caption, colourOf } from "./effects/caption.js";
 import { Cable } from "./effects/cable.js";
 import { Cube } from "./effects/cube.js";
 import { Duck } from "./effects/duck.js";
@@ -573,7 +573,7 @@ window.avatar = {
   shown: (yes) => { away = !yes; },
   edge: (soft) => paint.edge(soft),
   quality: (name) => { if (typeof name === "object" && name.rate) frames = name.rate; quality = { ...(typeof name === "object" ? { ...quality, ...name } : QUALITY[name] || quality), ...(frames && { rate: frames }) }; resize(); paint?.detail(quality.shadows); },
-  voicing: (text) => caption.voicing(text),
+  voicing: (text, talk) => { caption.voicing(text); buttons.talks(talk ? text : "", colourOf(text)); }, // talk: whether Talk is on
   caption: (text, silent) => caption.say(String(text || ""), clock(), silent), // silent: without her voice
   rotate: (turn) => { orbitGoal -= turn * Math.PI; },
   // wide, round: how close to "ee" and "oo"
