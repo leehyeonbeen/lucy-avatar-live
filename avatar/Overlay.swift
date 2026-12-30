@@ -1,9 +1,9 @@
 // The avatar's window. Usage: avatar-overlay X Y WIDTH PAGE_DIR [one]   one: shared by all windows of OpenCode
 // JSON lines in:
-//   show (clip, kind), alarm, lip (level, wide, round), caption (text), hide, show_window, eval (js), window (x, y, width, height)
+//   show (clip, kind), alarm, lip (level, wide, round), caption (text), voicing (text), hide, show_window, eval (js), window (x, y, width, height)
 //   chat (id, text or error, voiced), chat_about, chat_models, chat_voice, chat_hearing, chat_heard
 // and out:
-//   ready, visibility, error, character (id, name, personality), remark (english, korean), voice_speed, voice_models
+//   ready, visibility, error, character (id, name, personality), remark (english, korean), voice_speed, voice_volume, voice_models, voice_stop
 //   chat (id, text, history), chat_open, chat_setting (model, variant), chat_voice (what), chat_focus (on)
 import AppKit
 import WebKit
@@ -153,9 +153,14 @@ final class AvatarView: WKWebView {
     var onRotate: ((CGFloat) -> Void)?
     var onCarry: ((CGFloat, CGFloat) -> Void)? // in widths of her box
     var onMenu: ((NSPoint) -> Void)?
+    var onSlide: ((NSPoint, Bool) -> Void)? // and whether it is let go
+    var onStand: ((CGFloat) -> Void)? // the bottom of her box on the screen
+    var onSized: (() -> Void)?
+    var onMoved: (() -> Void)?
+    var slider = false // under the mouse
 
     private var startMouse = NSPoint.zero, startFrame = NSRect.zero, lastMouse = NSPoint.zero
-    private var moved = false, resizing = false
+    private var moved = false, resizing = false, sliding = false
     private var goal: CGFloat = 0, width: CGFloat = 0, feet = NSPoint.zero, zooming: Timer?
 
     var holding: Bool { NSEvent.pressedMouseButtons != 0 }
@@ -166,7 +171,9 @@ final class AvatarView: WKWebView {
 
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
+        sliding = slider
         let b = box(window: window.frame)
+        if sliding { onStand?(b.minY); onSlide?(convert(event.locationInWindow, from: nil), false); return }
         startMouse = NSEvent.mouseLocation
         startFrame = window.frame
         moved = false
@@ -175,6 +182,7 @@ final class AvatarView: WKWebView {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if sliding { onSlide?(convert(event.locationInWindow, from: nil), false); return }
         let now = NSEvent.mouseLocation, dx = now.x - startMouse.x, dy = now.y - startMouse.y
         if resizing {
             let old = box(window: startFrame), width = limited(old.width + max(dx, -dy * boxAspect))
@@ -191,7 +199,9 @@ final class AvatarView: WKWebView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        if !resizing && !moved { onClick?(convert(event.locationInWindow, from: nil)) }
+        let place = convert(event.locationInWindow, from: nil)
+        if sliding { sliding = false; onSlide?(place, true); return }
+        if resizing { onSized?() } else if moved { onMoved?() } else { onClick?(place) }
         resizing = false
     }
 
@@ -243,7 +253,8 @@ final class AvatarView: WKWebView {
             var box = NSRect(x: self.feet.x - self.width / 2, y: self.feet.y, width: self.width, height: self.width / boxAspect)
             if let visible = window.screen?.visibleFrame { box.origin.y -= max(0, -lift(box: box, on: visible)) }
             window.setFrame(windowFrame(box: box), display: true)
-            if done { timer.invalidate(); self.zooming = nil }
+            self.onStand?(box.minY)
+            if done { timer.invalidate(); self.zooming = nil; self.onSized?() }
         }
     }
 }
@@ -360,7 +371,7 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
         call("open", name, talk)
         call("about", about[0], about[1])
         call("models", models, chosen, effort)
-        call("voice", voiced.0, voiced.1, voiced.2, voiced.3)
+        call("voice", voiced.0, voiced.1, voiced.2)
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -403,15 +414,14 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
         call("models", models, chosen, effort)
     }
 
-    private var voiced: (Bool, Bool, String, Bool) = (false, false, "", true)
-    func voice(read: Bool, talk: Bool, state: String, there: Bool) {
-        voiced = (read, talk, state, there)
-        call("voice", read, talk, state, there)
+    private var voiced: (Bool, String, Bool) = (false, "", true)
+    func voice(talk: Bool, state: String, there: Bool) {
+        voiced = (talk, state, there)
+        call("voice", talk, state, there)
     }
     func hearing(_ text: String) { call("hearing", text) }
     func heard(_ text: String) {
-        call("heard", text)
-        ask(text)
+        if ready { call("heard", text) } else { ask(text) } // the page asks, with what is in its box
     }
 
     func close() { panel?.close() }
@@ -467,8 +477,12 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
             let visible = (NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
             place.origin = NSPoint(x: visible.maxX - place.width - 90, y: visible.midY - place.height / 2)
         }
+        let kept = UserDefaults.standard, size = alone ? kept.object(forKey: "size") as? Double ?? 1 : 1
+        if alone, let at = kept.array(forKey: "feet") as? [Double], at.count == 2, NSScreen.screens.contains(where: { $0.frame.insetBy(dx: 0, dy: -40).contains(NSPoint(x: at[0], y: at[1])) }) {
+            place.origin = NSPoint(x: at[0] - place.width / 2, y: at[1])
+        }
         if let screen = NSScreen.screens.first(where: { $0.frame.contains(NSPoint(x: place.midX, y: place.midY)) }) {
-            let fits = min(place.width, widest(on: screen)), feet = NSPoint(x: place.midX, y: place.minY)
+            let fits = min(place.width * size, widest(on: screen)), feet = NSPoint(x: place.midX, y: place.minY)
             place = NSRect(x: feet.x - fits / 2, y: feet.y, width: fits, height: fits / boxAspect)
             place.origin.y += lift(box: place, on: screen.visibleFrame)
         }
@@ -504,6 +518,13 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         }
         web.onRotate = { [weak self] turn in self?.call(String(format: "rotate(%.4f)", turn)) }
         web.onCarry = { [weak self] x, y in self?.call(String(format: "carry(%.4f,%.4f)", x, y)) }
+        web.onSlide = { [weak self] p, done in
+            guard let self else { return }
+            self.call(String(format: "slide(%.1f,%.4f,%@)", p.x - self.web.bounds.midX, p.y / self.web.bounds.height, done ? "true" : "false"))
+        }
+        web.onStand = { [weak self] at in self?.call(String(format: "stand(%.1f)", at)) }
+        web.onSized = { [weak self] in self?.keepPlace(); self?.tellSettings() }
+        web.onMoved = { [weak self] in self?.keepPlace() }
         web.onMenu = { [weak self] point in self?.showMenu(at: point) }
         window.contentView = web
         window.orderFrontRegardless()
@@ -544,8 +565,14 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
 
     private var quality: String { UserDefaults.standard.string(forKey: "quality") ?? "medium" }
     private var frames: Int { UserDefaults.standard.object(forKey: "frames") as? Int ?? 60 } // -1: Auto
-    private var voices: (english: Bool, korean: Bool) { (UserDefaults.standard.object(forKey: "voiceEnglish") as? Bool ?? true, UserDefaults.standard.bool(forKey: "voiceKorean")) }
+    private var voice: String { UserDefaults.standard.string(forKey: "voice") ?? "off" } // english, korean, adaptive
+    // Talk works with the voice off too, in the language of the reply.
+    private var voices: [String: Any] { ["type": "voice_models", "on": voice != "off", "english": voice != "korean", "korean": voice != "english"] }
     private var speed: Double { let saved = UserDefaults.standard.double(forKey: "voiceSpeed"); return saved >= 0.8 && saved <= 1.2 ? saved : 1.1 }
+
+    private let volumes = [0.5, 1, 1.6] // the most that is not cut off, as in buttons.js
+    private var volume: Double { min(volumes[2], max(volumes[0], UserDefaults.standard.object(forKey: "voiceVolume") as? Double ?? 1)) }
+    private var sizes: [Double] { [0.65, 1, 1.9].map { Double(web.limited(usual * $0) / usual) } }
 
     private func load() {
         let scripts = web.configuration.userContentController
@@ -570,7 +597,8 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         emit(chat.setting)
         emit(["type": "character", "id": character, "name": character.capitalized, "personality": text])
         emit(["type": "voice_speed", "value": speed])
-        emit(["type": "voice_models", "english": voices.english, "korean": voices.korean])
+        emit(["type": "voice_volume", "value": volume])
+        emit(voices)
     }
 
     private func changed() -> Date? { (try? FileManager.default.attributesOfItem(atPath: page.path)[.modificationDate]) as? Date }
@@ -586,6 +614,8 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         guard let body = message.body as? [String: Any] else { return }
         switch body["type"] as? String {
         case "solid": solid = body["on"] as? Bool ?? true
+        case "slider": web.slider = body["on"] as? Bool ?? false
+        case "button": if let name = body["name"] as? String { set(name, body["value"]) }
         case "menu": actions = (body["groups"] as? [[Any]] ?? []).compactMap { group in // [title, [[label, name], ...]]
             guard group.count == 2, let title = group[0] as? String, let items = group[1] as? [[String]] else { return nil }
             return (title, items.filter { $0.count == 2 })
@@ -622,14 +652,14 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
             if (clip + kind).allSatisfy({ $0.isLetter }) { call("show('\(clip)','\(kind)')") }
         case "alarm": call("alarm()")
         case "chat": chat.answer(Int(number("id")), message["text"] as? String, message["error"] as? String, voiced: message["voiced"] as? Bool ?? false)
-        case "chat_voice": chat.voice(read: message["read"] as? Bool ?? false, talk: message["talk"] as? Bool ?? false, state: message["state"] as? String ?? "", there: message["there"] as? Bool ?? true)
+        case "chat_voice": chat.voice(talk: message["talk"] as? Bool ?? false, state: message["state"] as? String ?? "", there: message["there"] as? Bool ?? true)
         case "chat_hearing": chat.hearing(message["text"] as? String ?? "")
         case "chat_heard": chat.heard(message["text"] as? String ?? "")
         case "chat_about": chat.tell(title: message["title"] as? String ?? "", model: message["model"] as? String ?? "")
         case "chat_models": chat.offer(message["models"] as? [[String: String]] ?? [])
         case "lip": call("lip(\(number("level")),\(number("wide")),\(number("round")))")
-        case "caption":
-            if let data = try? JSONSerialization.data(withJSONObject: [message["text"] as? String ?? ""]), let list = String(data: data, encoding: .utf8) { call("caption(\(list)[0])") }
+        case "caption", "voicing":
+            if let data = try? JSONSerialization.data(withJSONObject: [message["text"] as? String ?? ""]), let list = String(data: data, encoding: .utf8) { call("\(message["type"] as? String ?? "")(\(list)[0])") }
         case "show_window": setVisible(true)
         case "hide": setVisible(false)
         case "eval": if let code = message["js"] as? String { web.evaluateJavaScript(code, completionHandler: nil) }
@@ -688,68 +718,53 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
             menu.addItem(item)
             return sub
         }
-        add("Talk to her", "", #selector(talk), to: menu)
-        menu.addItem(.separator())
-        for (title, items) in actions {
+        for (title, items) in actions.sorted(by: { $0.0.localizedCaseInsensitiveCompare($1.0) == .orderedAscending }) {
             let group = submenu(title)
             for item in items { add(item[0], item[1], #selector(ask), to: group) }
         }
-        menu.addItem(.separator())
-        add("Face front", "front", #selector(ask), to: menu)
-        let now = box(window: window.frame).width, sizes = submenu("Size (or scroll over her)")
-        for (title, by) in [("Small", 0.65), ("Normal", 1.0), ("Large", 1.9)] { add(title, usual * by, #selector(size), to: sizes, on: abs(now - web.limited(usual * by)) < 4) }
-        let levels = submenu("Quality")
-        for level in ["low", "medium", "best"] { add(level.capitalized, level, #selector(draw), to: levels, on: level == quality) }
-        let rates = submenu("Frames per second")
-        for each in [15, 30, 60, 90, 120, -1] { add(each < 0 ? "Auto (60–120)" : "\(each)", each, #selector(rate), to: rates, on: each == frames) }
-        let kinds = submenu("Voice languages")
-        add("English: Qwen3-TTS 1.7B (8-bit)", "voiceEnglish", #selector(voiceModel), to: kinds, on: voices.english) // as in VOICES, plugin/speak.py
-        add("Korean: Qwen3-TTS 0.6B (bf16)", "voiceKorean", #selector(voiceModel), to: kinds, on: voices.korean)
-        let speeds = submenu("Voice speed")
-        for tenths in 8...12 { add(String(format: "%.1fx", Double(tenths) / 10) + (tenths == 11 ? " (Default)" : ""), Double(tenths) / 10, #selector(pace), to: speeds, on: abs(Double(tenths) / 10 - speed) < 0.01) }
         if characters.count > 1 {
+            menu.addItem(.separator())
             let list = submenu("Character")
             for id in characters { add(id.capitalized, id, #selector(choose), to: list, on: id == character) }
         }
-        menu.addItem(.separator())
-        add("Hide avatar", "", #selector(hide), to: menu)
-        var sorted: [NSMenuItem] = []
-        for part in menu.items.split(omittingEmptySubsequences: false, whereSeparator: { $0.isSeparatorItem }) {
-            if !sorted.isEmpty { sorted.append(.separator()) }
-            sorted += part.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-        }
-        menu.removeAllItems()
-        for item in sorted { menu.addItem(item) }
         menu.popUp(positioning: nil, at: point, in: web)
     }
 
     @objc private func ask(_ item: NSMenuItem) { if let name = item.representedObject as? String { call("menu('\(name)')") } }
-    @objc private func size(_ item: NSMenuItem) { if let width = item.representedObject as? CGFloat { web.resize(to: width) } }
-    @objc private func talk(_ item: NSMenuItem) { chat.open(beside: box(window: window.frame), page: page) }
-    @objc private func hide(_ item: NSMenuItem) { setVisible(false) }
-    @objc private func rate(_ item: NSMenuItem) {
-        guard let chosen = item.representedObject as? Int else { return }
-        UserDefaults.standard.set(chosen, forKey: "frames")
-        call("quality({ rate: \(chosen) })")
+
+    // From the buttons beside her, see buttons.js.
+    private func set(_ name: String, _ value: Any?) {
+        let kept = UserDefaults.standard, number = (value as? NSNumber)?.doubleValue ?? 0, word = value as? String ?? ""
+        switch name {
+        case "talk": chat.open(beside: box(window: window.frame), page: page)
+        case "hide": setVisible(false)
+        case "front": call("menu('front')")
+        case "size": web.resize(to: usual * number); return // onSized tells
+        case "volume": kept.set(number, forKey: "voiceVolume"); emit(["type": "voice_volume", "value": volume])
+        case "fps": kept.set(Int(number), forKey: "frames"); call("quality({ rate: \(Int(number)) })")
+        case "quality": kept.set(word, forKey: "quality"); call("quality('\(word)')")
+        case "speed": kept.set(number, forKey: "voiceSpeed"); emit(["type": "voice_speed", "value": number])
+        case "voice":
+            kept.set(word, forKey: "voice")
+            emit(voices)
+        default: break // "settings": only asks for them
+        }
+        tellSettings()
     }
-    @objc private func draw(_ item: NSMenuItem) {
-        guard let level = item.representedObject as? String else { return }
-        UserDefaults.standard.set(level, forKey: "quality")
-        call("quality('\(level)')")
+
+    // For the next time. The windows of the checks, which are not alone, keep nothing.
+    private func keepPlace() {
+        guard alone else { return }
+        let now = box(window: window.frame)
+        UserDefaults.standard.set(Double(now.width / usual), forKey: "size")
+        UserDefaults.standard.set([Double(now.midX), Double(now.minY)], forKey: "feet")
     }
-    @objc private func voiceModel(_ item: NSMenuItem) {
-        guard let key = item.representedObject as? String else { return }
-        let english = key == "voiceEnglish" ? !voices.english : voices.english, korean = key == "voiceKorean" ? !voices.korean : voices.korean
-        guard english || korean else { return }
-        UserDefaults.standard.set(english, forKey: "voiceEnglish")
-        UserDefaults.standard.set(korean, forKey: "voiceKorean")
-        emit(["type": "voice_models", "english": english, "korean": korean])
+
+    private func tellSettings() {
+        let now: [String: Any] = ["fps": frames, "quality": quality, "speed": speed, "volume": volume, "size": Double(box(window: window.frame).width / usual), "sizes": sizes, "voice": voice]
+        if let data = try? JSONSerialization.data(withJSONObject: now), let text = String(data: data, encoding: .utf8) { call("settings(\(text))") }
     }
-    @objc private func pace(_ item: NSMenuItem) {
-        guard let value = item.representedObject as? Double else { return }
-        UserDefaults.standard.set(value, forKey: "voiceSpeed")
-        emit(["type": "voice_speed", "value": value])
-    }
+
     @objc private func choose(_ item: NSMenuItem) {
         UserDefaults.standard.set(item.representedObject as? String, forKey: "character")
         load()

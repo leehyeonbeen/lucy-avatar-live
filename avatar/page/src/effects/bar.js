@@ -21,9 +21,9 @@ export class Bar {
       const full = info.progress * COUNT - i;
       this.grown[i] += (Math.max(0, Math.min(1, full)) - this.grown[i]) * gain(dt, 9);
       const k = this.grown[i], next = full > 0 && full < 1 && !done, wave = done ? Math.max(0, 1 - Math.abs(info.doneFor * 2.6 - 0.35 - i / COUNT) / 0.16) : 0;
-      const deep = 0.006 + 0.045 * k + 0.04 * wave, tall = at[4] * (0.13 + 0.035 * k + 0.05 * wave), u = ((i + 0.5) / COUNT - 0.5) * 0.92;
-      const { place, turn } = this.screens.point(at, u, -0.335, deep / 2 + 0.004, this.screens.panels.waiting.frame);
-      this.blocks.setMatrixAt(i, m.compose(place, turn, new THREE.Vector3(wide * 0.74, tall, deep).multiplyScalar(0.3 + 0.7 * shown)));
+      const tall = at[4] * (0.13 + 0.035 * k + 0.05 * wave), u = ((i + 0.5) / COUNT - 0.5) * 0.92;
+      const { place, turn } = this.screens.point(at, u, -0.335, 0.002, this.screens.panels.waiting.frame);
+      this.blocks.setMatrixAt(i, m.compose(place, turn, new THREE.Vector3(wide * 0.74, tall, 0.0006).multiplyScalar(0.3 + 0.7 * shown)));
       this.blocks.setColorAt(i, done ? green.clone().lerp(white, wave * 0.7) : dim.clone().lerp(hot, next ? k * (0.6 + 0.4 * Math.sin(time * 8)) : k * k));
     }
     this.blocks.instanceMatrix.needsUpdate = this.blocks.instanceColor.needsUpdate = true; this.blocks.material.opacity = shown * 0.96;

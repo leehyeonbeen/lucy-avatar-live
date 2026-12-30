@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { PALETTES } from "./palettes.js";
 import { canvas, facing, position, gain } from "../shared.js";
 
+const SIZE = 512; // an iris is under 30 pixels wide on the screen, and sending more takes time
 const paper = (w, h, draw) => { const c = canvas(w, h); draw(c.getContext("2d")); return new THREE.CanvasTexture(c); };
 // On black: faint white on clear is speckled.
 const glow = (w, h, draw) => paper(w, h, (g) => { g.fillStyle = "#000000"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "lighter"; draw(g); });
@@ -47,7 +48,7 @@ export class Eyes {
 
   paint(material, iris) {
     this.image = material.map.image; this.iris = iris;
-    this.map = paper(1024, 1024, (g) => { this.g = g; g.drawImage(this.image, 0, 0, 1024, 1024); });
+    this.map = paper(SIZE, SIZE, (g) => { this.g = g; g.scale(SIZE / 1024, SIZE / 1024); g.drawImage(this.image, 0, 0, 1024, 1024); });
     this.map.flipY = false; this.map.colorSpace = THREE.SRGBColorSpace; this.map.wrapS = this.map.wrapT = THREE.RepeatWrapping;
     material.map = this.map; if (material.shadeMultiplyTexture) material.shadeMultiplyTexture = this.map;
   }

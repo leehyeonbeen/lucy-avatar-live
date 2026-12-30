@@ -42,14 +42,14 @@ const LAYOUTS = {
   edit: { diff: [-46, 0.24, 0.39, 0.29, 0.32], doc: [48, 0.24, 0.39, 0.22, 0.3], strip: [0, 0.455, 0.33, 0.28, 0.07] },
   web: { tabs: [-48, 0.24, 0.39, 0.27, 0.27], log: [50, 0.26, 0.39, 0.22, 0.26], strip: [0, 0.455, 0.33, 0.28, 0.07] },
   agents: { matrix: [0, -0.02, 0.4, 0.2, 0.2], strip: [0, 0.455, 0.33, 0.28, 0.07] },
-  dive: { matrix: [13.5, 0.15, 1.1, 0.15, 0.19, 0, 0.03], doc: [-19.5, 0.14, 1.1, 0.13, 0.15, 0, 0.12], log: [-13, 0.38, 1.1, 0.15, 0.19, 0, -0.05], map: [-14, -0.1, 1.1, 0.15, 0.15, 0, 0.06], net: [13, 0.42, 1.1, 0.16, 0.14, 0, -0.04], code: [4, 0.6, 1.1, 0.13, 0.11, 0, 0.1], tail: [-5, -0.3, 1.1, 0.13, 0.11, 0, -0.08], diff: [15, -0.14, 1.1, 0.13, 0.15, 0, 0.09], tabs: [-5, 0.64, 1.1, 0.14, 0.13, 0, 0.13], strip: [2, -0.4, 1.1, 0.18, 0.05, 0, -0.06], vitals: [0, 0.03, 0.34, 0.2, 0.13] },
+  dive: { matrix: [13.5, 0.15, 1.1, 0.15, 0.19, 0, 0.03], doc: [-17, -0.27, 1.1, 0.13, 0.15, 0, 0.12], log: [-15, 0.39, 1.16, 0.15, 0.19, 0, -0.05], map: [-14, -0.1, 1.1, 0.15, 0.15, 0, 0.06], net: [13, 0.42, 1.16, 0.16, 0.14, 0, -0.04], code: [4, 0.6, 1.1, 0.13, 0.11, 0, 0.1], tail: [-17, 0.16, 1.1, 0.13, 0.11, 0, -0.08], diff: [14, -0.15, 1.1, 0.13, 0.15, 0, 0.09], tabs: [-5, 0.64, 1.1, 0.14, 0.13, 0, 0.13], strip: [-13, 0.04, 1.1, 0.18, 0.05, 0, -0.06], vitals: [0, 0.03, 0.34, 0.2, 0.13] },
   slide: { slide: [-42, 0.2, 0.42, 0.31, 0.207] },
   team: { matrix: [0, -0.07, 0.39, 0.44, 0.2], strip: [0, 0.075, 0.39, 0.3, 0.05], tabs: [60, -0.14, 0.39, 0.18, 0.16], doc: [12.5, 0.2, 1.1, 0.15, 0.2, 0, 0.03], net: [14.5, 0.5, 1.1, 0.16, 0.14, 0, -0.05], diff: [21, 0.02, 1.1, 0.14, 0.15, 0, 0.09], code: [3, 0.67, 1.1, 0.14, 0.12, 0, 0.1], log: [-12.5, 0.44, 1.1, 0.15, 0.19, 0, -0.05], map: [-15, 0.06, 1.1, 0.15, 0.15, 0, 0.06], tail: [-21.5, 0.21, 1.1, 0.14, 0.12, 0, -0.08] },
   denied: { warning: [0, 0.0, 0.42, 0.3, 0.122] },
-  danger: { matrix: [13.5, 0.15, 1.1, 0.15, 0.19, 0, 0.03], doc: [-19.5, 0.14, 1.1, 0.13, 0.15, 0, 0.12], log: [-13, 0.38, 1.1, 0.15, 0.19, 0, -0.05], map: [-14, -0.1, 1.1, 0.15, 0.15, 0, 0.06], net: [13, 0.42, 1.1, 0.16, 0.14, 0, -0.04], code: [4, 0.6, 1.1, 0.13, 0.11, 0, 0.1], tail: [-5, -0.3, 1.1, 0.13, 0.11, 0, -0.08], diff: [15, -0.14, 1.1, 0.13, 0.15, 0, 0.09], tabs: [-5, 0.64, 1.1, 0.14, 0.13, 0, 0.13], strip: [2, -0.4, 1.1, 0.18, 0.05, 0, -0.06], vitals: [0, 0.03, 0.34, 0.2, 0.13], warning: [0, 0.7, 1.1, 0.32, 0.13] },
+  danger: { matrix: [13.5, 0.15, 1.1, 0.15, 0.19, 0, 0.03], doc: [-17, -0.27, 1.1, 0.13, 0.15, 0, 0.12], log: [-15, 0.39, 1.16, 0.15, 0.19, 0, -0.05], map: [-14, -0.1, 1.1, 0.15, 0.15, 0, 0.06], net: [13, 0.42, 1.16, 0.16, 0.14, 0, -0.04], code: [4, 0.6, 1.1, 0.13, 0.11, 0, 0.1], tail: [-17, 0.16, 1.1, 0.13, 0.11, 0, -0.08], diff: [14, -0.15, 1.1, 0.13, 0.15, 0, 0.09], tabs: [-5, 0.64, 1.1, 0.14, 0.13, 0, 0.13], strip: [-13, 0.04, 1.1, 0.18, 0.05, 0, -0.06], vitals: [0, 0.03, 0.34, 0.2, 0.13], warning: [0, 0.7, 1.1, 0.32, 0.13] },
   // fled: on its way home. burst: all break. after: only her own body.
-  fled: { matrix: [13.5, 0.15, 1.1, 0.15, 0.19, 0, 0.03], doc: [-19.5, 0.14, 1.1, 0.13, 0.15, 0, 0.12], log: [-13, 0.38, 1.1, 0.15, 0.19, 0, -0.05], map: [-14, -0.1, 1.1, 0.15, 0.15, 0, 0.06], net: [13, 0.42, 1.1, 0.16, 0.14, 0, -0.04], code: [4, 0.6, 1.1, 0.13, 0.11, 0, 0.1], tail: [-5, -0.3, 1.1, 0.13, 0.11, 0, -0.08], diff: [15, -0.14, 1.1, 0.13, 0.15, 0, 0.09], tabs: [-5, 0.64, 1.1, 0.14, 0.13, 0, 0.13], strip: [2, -0.4, 1.1, 0.18, 0.05, 0, -0.06], vitals: [0, 0.03, 0.34, 0.2, 0.13] , warning: [0, 0.7, 1.1, 0.32, 0.13] },
-  burst: { matrix: [13.5, 0.15, 1.1, 0.15, 0.19, 0, 0.03], doc: [-19.5, 0.14, 1.1, 0.13, 0.15, 0, 0.12], log: [-13, 0.38, 1.1, 0.15, 0.19, 0, -0.05], map: [-14, -0.1, 1.1, 0.15, 0.15, 0, 0.06], net: [13, 0.42, 1.1, 0.16, 0.14, 0, -0.04], code: [4, 0.6, 1.1, 0.13, 0.11, 0, 0.1], tail: [-5, -0.3, 1.1, 0.13, 0.11, 0, -0.08], diff: [15, -0.14, 1.1, 0.13, 0.15, 0, 0.09], tabs: [-5, 0.64, 1.1, 0.14, 0.13, 0, 0.13], strip: [2, -0.4, 1.1, 0.18, 0.05, 0, -0.06], vitals: [0, 0.03, 0.34, 0.2, 0.13] , warning: [0, 0.7, 1.1, 0.32, 0.13] },
+  fled: { matrix: [13.5, 0.15, 1.1, 0.15, 0.19, 0, 0.03], doc: [-17, -0.27, 1.1, 0.13, 0.15, 0, 0.12], log: [-15, 0.39, 1.16, 0.15, 0.19, 0, -0.05], map: [-14, -0.1, 1.1, 0.15, 0.15, 0, 0.06], net: [13, 0.42, 1.16, 0.16, 0.14, 0, -0.04], code: [4, 0.6, 1.1, 0.13, 0.11, 0, 0.1], tail: [-17, 0.16, 1.1, 0.13, 0.11, 0, -0.08], diff: [14, -0.15, 1.1, 0.13, 0.15, 0, 0.09], tabs: [-5, 0.64, 1.1, 0.14, 0.13, 0, 0.13], strip: [-13, 0.04, 1.1, 0.18, 0.05, 0, -0.06], vitals: [0, 0.03, 0.34, 0.2, 0.13] , warning: [0, 0.7, 1.1, 0.32, 0.13] },
+  burst: { matrix: [13.5, 0.15, 1.1, 0.15, 0.19, 0, 0.03], doc: [-17, -0.27, 1.1, 0.13, 0.15, 0, 0.12], log: [-15, 0.39, 1.16, 0.15, 0.19, 0, -0.05], map: [-14, -0.1, 1.1, 0.15, 0.15, 0, 0.06], net: [13, 0.42, 1.16, 0.16, 0.14, 0, -0.04], code: [4, 0.6, 1.1, 0.13, 0.11, 0, 0.1], tail: [-17, 0.16, 1.1, 0.13, 0.11, 0, -0.08], diff: [14, -0.15, 1.1, 0.13, 0.15, 0, 0.09], tabs: [-5, 0.64, 1.1, 0.14, 0.13, 0, 0.13], strip: [-13, 0.04, 1.1, 0.18, 0.05, 0, -0.06], vitals: [0, 0.03, 0.34, 0.2, 0.13] , warning: [0, 0.7, 1.1, 0.32, 0.13] },
   after: { vitals: [0, 0.03, 0.34, 0.2, 0.13] },
   alarm: { warning: [0, -0.05, 0.42, 0.34, 0.15], matrix: [-44, 0.27, 0.39, 0.27, 0.3], log: [44, 0.27, 0.39, 0.24, 0.3], strip: [0, 0.455, 0.33, 0.3, 0.08] },
 };
@@ -197,7 +197,7 @@ const DRAW = {
     const part = ((time * pace) % 8) / 8, low = h - 34;
     g.globalAlpha = 0.3; g.fillStyle = c.main; g.fillRect(14, low, w - 150, 16); g.globalAlpha = 1; g.fillStyle = c.hot; g.fillRect(14, low, (w - 150) * part, 16);
     g.font = "700 20px Menlo, monospace"; g.textAlign = "left"; g.fillStyle = c.soft; g.fillText("step " + (Math.floor(part * 8) + 1) + "/8", w - 124, low + 9);
-    for (let i = 0; i < 4; i++) { const v = 0.3 + 0.7 * Math.abs(Math.sin(time * 3 + i * 1.3)); g.fillStyle = c.main; g.fillRect(w - 38 + i * 7, low + 16 - 16 * v, 4, 16 * v); }
+    for (let i = 0; i < 4; i++) { const v = 0.65 + 0.35 * Math.sin(time * 2.2 + i * 1.3); g.fillStyle = c.main; g.fillRect(w - 38 + i * 7, low + 16 - 16 * v, 4, 16 * v); }
   },
   vitals(g, w, h, c, time, info) {
     const bad = info.danger || 0, tone = bad > 0.3 ? { main: "#ff4d5e", hot: "#ffe3e6", soft: "#ff9aa4", deep: "#3a0a10" } : c, rate = Math.round(58 + 86 * bad + 2 * Math.sin(time * 0.23));
@@ -317,21 +317,23 @@ const DRAW = {
     pane(g, w, h, c); const noise = (n) => { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math.floor(s); }, cols = 6, rows = 4;
     const at = Array.from({ length: cols * rows }, (_, i) => [(((i % cols) + 0.5 + 0.7 * (noise(i) - 0.5)) / cols) * (w - 24) + 12 + 3 * Math.sin(time * 0.5 + i), ((Math.floor(i / cols) + 0.5 + 0.6 * (noise(i + 40) - 0.5)) / rows) * (h - 62) + 24 + 3 * Math.cos(time * 0.4 + i * 2)]);
     const lines = []; for (let i = 0; i < at.length; i++) { if (i % cols < cols - 1 && noise(i + 80) > 0.25) lines.push([i, i + 1]); if (i + cols < at.length && noise(i + 120) > 0.3) lines.push([i, i + cols]); if (i % cols < cols - 1 && i + cols < at.length && noise(i + 160) > 0.72) lines.push([i, i + cols + 1]); }
-    const lit = at.map(() => 0), small = Math.max(11, Math.round(w / 27)), names = ["ctx", "plan", "fact", "risk", "goal", "path", "api", "test", "deps", "io", "auth", "cache", "queue", "log", "diff", "spec", "bug", "fix", "doc", "user", "deck", "ice", "net", "mem"]; g.lineCap = "round";
+    const pace = 0.25, gap = 4.4, hold = 2, turn = (n, t) => t * pace + noise(n + 200) * gap, goes = (n, t) => noise(n + 300 + Math.floor(turn(n, t) / gap)) > 0.5, along = (u) => u * u * (3 - 2 * u), shown = (u) => Math.sin(Math.PI * u) ** 0.5;
+    const glow = (t) => { const all = at.map(() => 0); lines.forEach(([a, b], n) => { const u = turn(n, t) % gap; if (u > 1) return; const k = goes(n, t) ? along(u) : 1 - along(u); all[a] = Math.max(all[a], shown(u) * (1 - k) ** 2); all[b] = Math.max(all[b], shown(u) * k ** 2); }); return all; };
+    const lit = glow(time), small = Math.max(11, Math.round(w / 27)), names = ["ctx", "plan", "fact", "risk", "goal", "path", "api", "test", "deps", "io", "auth", "cache", "queue", "log", "diff", "spec", "bug", "fix", "doc", "user", "deck", "ice", "net", "mem"]; g.lineCap = "round";
     g.globalAlpha = 0.4; g.strokeStyle = c.main; g.lineWidth = 1.5; g.beginPath(); for (const [a, b] of lines) { g.moveTo(...at[a]); g.lineTo(...at[b]); } g.stroke();
     lines.forEach(([a, b], n) => {
-      const u = (time * 0.42 + noise(n + 200) * 5) % 2.2; if (u > 1) return;
-      const way = noise(n + 300 + Math.floor((time * 0.42 + noise(n + 200) * 5) / 2.2)) > 0.5, s = u * u * (3 - 2 * u), k = way ? s : 1 - s, show = Math.sin(Math.PI * u) ** 0.5, from = Math.max(0, Math.min(1, way ? k - 0.3 : k + 0.3));
+      const u = turn(n, time) % gap; if (u > 1) return;
+      const way = goes(n, time), k = way ? along(u) : 1 - along(u), show = shown(u), from = Math.max(0, Math.min(1, way ? k - 0.3 : k + 0.3));
       const spot = (f) => [at[a][0] + (at[b][0] - at[a][0]) * f, at[a][1] + (at[b][1] - at[a][1]) * f];
       g.globalAlpha = 0.85 * show; g.strokeStyle = c.hot; g.lineWidth = 2.5; g.beginPath(); g.moveTo(...spot(from)); g.lineTo(...spot(k)); g.stroke();
       g.globalAlpha = show; g.fillStyle = c.hot; g.beginPath(); g.arc(...spot(k), 3.5, 0, 7); g.fill();
       if (small > 9) { const [x, y] = spot(0.5); g.font = `700 ${small}px Menlo, monospace`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText((0.3 + 0.69 * noise(n + 600)).toFixed(2), x + 12, y - 8); }
-      lit[a] = Math.max(lit[a], show * (1 - k) ** 2); lit[b] = Math.max(lit[b], show * k ** 2);
     });
     at.forEach(([x, y], i) => { const big = noise(i + 500) > 0.8 ? 7 : 4.5; g.globalAlpha = 1; g.fillStyle = c.deep; g.strokeStyle = c.soft; g.lineWidth = 1.8; g.beginPath(); g.arc(x, y, big, 0, 7); g.fill(); g.stroke(); if (lit[i] > 0.03) { g.globalAlpha = lit[i]; g.fillStyle = c.hot; g.beginPath(); g.arc(x, y, big + 1.5, 0, 7); g.fill(); }
       g.globalAlpha = 0.5 + 0.5 * Math.min(1, lit[i] * 2); g.font = `700 ${small}px Menlo, monospace`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = lit[i] > 0.2 ? c.hot : c.soft; g.fillText(names[i % names.length], x, y + big + small * 0.8); });
-    const most = lit.indexOf(Math.max(...lit)), [mx, my] = at[most], links = lines.filter(([a, b]) => a === most || b === most).length;
-    if (lit[most] > 0.2) { g.globalAlpha = 1; g.strokeStyle = c.hot; g.lineWidth = 1.5; g.strokeRect(mx - 11, my - 11, 22, 22); if (h > 170) readout(g, mx + 96 < w ? mx + 15 : mx - 15 - 80, Math.max(6, Math.min(h - 62, my - 16)), [names[most % names.length] + "  n" + String(most).padStart(2, "0"), "deg " + links + "  w " + lit[most].toFixed(2), "rank " + (1 + Math.floor(noise(most + 900) * 6)) + "/24"], c, 11); }
+    // One node at a time, long enough to be read: the brightest changes many times a second.
+    const then = glow((Math.floor(time / hold) + 0.5) * hold), most = then.indexOf(Math.max(...then)), [mx, my] = at[most], part = time % hold, links = lines.filter(([a, b]) => a === most || b === most).length;
+    if (Math.min(part, hold - part) > 0.08) { g.globalAlpha = 1; g.strokeStyle = c.hot; g.lineWidth = 1.5; g.strokeRect(mx - 11, my - 11, 22, 22); if (h > 170) readout(g, mx + 96 < w ? mx + 15 : mx - 15 - 80, Math.max(6, Math.min(h - 62, my - 16)), [names[most % names.length] + "  n" + String(most).padStart(2, "0"), "deg " + links + "  w " + then[most].toFixed(2), "rank " + (1 + Math.floor(noise(most + 900) * 6)) + "/24"], c, 11); }
     g.globalAlpha = 1; g.font = "700 11px Menlo, monospace"; g.textAlign = "right"; g.textBaseline = "middle"; g.fillStyle = c.soft; g.fillText("N " + at.length + "  E " + lines.length, w - 10, 14); g.textAlign = "left"; g.fillStyle = c.hot; g.fillText("RECALL // what hangs together", 10, 14, w - 110);
     typed(g, 10, h - 12, w - 20, [["walk --from " + names[most % names.length], "3 hops"], ["link --min 0.4", lines.length + " edges"], ["rank --by flow", "ok"]], time, c, 12);
   },
@@ -339,7 +341,7 @@ const DRAW = {
     pane(g, w, h, c); const side = Math.max(100, Math.round(w * 0.3)), foot = 20, left = 8, top = 8, cell = Math.max(7, Math.round((w - side - 18) / 30)), cols = Math.floor((w - side - 18) / cell), rows = Math.floor((h - foot - 14) / cell);
     const hills = [[0.2, 0.4, 0.43, 0.61, 0], [0.75, 0.6, -0.37, 0.47, 2], [0.5, 0.3, 0.49, -0.41, 4], [0.35, 0.75, -0.33, -0.57, 1], [0.88, 0.3, 0.27, 0.39, 3], [0.6, 0.7, -0.51, 0.33, 5]].map(([x, y, a, b, f], i) => [(x + 0.16 * Math.sin(time * a + f)) * cols, (y + 0.28 * Math.cos(time * b + f * 2)) * rows, 0.5 + 0.5 * Math.sin(time * (0.7 + 0.17 * i) + f), (0.085 + 0.03 * Math.sin(time * 0.5 + i)) * cols]);
     const at = (x, y) => Math.min(1, 0.92 * hills.reduce((sum, [hx, hy, tall, wide]) => sum + tall * Math.exp(-((x - hx) ** 2 + (y - hy) ** 2) / (wide * wide)), 0)), v = Array.from({ length: rows + 1 }, (_, y) => Array.from({ length: cols + 1 }, (_, x) => at(x, y))), share = [0, 0, 0, 0, 0];
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const k = (v[y][x] + v[y][x + 1] + v[y + 1][x] + v[y + 1][x + 1]) / 4; share[Math.min(4, Math.floor(k * 5))]++; if (k < 0.06) continue; g.globalAlpha = Math.min(0.95, 0.15 + k); g.fillStyle = k > 0.8 ? c.hot : k > 0.45 ? c.main : c.soft; g.fillRect(left + x * cell + 1, top + y * cell + 1, cell - 2, cell - 2); }
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const k = (v[y][x] + v[y][x + 1] + v[y + 1][x] + v[y + 1][x + 1]) / 4; const bin = Math.max(0, Math.min(4, k * 5 - 0.5)), low = Math.floor(bin); share[low] += 1 - (bin - low); if (low < 4) share[low + 1] += bin - low; if (k < 0.06) continue; g.globalAlpha = Math.min(0.95, 0.15 + k); g.fillStyle = k > 0.8 ? c.hot : k > 0.45 ? c.main : c.soft; g.fillRect(left + x * cell + 1, top + y * cell + 1, cell - 2, cell - 2); }
     g.globalAlpha = 0.8; g.strokeStyle = c.hot; g.lineWidth = 1.2; g.lineCap = "round"; g.beginPath();
     for (const level of [0.15, 0.3, 0.45, 0.6, 0.75]) for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
       const a = v[y][x], b = v[y][x + 1], d = v[y + 1][x + 1], e = v[y + 1][x]; if (a > level === b > level && b > level === d > level && d > level === e > level) continue;
@@ -349,7 +351,7 @@ const DRAW = {
     }
     g.stroke();
     let best = [0, 0, -1]; for (let y = 1; y < rows; y++) for (let x = 1; x < cols; x++) if (v[y][x] > best[2]) best = [x / cols, y / rows, v[y][x]];
-    const probe = (info.probe ||= best.slice(0, 2)); probe[0] += (best[0] - probe[0]) * 0.14; probe[1] += (best[1] - probe[1]) * 0.14; const px = probe[0] * cols, py = probe[1] * rows;
+    const probe = (info.probe ||= best.slice(0, 2)); probe[0] += (best[0] - probe[0]) * 0.095; probe[1] += (best[1] - probe[1]) * 0.095; const px = probe[0] * cols, py = probe[1] * rows;
     const X = left + px * cell, Y = top + py * cell, half = 11 + 2 * Math.sin(time * 6), slope = Math.hypot(at(px + 1, py) - at(px - 1, py), at(px, py + 1) - at(px, py - 1)) / 2, x0 = w - side;
     g.globalAlpha = 1; g.strokeStyle = c.hot; g.lineWidth = 2; g.beginPath(); for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(X + sx * half, Y + sy * (half - 5)); g.lineTo(X + sx * half, Y + sy * half); g.lineTo(X + sx * (half - 5), Y + sy * half); }
     g.moveTo(X - 4, Y); g.lineTo(X + 4, Y); g.moveTo(X, Y - 4); g.lineTo(X, Y + 4); g.stroke();
@@ -365,12 +367,12 @@ const DRAW = {
   status(g, w, h, c, time) {
     pane(g, w, h, c); const ease = (u) => u * u * (3 - 2 * u), noise = (n) => { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math.floor(s); };
     const span = 7.5, round = Math.floor(time / span), u = (time % span) / span, count = 9, left = 14, wide = w - 28, top = 54, tall = 30, kept = 0.14;
-    const sizes = Array.from({ length: count }, (_, i) => 0.6 + noise(round * 13 + i)), sum = sizes.reduce((x, y) => x + y, 0), step = Math.min(count, (u / 0.84) * count), press = ease(Math.max(0, (u - 0.87) / 0.13));
+    const sizes = Array.from({ length: count }, (_, i) => 0.6 + noise(round * 13 + i)), sum = sizes.reduce((x, y) => x + y, 0), step = (u / 0.84) * (count + 0.5), press = ease(Math.max(0, (u - 0.87) / 0.13));
     g.globalAlpha = 0.22; g.fillStyle = c.main; g.fillRect(left, top, wide, tall);
     const pressed = 1 - press * (1 - kept / 0.96); let x = kept, full = kept;
     g.globalAlpha = 0.9; g.fillStyle = c.soft; g.fillRect(left, top, wide * kept * pressed, tall);
-    for (let i = 0; i < Math.ceil(step); i++) {
-      const long = (sizes[i] / sum) * (0.96 - kept), k = Math.min(1, (step - i) / 0.7), fly = (1 - ease(k)) * (1 - x), hit = Math.max(0, 1 - Math.abs(step - i - 0.8) / 0.5);
+    for (let i = 0; i < Math.min(count, Math.ceil(step)); i++) {
+      const long = (sizes[i] / sum) * (0.96 - kept), k = Math.min(1, (step - i) / 1.4), fly = (1 - ease(k)) * (1 - x), hit = Math.max(0, 1 - Math.abs(step - i - 1.5) / 0.5);
       if (k < 1) { g.globalAlpha = 0.35 * k; g.fillStyle = c.hot; g.fillRect(left + wide * (x + fly + long), top + tall / 2 - 1.5, wide * Math.min(0.16, fly) * (1 - k), 3); }
       g.globalAlpha = Math.min(1, k * 3); g.fillStyle = hit > 0.05 || press > 0 ? c.hot : i % 3 ? c.main : c.soft;
       const from = left + wide * (x + fly) * pressed, end = Math.min(left + wide, from + Math.max(1, wide * long * pressed - 2)); g.fillRect(from, top - 3 * hit, Math.max(0, end - from), tall + 6 * hit);
@@ -380,15 +382,15 @@ const DRAW = {
     g.font = "700 17px Menlo, monospace"; g.textAlign = "right"; g.fillStyle = press > 0 ? c.hot : c.soft; g.fillText(press > 0 ? "COMPACT" : Math.round(full * 200) + "k/200k", w - 14, 29);
   },
   memo(g, w, h, c, time) {
-    pane(g, w, h, c); g.font = "700 30px Menlo, monospace"; g.textAlign = "left";
+    pane(g, w, h, c); g.font = "700 30px Menlo, monospace"; g.textAlign = "center";
     for (let y = 0; y < 5; y++) for (let x = 0; x < 4; x++) {
       const on = (x * 7 + y * 3 + Math.floor(time * 2.5)) % 9 === 0;
-      g.globalAlpha = on ? 1 : 0.6; g.fillStyle = on ? c.hot : c.soft; g.fillText(BYTES[(x * 5 + y * 7 + Math.floor(time * 0.7 + x)) % 6], 14 + x * 52, 26 + y * 36);
+      g.globalAlpha = on ? 1 : 0.6; g.fillStyle = on ? c.hot : c.soft; g.fillText(BYTES[(x * 5 + y * 7 + Math.floor(time * 0.7 + x)) % 6], w / 2 + (x - 1.5) * 52, h / 2 + (y - 2) * 34 + 1);
     }
   },
   chip(g, w, h, c, time) {
     pane(g, w, h, c); g.globalAlpha = 1; g.fillStyle = c.main; g.fillRect(12, 16, 12, h - 32);
-    for (let i = 0; i < 16; i++) { const v = 0.2 + 0.8 * Math.abs(Math.sin(time * 5 + i * 0.9) * Math.sin(time * 1.7 + i)); g.fillStyle = c.hot; g.fillRect(38 + i * 15, h / 2 - 28 * v, 9, 56 * v); }
+    for (let i = 0; i < 16; i++) { const v = 0.6 + 0.4 * Math.sin(time * 2.2 + i * 0.9) * Math.sin(time * 0.8 + i); g.fillStyle = c.hot; g.fillRect(38 + i * 15, h / 2 - 28 * v, 9, 56 * v); }
   },
   call(g, w, h, c, time, info) {
     const ringing = info.phase === 1, over = info.phase !== 1 && info.phase !== 2, size = 200, x = (w - size) / 2, y = 34;
@@ -457,9 +459,22 @@ function glass(g, w, h, c, title) {
   for (const [x, y, a, b] of [[4, 4, 1, 1], [w - 4, 4, -1, 1], [4, h - 4, 1, -1], [w - 4, h - 4, -1, -1]]) { g.moveTo(x + 34 * a, y); g.lineTo(x, y); g.lineTo(x, y + 34 * b); }
   g.stroke(); g.fillStyle = c.main; g.font = "700 24px Menlo, monospace"; g.textAlign = "left"; g.fillText(title, 24, 32);
 }
+// The commands above the progress bar: each is typed, then moves up a row.
+function shell(g, w, c, time, done) {
+  const span = 1.7, n = Math.floor(time / span), u = (time % span) / span, up = Math.min(1, u / 0.25), moved = up * up * (3 - 2 * up), row = 36;
+  g.save(); g.beginPath(); g.rect(0, 59, w, 149); g.clip(); g.font = "700 26px Menlo, monospace";
+  for (let k = 0; k < 5; k++) {
+    const last = k === 4, end = last && done, line = LOG[(n + k) % LOG.length], y = 76 + (k - moved) * row, text = end ? "exit 0" : last ? line.slice(0, Math.floor(Math.max(0, (u - 0.25) / 0.5) * line.length)) : line;
+    g.globalAlpha = k ? (last ? moved : 0.45 + 0.13 * k) : 0.5 * (1 - moved); g.fillStyle = end ? "#5ff09a" : last ? c.hot : c.soft; g.textAlign = "left";
+    g.fillText("> " + text + (last && !end && (u < 0.75 || time % 0.8 < 0.5) ? "\u2588" : ""), 26, y);
+    if (!last) { g.textAlign = "right"; g.fillStyle = c.main; g.fillText("ok", w - 26, y); }
+  }
+  g.restore();
+}
 DRAW.waiting = (g, w, h, c, time, info) => {
   const done = info.doneFor > 0 && info.progress > 0.98;
   glass(g, w, h, c, "lucy@deck: ~"); g.globalAlpha = 0.4; g.fillStyle = c.soft; g.fillRect(24, 54, w - 48, 3);
+  shell(g, w, c, time, done);
   g.globalAlpha = 1; g.fillStyle = done ? "#5ff09a" : c.hot; g.font = "800 40px Menlo, monospace"; g.fillText(done ? "done" : "waiting" + ".".repeat(Math.floor(time * 2) % 4), 26, h - 152);
   g.font = "800 62px Menlo, monospace"; g.textAlign = "right"; g.fillText(Math.round(info.progress * 100) + "%", w - 26, h - 158);
 };
@@ -555,7 +570,7 @@ for (const n of OPTIONS) {
   };
 }
 const SIZES = { matrix: [420, 500], log: [320, 420], strip: [480, 128], warning: [480, 196], vitals: [460, 300], map: [440, 440], net: [460, 400], term: [440, 300], todo: [300, 220], nodes: [320, 240], trend: [360, 150], status: [312, 106], memo: [226, 186], chip: [288, 96], call: [280, 346], voice: [280, 98], doc: [340, 470], diff: [380, 450], tabs: [380, 366], ...Object.fromEntries(OPTIONS.map((n) => ["option" + n, [190, 240]])), slide: [510, 340], waiting: [690, 400], code: [274, 352], tail: [274, 352] };
-const RATE = { matrix: 9, log: 12, strip: 15, warning: 20, vitals: 30, map: 24, radar: 24, net: 24, term: 12, todo: 6, nodes: 20, trend: 20, status: 8, memo: 6, chip: 15, call: 24, voice: 20, doc: 12, diff: 8, tabs: 10, ...Object.fromEntries(OPTIONS.map((n) => ["option" + n, 24])), slide: 24, waiting: 10, code: 5, tail: 5 }; // pictures a second
+const RATE = { matrix: 9, log: 12, strip: 15, warning: 20, vitals: 30, map: 24, radar: 24, net: 24, term: 30, todo: 30, nodes: 30, trend: 30, status: 30, memo: 6, chip: 30, call: 24, voice: 20, doc: 12, diff: 8, tabs: 10, ...Object.fromEntries(OPTIONS.map((n) => ["option" + n, 24])), slide: 24, waiting: 30, code: 5, tail: 5 }; // pictures a second
 
 export class Screens {
   constructor(scene, body) {
@@ -728,7 +743,9 @@ export class Screens {
     this.info.progress = Math.max(0, Math.min(1, this.info.progress)); const gone = Math.min(1, this.closing / 0.25);
     if (pose.holo === "menu") { this.info.view = pose.view ?? 2;
       this.info.picked = pose.pick ? this.info.picked + dt : 0; }
-    this.info.danger = (this.info.danger || 0) + ((on && /^(danger|fled)$/.test(pose.holo) ? 1 : 0) - (this.info.danger || 0)) * gain(dt, on && /^(burst|after)$/.test(pose.holo) ? 0.3 : 2.5);
+    // Her heart: up in about two seconds, and down as soon as her copy is home.
+    const scared = on && (/^(danger|fled)$/.test(pose.holo) || (pose.holo === "burst" && this.info.out)), heart = this.info.danger || 0;
+    this.info.danger = scared ? heart + Math.min(0.5 * dt, (1 - heart) * gain(dt, 2.5)) : heart * (1 - gain(dt, 1.2));
     for (this.tick = Math.min(3, (this.tick || 0) + dt), this.info.trace ||= []; this.tick > 0.01; this.tick -= 0.01) { this.info.beat = (this.info.beat || 0) + (0.01 * (58 + 86 * this.info.danger)) / 60; this.info.trace.push(pulse(this.info.beat)); } this.info.trace.splice(0, this.info.trace.length - 300);
     this.shock *= Math.exp(-dt * 2.2);
     this.level += ((on ? 1 : 0) - this.level) * gain(dt, on ? 3.2 : 5);

@@ -40,7 +40,7 @@
 </head>
 <body>
 <header>
-  <div id="top"><span id="name"></span><span id="voice"><button data-what="read" title="Read: she says her answers aloud">Read</button><button data-what="talk" title="Talk: speak with her">Talk</button></span><button id="new" title="Clear this chat and begin again"><svg viewBox="0 0 16 16"><path d="M2.8 4.2h10.4M6.3 4.2V2.7h3.4v1.5M4.2 4.2l.6 9.1h6.4l.6-9.1M6.7 6.6v4.4M9.3 6.6v4.4"/></svg></button></div>
+  <div id="top"><span id="name"></span><span id="voice"><button data-what="talk" title="Talk: speak with her">Talk</button></span><button id="new" title="Clear this chat and begin again"><svg viewBox="0 0 16 16"><path d="M2.8 4.2h10.4M6.3 4.2V2.7h3.4v1.5M4.2 4.2l.6 9.1h6.4l.6-9.1M6.7 6.6v4.4M9.3 6.6v4.4"/></svg></button></div>
   <div id="pick"><select id="model" title="The model that answers here, and words what she reads aloud"></select><select id="effort" title="How hard it thinks"></select><span id="probe"></span></div>
 </header>
 <main id="list"></main>
@@ -81,14 +81,15 @@
   };
 
   // The words and colours of the buttons under the composer, LOOKS in init.js.
-  const LOOKS = { read: ["Read on", "#6D5EF6"], talk: ["Talk on", "#12A594"], loading: ["Loading", "#D97706"], listening: ["Listening", "#12A594"], hearing: ["Hearing you", "#E5484D"], transcribing: ["Transcribing", "#D97706"], working: ["Working", "#D97706"], voicing: ["Making voice", "#D97706"], speaking: ["Speaking", "#0090FF"] };
+  const LOOKS = { talk: ["Talk on", "#12A594"], loading: ["Initializing", "#D97706"], listening: ["Listening", "#12A594"], hearing: ["Hearing you", "#E5484D"], transcribing: ["Transcribing", "#D97706"], working: ["Thinking", "#D97706"], voicing: ["Making voice", "#D97706"], speaking: ["Speaking", "#0090FF"] };
   let draft = false; // the box shows what is being heard
   function hear(text) { if (box.value && !draft) return; draft = !!text; box.value = text; box.classList.toggle("hearing", draft); grow(); }
   Object.assign(window.chat, {
-    // there: Read and Talk are installed
-    voice: (read, talk, state, there = true) => { at("voice").style.display = there ? "" : "none"; for (const b of document.querySelectorAll("#voice button")) { const what = b.dataset.what, on = what === "read" ? read : talk, [word, fill] = LOOKS[state] || LOOKS[what]; b.className = on ? "on" : ""; b.textContent = on ? word : what === "read" ? "Read" : "Talk"; b.style.setProperty("--fill", fill); } if (!talk) hear(""); },
+    // there: Talk is installed
+    voice: (talk, state, there = true) => { at("voice").style.display = there ? "" : "none"; const b = document.querySelector("#voice button"), [word, fill] = LOOKS[state] || LOOKS.talk; b.className = talk ? "on" : ""; b.textContent = talk ? word : "Talk"; b.style.setProperty("--fill", fill); if (!talk) hear(""); },
     hearing: hear,
-    heard: (text) => { hear(""); add("you", text); wait(); },
+    // What was in the box goes along.
+    heard: (text) => { const own = draft ? "" : box.value.trim(), whole = own ? own + " " + text : text; hear(""); box.value = ""; grow(); add("you", whole); wait(); post({ type: "say", text: whole }); },
   });
   at("model").addEventListener("change", (e) => { effort = ""; post({ type: "model", value: e.target.value }); efforts(); });
   at("effort").addEventListener("change", (e) => { effort = e.target.value; post({ type: "effort", value: effort }); fit(e.target); });

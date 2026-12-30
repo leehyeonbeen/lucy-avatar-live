@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the avatar into OpenCode Desktop. Run it again after every change.
-#   --voice, --no-voice   with or without Read and Talk (about 6 GB), without asking
+#   --voice, --no-voice   with or without voice mode and Talk (about 6 GB), without asking
 #   --build               only the avatar; she reloads herself
 #   --model               makes lucy.vrm again, see avatar/README.md
 #   --config DIR          OpenCode's config folder
@@ -86,10 +86,10 @@ make_model() {
     say "model: characters/lucy/lucy.vrm"
 }
 
-# Read and Talk
+# Voice mode and Talk
 
 install_voice() {
-    [ "$(uname -sm)" = "Darwin arm64" ] || fail "Read and Talk need an Apple Silicon Mac; run ./install.sh --no-voice for the avatar alone"
+    [ "$(uname -sm)" = "Darwin arm64" ] || fail "Voice mode and Talk need an Apple Silicon Mac; run ./install.sh --no-voice for the avatar alone"
     if command -v brew >/dev/null 2>&1; then
         command -v uv >/dev/null 2>&1 || { say "voice: uv"; brew install uv; }
         command -v ffplay >/dev/null 2>&1 || { say "voice: ffmpeg"; brew install ffmpeg; }
@@ -172,16 +172,16 @@ if [ "$voice" = ask ]; then
         voice=yes
     elif [ -t 0 ]; then
         echo
-        echo "Read and Talk: she reads replies aloud, and you can talk with the session hands-free."
+        echo "Voice mode and Talk: she reads replies aloud, and you can talk with the session hands-free."
         echo "They need voice models that run on this Mac: about 6 GB to download, Apple Silicon only."
         echo "uv, ffmpeg and Hex (which hears you) are installed with Homebrew if they are missing."
-        read -r -p "Add Read and Talk now? [y/N] " answer
+        read -r -p "Add them now? [y/N] " answer
         case "$answer" in [yY]*) voice=yes ;; *) voice=no ;; esac
     else
         voice=no
     fi
 fi
-if [ "$voice" = yes ]; then install_voice; echo "Talk hears you through Hex: open Hex once and give it a speech model."; else say "Read and Talk are left out; add them later with ./install.sh --voice"; fi
+if [ "$voice" = yes ]; then install_voice; echo "Talk hears you through Hex: open Hex once and give it a speech model."; else say "Voice mode and Talk are left out; add them later with ./install.sh --voice"; fi
 copy_plugin
 echo
 echo "Now allow \"Lucy Avatar\" in OpenCode: Settings > Extensions > Plugins. After an update, press Reload there."

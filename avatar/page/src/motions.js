@@ -48,7 +48,7 @@ export const HAND = {
   chinRest: { from: "head", at: [0.071, -0.099, 0.092], stay: 1, elbow: [0.62, -1, 0.75], fingers: [0.02, 1, -0.3], palm: [-1, 0.15, -0.35], curl: [0.3, 0.38, 0.46, 0.52], thumb: 0.2 },
   hug: { from: "knee", at: [-0.045, 0.035, 0.115], elbow: [0.7, -0.5, -0.5], fingers: [-0.85, -0.5, 0.2], palm: [-0.2, -0.6, -0.8], curl: 0.4 },
   shove: { from: "chest", at: [0.15, 0.2, 0.19], elbow: [0.7, -1, 0.1], fingers: [0.1, 0.75, 0.3], palm: [0, 0.75, 1], curl: 0.12 },
-  hugLeft: { from: "knee", at: [-0.1, 0.08, 0.182], elbow: [0.8, -0.5, -0.4], fingers: [-0.9, -0.4, 0.15], palm: [-0.1, -0.6, -0.8], curl: 0.4 },
+  hugLeft: { from: "knee", at: [-0.1, 0.08, 0.182], elbow: [0.8, -0.5, -0.4], fingers: [-0.7, -0.3, 0.65], palm: [-0.2, -0.9, -0.4], curl: 0.4 },
   clutch: { from: "head", at: [0.156, 0.07, 0.08], stay: 1, elbow: [1, -0.5, 0.6], fingers: [-0.42, 0.9, -0.12], palm: [-0.95, -0.4, -0.1], curl: [0.36, 0.43, 0.43, 0.4], thumb: 0.15 },
   sweep: { from: "chest", at: [0.32, 0.05, 0.03], elbow: [0.7, -1, -0.5], fingers: [0.9, 0.15, -0.35], palm: [0.3, -0.2, -1], curl: 0.15, thumb: 0.1 },
   sip: { from: "head", at: [0, 0, 0.11], hold: "bottle", elbow: [0.85, -0.75, 0.35], fingers: [-0.3, 0.88, -0.36], palm: [-0.94, -0.26, 0.2], curl: 0.62, thumb: 0.55 },
@@ -106,6 +106,9 @@ const ZIPPO = { ...HAND.grip, at: [0.12, 0.03, 0.22], curl: 0.75, thumb: 0.35 },
 
 const PUSH = { from: "chest", at: [0.045, 0.1, 0.3], elbow: [1, -0.4, 0], fingers: [-0.97, 0.12, 0.05], palm: [0, 0.05, 1], curl: 0.3 };
 const WIDE = { from: "chest", at: [0.27, 0.36, 0.02], elbow: [0.4, -0.5, -1], fingers: [0.35, 0.95, 0.05], palm: [0.6, -0.5, 0.3], curl: 0.18 };
+// The bottle at her lips, so many degrees less tipped than in HAND.sip.
+const sip = (degrees) => { const a = (degrees * Math.PI) / 180, turn = ([x, y, z]) => [x, y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)]; return { ...HAND.sip, fingers: turn(HAND.sip.fingers), palm: turn(HAND.sip.palm) }; };
+const SIPS = [sip(34), sip(22), sip(14)], UPRIGHT = sip(66); // to and from her lips, or it spills
 const FROM_LIPS = { ...HAND.grip, at: [0.15, 0.0, 0.225], fingers: HAND.lips.fingers, palm: HAND.lips.palm };
 const FIDDLE = { ...HAND.strand, fiddle: 1, path: [0.002, 0.004, 1.9] };
 const INKING = { ...HAND.trace, at: [0.215, 0.14, 0.235] };
@@ -318,14 +321,20 @@ const STANDBY = [
     { ...LEFT_LEG, hold: 0.6, right: HAND.aside, left: HAND.hangLoose, look: [-0.25, -0.25], head: [0.05, 0, 0.04] },
     { ...LEFT_LEG, bottle: 1, hold: 0.7, right: HAND.gripLow, left: HAND.hangLoose, look: [-0.3, -0.3], head: [0.07, 0, 0.05] },
     { ...LEFT_LEG, bottle: 1, hold: 1, right: HAND.grip, left: HAND.hip, look: [-0.15, -0.3], head: [0.07, 0, 0.05] },
-    { ...LEFT_LEG, bottle: 1, hold: 1.25, speed: 1.25, right: HAND.sip, left: HAND.hip, head: [-0.02, 0, 0.02], look: [0, -0.1], follow: 0, face: { blink: 0.4, ou: 0.3 } },
-    { ...LEFT_LEG, bottle: 1, gulp: 1, hold: 2.3, speed: 0.75, right: HAND.sip, left: HAND.hip, spine: [-0.06, 0, 0], head: [-0.2, 0, 0.02], look: [0, 0.15], follow: 0, face: { blink: 0.8, ou: 0.3 } },
-    { ...LEFT_LEG, bottle: 1, hold: 0.6, speed: 0.9, right: HAND.sip, left: HAND.hip, head: [-0.04, 0, 0.02], look: [0, 0], follow: 0, face: { blink: 0.6, ou: 0.25 } },
+    { ...LEFT_LEG, bottle: 1, hold: 0.95, speed: 1, right: UPRIGHT, left: HAND.hip, head: [0.02, 0, 0.02], look: [0, -0.15], follow: 0, face: { blink: 0.4, ou: 0.25 } },
+    { ...LEFT_LEG, bottle: 1, hold: 0.6, speed: 0.7, right: SIPS[0], left: HAND.hip, head: [-0.02, 0, 0.02], look: [0, -0.05], follow: 0, face: { blink: 0.5, ou: 0.3 } },
+    { ...LEFT_LEG, bottle: 1, gulp: 1, hold: 0.9, speed: 0.6, right: SIPS[1], left: HAND.hip, spine: [-0.03, 0, 0], head: [-0.11, 0, 0.02], look: [0, 0.05], follow: 0, face: { blink: 0.65, ou: 0.3 } },
+    { ...LEFT_LEG, bottle: 1, gulp: 1, hold: 1.5, speed: 0.6, right: SIPS[2], left: HAND.hip, spine: [-0.06, 0, 0], head: [-0.21, 0, 0.02], look: [0, 0.15], follow: 0, face: { blink: 0.8, ou: 0.3 } },
+    { ...LEFT_LEG, bottle: 1, hold: 0.45, speed: 0.75, right: SIPS[0], left: HAND.hip, head: [-0.04, 0, 0.02], look: [0, 0], follow: 0, face: { blink: 0.6, ou: 0.25 } },
+    { ...LEFT_LEG, bottle: 1, hold: 0.55, speed: 0.9, right: UPRIGHT, left: HAND.hip, head: [0, 0, 0.02], look: [0, -0.05], follow: 0, face: { blink: 0.55, ou: 0.2 } },
     { ...LEFT_LEG, bottle: 1, hold: 0.35, right: FROM_LIPS, left: HAND.hip, head: [-0.02, 0, 0.03], follow: 0, face: { blink: 0.5, ou: 0.1 } },
     { ...LEFT_LEG, bottle: 1, hold: 1.2, right: HAND.grip, left: HAND.hip, spine: [0.02, 0, 0], head: [0.02, 0, 0.05], look: [0.1, 0], face: { blink: 0.4, oh: 0.35 } },
-    { ...RIGHT_LEG, bottle: 1, hold: 1.15, speed: 1.25, right: HAND.sip, left: HAND.hangLoose, head: [-0.02, 0, 0.02], look: [0.05, -0.05], follow: 0, face: { blink: 0.4, ou: 0.3 } },
-    { ...RIGHT_LEG, bottle: 1, gulp: 1, hold: 1.5, speed: 0.75, right: HAND.sip, left: HAND.hangLoose, spine: [-0.05, 0, 0], head: [-0.17, 0, 0.02], look: [0, 0.15], follow: 0, face: { blink: 0.7, ou: 0.3 } },
-    { ...RIGHT_LEG, bottle: 1, hold: 0.55, speed: 0.9, right: HAND.sip, left: HAND.hangLoose, head: [-0.04, 0, 0.02], look: [0, 0], follow: 0, face: { blink: 0.5, ou: 0.2 } },
+    { ...RIGHT_LEG, bottle: 1, hold: 0.95, speed: 1, right: UPRIGHT, left: HAND.hangLoose, head: [0.02, 0, 0.02], look: [0.05, -0.1], follow: 0, face: { blink: 0.4, ou: 0.25 } },
+    { ...RIGHT_LEG, bottle: 1, hold: 0.5, speed: 0.7, right: SIPS[0], left: HAND.hangLoose, head: [-0.02, 0, 0.02], look: [0.02, -0.05], follow: 0, face: { blink: 0.5, ou: 0.3 } },
+    { ...RIGHT_LEG, bottle: 1, gulp: 1, hold: 0.8, speed: 0.6, right: SIPS[1], left: HAND.hangLoose, spine: [-0.03, 0, 0], head: [-0.1, 0, 0.02], look: [0, 0.05], follow: 0, face: { blink: 0.6, ou: 0.3 } },
+    { ...RIGHT_LEG, bottle: 1, gulp: 1, hold: 1, speed: 0.6, right: SIPS[2], left: HAND.hangLoose, spine: [-0.05, 0, 0], head: [-0.18, 0, 0.02], look: [0, 0.15], follow: 0, face: { blink: 0.7, ou: 0.3 } },
+    { ...RIGHT_LEG, bottle: 1, hold: 0.45, speed: 0.75, right: SIPS[0], left: HAND.hangLoose, head: [-0.04, 0, 0.02], look: [0, 0], follow: 0, face: { blink: 0.5, ou: 0.2 } },
+    { ...RIGHT_LEG, bottle: 1, hold: 0.55, speed: 0.9, right: UPRIGHT, left: HAND.hangLoose, head: [0, 0, 0.02], look: [0, -0.05], follow: 0, face: { blink: 0.5, ou: 0.15 } },
     { ...RIGHT_LEG, bottle: 1, hold: 0.35, right: FROM_LIPS, left: HAND.hangLoose, head: [-0.02, 0, 0], follow: 0, face: { blink: 0.4 } },
     { ...RIGHT_LEG, bottle: 1, hold: [1.4, 2.2], right: HAND.grip, left: HAND.hangLoose, look: [0.25, 0.05], head: [0, 0, -0.05] },
     { ...RIGHT_LEG, bottle: 1, hold: 0.7, right: HAND.gripLow, left: HAND.hangLoose, look: [-0.2, -0.2], head: [0.04, 0, 0] },
@@ -404,7 +413,7 @@ const STANDBY = [
   { name: "squat and smoke", keys: [
     { hold: 0.9, speed: 0.85, hips: [0, -0.12, -0.04], spine: [0.2, 0, 0], ...HALF_SQUAT, right: move(HAND.low, [0, 0.04, 0.03]), left: HAND.low, cigarette: 1 },
     { ...SQUAT, ...LOWERING, hold: 1.05, cigarette: 1 },
-    { ...SQUAT, hold: 0.6, speed: 0.6, left: move(HAND.hugLeft, [0.15, 0.03, 0.03]), right: move(HAND.low, [0, 0.13, 0.05]), cigarette: 1 }, // straight over her knee the elbow snaps
+    { ...SQUAT, hold: 0.6, speed: 0.6, left: move(HAND.hugLeft, [0.15, 0.03, 0.03], { fingers: [0, -0.25, 1], palm: [-0.15, -1, -0.25] }), right: move(HAND.low, [0, 0.13, 0.05]), cigarette: 1 }, // straight over her knee the elbow snaps, and fingers that turn in before the hand is across bend the wrist to 70 degrees
     { ...SQUAT, hold: 1.2, speed: 0.8, left: HAND.hugLeft, right: SMOKE_BESIDE, cigarette: 1, look: [0.15, 0] },
     ...[0, 1].flatMap(() => [
       { ...SQUAT, hold: 2, speed: 0.75, left: HAND.hugLeft, right: SMOKE_LOW, cigarette: 1, face: { blink: 0.5, ou: 0.12 }, head: [0.03, 0, 0.07], follow: 0.2 },

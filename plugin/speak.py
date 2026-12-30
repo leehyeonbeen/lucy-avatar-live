@@ -17,8 +17,8 @@ from itertools import chain
 
 import numpy as np
 
-# One recording (Qwen3-TTS VoiceDesign). temperature and seed were chosen by ear.
-TEXT = "오늘은 급한 거 없어. 다음 버스는 한 시에 와. 천천히 준비하면 돼. 끝나면 내가 말해 줄게."
+# One recording (Qwen3-TTS VoiceDesign). temperature and seed were chosen by ear. How it ends is copied too: it must end on a whole syllable.
+TEXT = "오늘은 급한 거 없어. 다음 버스는 한 시에 와. 천천히 준비하면 돼."
 VOICES = {
     # In Japanese, so her English has a Japanese accent and not a Korean one.
     "English": {"model": "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit", "file": "voice.wav", "text": "来たね。今日は急ぎのものはないよ。次のバスは一時に来る。ゆっくり準備すればいい。終わったら私が言うから。", "temperature": 0.6, "seed": 0},
@@ -30,18 +30,20 @@ RATE = 24000
 SPEED = 1.1  # 0.8 to 1.2
 STRETCH, SEEK = 960, 240  # 40 ms, 10 ms
 LOUDNESS = 0.08  # about -22 dB
-VOLUME = 2.3  # about -18 LUFS
+VOLUME = 1.63  # about -21 LUFS
+TURNED = 1.0  # 0.5 to 1.6, by the user
 GAP = 0.3  # seconds
 PAUSE = 0.25  # seconds
 LIVELY = (1.5, 2.3)  # semitones
 GOOD = 96.5
-CHOOSE = 5.0  # seconds
-START = 2.0  # seconds
-BEGINS_WELL = 93.5
+CHOOSE = 1.5  # seconds for the first sentence, then the best so far is said
+BEGINS_WELL = 95.0
+BEGINS_OFF = 1.0  # semitones
 CHOOSE_BUSY = 10.0  # seconds, while another program uses the GPU
 BUSY = 0.7  # seconds
 REMEMBER = 600  # seconds
 TAKES = 20
+FREER = {"Korean": 0.9}  # temperature of the lines for clicks, chosen by ear
 SHORT = 0.15  # seconds
 WEAK = 95.0
 OFF = 1.2  # semitones
@@ -176,13 +178,15 @@ def finish(before, last, text):
         start = frame
     earlier = sounds[sounds < start]
     gap = start - earlier[-1] - 1 if len(earlier) else 0
+    stub = open_end(text) and end - start < 12 and 10 <= gap < 40  # only the k of a last "게"
     if end - start < 14 and gap >= 40:  # a whispered last syllable comes up to 0.13 s later
         end = earlier[-1]
         whole = whole[:max(len(before), (end + 8) * step)]
         level = level[:len(whole) // step]
-    slow["cut"], soft = sudden(level, text), 0.02
-    stop = (np.flatnonzero(level > -30)[-1] + 1) * step if slow["cut"] else 0
-    if slow["cut"] and stop >= len(before):
+    broken, soft = sudden(level, text), 0.02
+    slow["cut"] = broken or stub
+    stop = (np.flatnonzero(level > -30)[-1] + 1) * step if broken else 0
+    if broken and stop >= len(before):
         last_sound = whole[max(0, stop - int(0.04 * RATE)):stop]
         alike = np.correlate(last_sound, last_sound, "full")[len(last_sound) - 1:]
         low, high = RATE // 420, min(RATE // 90, len(alike) - 1)
@@ -214,13 +218,14 @@ def understood(audio, text):
     return difflib.SequenceMatcher(None, plain(text), plain(heard)).ratio() > 0.85
 
 
-def best_take(models, text):
+def best_take(models, text, free=True):
     """Returns the best of many takes of a line, how many were made, and what is wrong with it or ""."""
     found, tries, own = [], 0, models[language(text)]
-    first = int(os.environ.get("TAKES_FROM") or 0)  # TAKES_FROM=20 ./install.sh makes other takes
+    warm = FREER.get(language(text)) if free else None
+    first = int(os.environ.get("TAKES_FROM") or (100 if warm else 0))  # TAKES_FROM=20 ./install.sh makes other takes
     for model in [own] + [other for other in models.values() if other is not own]:
         for attempt in range(TAKES):
-            audio = list(take(model, text, attempt + first))
+            audio = list(take(model, text, attempt + first, warm))
             tries += 1
             if not audio:
                 continue
@@ -228,16 +233,23 @@ def best_take(models, text):
             cut = slow["cut"] or open_end(text) and tail(audio) < SHORT
             alike, off, stiff = likeness(model, audio, language(text)), off_pitch(audio, text), read_out(audio, text)
             why = "ends short" if cut else "sounds a little off" if alike < WEAK or off > OFF else "sounds read out" if stiff > STIFF else ""
-            found.append((alike - CUT * cut - 2 * max(0, off - 0.8) - 1.5 * stiff + 6 * min(tail(audio), 0.25), audio, why))
-            if found[-1][0] > GOOD + 0.5 and not cut and understood(audio, text):
+            score = alike - CUT * cut - 2 * max(0, off - 0.8) - 1.5 * stiff + 6 * min(tail(audio), 0.25)
+            if warm:
+                score = (alike >= 93.5 and not slow["cut"]) * 100 + 0.25 * alike + lively(audio, text)
+                why = "cut off" if slow["cut"] else "sounds a little off" if alike < 93.5 else ""
+            found.append((score, audio, why))
+            if not warm and score > GOOD + 0.5 and not cut and understood(audio, text):
                 return audio, tries, why
         if found:
             break
     found.sort(key=lambda one: -one[0])
-    for _, audio, why in found[:5]:
-        if understood(audio, text):
-            return audio, tries, why
-    return (found[0][1], tries, "not understood") if found else (None, tries, "no sound")
+    best = next(((audio, tries, why) for _, audio, why in found[:5] if understood(audio, text)), None)
+    best = best or ((found[0][1], tries, "not understood") if found else (None, tries, "no sound"))
+    if warm and best[2]:
+        audio, more, why = best_take(models, text, free=False)
+        if not why or best[0] is None:
+            return audio, tries + more, why
+    return best
 
 
 def read_out(audio, text):
@@ -250,6 +262,15 @@ def read_out(audio, text):
     count = len(korean) or len(re.findall(r"[aeiouy]+", re.sub(r"e\b", "", text.lower())))
     pace = count / ((heard[-1] - heard[0] + 1) * 0.005 - sum(stops[:marks]) / 1000) / (6.6 if korean else 3.9)
     return 6.6 * max(0, 1 - pace) + max(0, stops[marks] - 60) / 40
+
+
+def lively(audio, text):
+    """How much a Korean take is said and not dictated: quick, with a melody that moves and falls."""
+    level = np.flatnonzero(np.convolve(levels(audio), np.ones(5) / 5, "same") > -30)
+    pace = len(re.findall(r"[가-힣]", text)) / ((level[-1] - level[0] + 1) * 0.005)
+    found = pitches(audio)
+    tune, third = 12 * np.log2(found / np.median(found)), max(1, len(found) // 3)
+    return 1.2 * min(pace, 7.6) + 1.5 * min(np.std(tune), 2.3) + 0.25 * min(np.median(tune[:third]) - np.median(tune[-third:]), 5)
 
 
 def off_pitch(audio, text):
@@ -405,29 +426,27 @@ def paced(pieces, speed):
 
 
 def begin(model, sentence):
-    """Returns a first sentence that begins like the sample: its first START seconds tell how the whole will score."""
+    """Returns a first sentence that sounds like the sample: its sound, the seconds that took, and a note.
+
+    All of it is heard before she says it. Judged by its first two seconds, a long one went astray after them.
+    """
     which, asked, best = language(sentence), time.time(), None
+    target = pitch(sample(which))
     for attempt in range(6):
         if best and time.time() - asked > CHOOSE:
             break
-        tried, stream, head = time.time(), take(model, sentence, attempt), []
-        for audio in stream:
-            head.append(audio)
-            if sum(map(len, head)) >= START * RATE:
-                break
-        if not head:
+        tried, made = time.time(), list(take(model, sentence, attempt))
+        if not made:
             continue
-        score, took = likeness(model, np.concatenate(head)[:int(START * RATE)], which), time.time() - tried
-        if best is None or score > best[0]:
-            best = (score, attempt)
-        if score > BEGINS_WELL:
-            # Slower than it is heard it breaks up.
-            rest = list(stream) if took > BUSY + sum(map(len, head)) / RATE / 2 else stream
-            return chain([np.concatenate(head)], rest), took, "%d beginnings, %.1f" % (attempt + 1, score)
-        stream.close()
+        audio, took = np.concatenate(made), time.time() - tried
+        score, off = likeness(model, audio, which) - CUT * slow["cut"], abs(12 * np.log2(pitch(audio) / target))
+        if best is None or score - off > best[0]:
+            best = (score - off, audio, took, "%d beginnings, %.1f" % (attempt + 1, score))
+        if score > BEGINS_WELL and off < BEGINS_OFF:
+            break
     if best is None:
         return iter(()), 0.0, "silent"
-    return take(model, sentence, best[1]), 0.0, "none began well, best %.1f" % best[0]
+    return iter([best[1]]), best[2], best[3]
 
 
 def opening(model, sentence, busy):
@@ -497,10 +516,10 @@ def path(which):
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), VOICES[which]["file"])
 
 
-def take(model, text, attempt):
+def take(model, text, attempt, temperature=None):
     """Yields one try at a sentence, its long silences cut short."""
     step, quiet, rest = RATE // 100, 0, np.zeros(0, dtype=np.float32)
-    for audio in spoken(model, text, attempt):
+    for audio in spoken(model, text, attempt, temperature=temperature):
         audio = np.concatenate([rest, audio])
         whole = len(audio) // step * step
         frames, rest = audio[:whole].reshape(-1, step), audio[whole:]
@@ -528,14 +547,14 @@ def spelled(text):
     return text
 
 
-def spoken(model, text, attempt, spare=False):
+def spoken(model, text, attempt, spare=False, temperature=None):
     """Yields one try at a sentence, at one loudness. The same attempt gives the same sound."""
     import mlx.core as mx
 
     voice = VOICES[language(text)]
     mx.random.seed(voice["seed"] + attempt)
     parts = model.generate(text=spelled(text), ref_audio=path(language(text)), ref_text=voice["text"], lang_code=language(text),
-                           stream=True, streaming_interval=PIECE, temperature=voice["temperature"],
+                           stream=True, streaming_interval=PIECE, temperature=temperature or voice["temperature"],
                            max_tokens=40 + 4 * len(text))
     held, energy, samples, gain, given = None, 0.0, 0, None, np.zeros(0, dtype=np.float32)
     for part in parts:
@@ -564,7 +583,7 @@ def spoken(model, text, attempt, spare=False):
             last = np.clip(held * np.linspace(gain or target, target, len(held), dtype=np.float32), -1, 1)
             yield finish(given, last, text)
     elif SPARE.get(id(model)) is not None and not spare:
-        yield from spoken(SPARE[id(model)], text, attempt, spare=True)
+        yield from spoken(SPARE[id(model)], text, attempt, True, temperature)
 
 
 class Player:

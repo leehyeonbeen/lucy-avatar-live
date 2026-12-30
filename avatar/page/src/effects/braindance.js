@@ -13,13 +13,13 @@ export class Braindance {
     const n = 56, at = [], uv = [], index = []; for (let i = 0; i <= n; i++) { const a = -BAND.reach + (2 * BAND.reach * i) / n, tall = BAND.tall * (1 - 0.16 * Math.abs(a / BAND.reach) ** 2); for (const k of [-0.5, 0.5]) { at.push(Math.sin(a) * BAND.x, k * tall, Math.cos(a) * BAND.z); uv.push(i / n, k + 0.5); } if (i < n) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
     const shape = new THREE.BufferGeometry(); shape.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); shape.setIndex(index);
     const map = new THREE.TextureLoader().load(picture, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; });
-    this.look = { map: { value: map }, time: { value: 0 }, level: { value: 0 }, torn: { value: 0 } };
+    this.look = { map: { value: map }, time: { value: 0 }, level: { value: 0 } };
     this.band = new THREE.Mesh(shape, new THREE.ShaderMaterial({ uniforms: this.look, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: "varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `uniform sampler2D map; uniform float time, level, torn; varying vec2 at;
+      fragmentShader: `uniform sampler2D map; uniform float time, level; varying vec2 at;
         void main() {
-          float row = floor(at.y * 26.0), slip = torn * (fract(sin(row * 12.9 + floor(time * 24.0) * 78.2) * 43758.5) - 0.5) * 0.09, side = abs(at.x * 2.0 - 1.0); vec2 p = vec2(at.x + slip, at.y);
-          vec3 c = vec3(texture2D(map, p + vec2(0.0022, 0.0)).r, texture2D(map, p).g, texture2D(map, p - vec2(0.0022, 0.0)).b);
-          float bright = dot(c, vec3(0.3, 0.55, 0.15)), lines = 0.86 + 0.14 * sin(at.y * 165.0 - time * 7.0), edge = smoothstep(0.045, 0.0, min(at.y, 1.0 - at.y)), sweep = smoothstep(0.05, 0.0, abs(fract(time * 0.17) * 1.5 - 0.25 - at.x));
+          float side = abs(at.x * 2.0 - 1.0);
+          vec3 c = vec3(texture2D(map, at + vec2(0.0022, 0.0)).r, texture2D(map, at).g, texture2D(map, at - vec2(0.0022, 0.0)).b);
+          float bright = dot(c, vec3(0.3, 0.55, 0.15)), lines = 0.86 + 0.14 * sin(at.y * 165.0), edge = smoothstep(0.045, 0.0, min(at.y, 1.0 - at.y)), sweep = smoothstep(0.05, 0.0, abs(fract(time * 0.17) * 1.5 - 0.25 - at.x));
           c = pow(c, vec3(0.72)) * 1.45; vec3 tone = c * vec3(1.0, 0.92, 1.04) + vec3(1.0, 0.45, 0.86) * (0.05 + edge * 0.75 + sweep * 0.22);
           float open = smoothstep(side - 0.16, side, level * 1.25);
           float a = (mix(0.08, 0.95, smoothstep(0.26, 0.52, side)) * (0.34 + 0.95 * sqrt(bright)) + edge * mix(0.35, 0.75, side) + sweep * 0.12) * smoothstep(1.0, 0.90, side) * lines * open * min(1.0, level * 1.4);
@@ -77,7 +77,7 @@ export class Braindance {
     for (const d of this.dust) d.s.visible = this.band.visible; if (!this.band.visible) { this.at = null; return; }
     const head = this.body.bone("head"), at = position(head), turn = facing(head), k = gain(dt, 9); if (!this.at) { this.at = at.clone(); this.turn.copy(turn); } this.at.lerp(at, k); this.turn.slerp(turn, k);
     this.band.position.copy(new V3(0, BAND.up, 0).applyQuaternion(this.turn).add(this.at)); this.band.quaternion.copy(this.turn); this.band.scale.setScalar(0.94 + 0.06 * this.level);
-    this.look.time.value = time; this.look.level.value = this.level; this.look.torn.value = (this.level < 0.8 && Math.sin(time * 47) * Math.sin(time * 19) > 0.2) || Math.sin(time * 1.3) * Math.sin(time * 3.7) > 0.93 ? 1 : 0;
+    this.look.time.value = time; this.look.level.value = this.level;
     for (const d of this.dust) { const t = (d.from + time * 0.06) % 1; d.s.position.copy(new V3(Math.sin(d.a) * BAND.x * 1.06, BAND.up + (t - 0.5) * BAND.tall * 1.9, Math.cos(d.a) * BAND.z * 1.06).applyQuaternion(this.turn).add(this.at)); d.s.scale.setScalar(d.size); d.s.material.opacity = this.level * Math.sin(Math.PI * t) * 0.8; }
   }
 }

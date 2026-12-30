@@ -11,9 +11,9 @@
 An OpenCode Desktop plugin. Lucy stands on your screen and shows what the session is doing. Can run locally.
 
 - **Lucy** is amber while the session thinks, teal while it works, red when something fails. On a long wait she gets bored.
-- **Read** (voice mode, optional) says the point of each reply aloud.
-- **Talk** (voice mode, optional) is a hands-free conversation with the session.
-- Voice mode supports **English** and **Korean**.
+- **Voice mode** (optional) says the point of each reply aloud. Choose it with the buttons beside her legs; a click on what she says stops it.
+- **Talk** (optional) is a hands-free conversation with the session. What you said is also in the history of Hex.
+- She speaks **English**, **Korean**, or the language of the reply (**Adaptive**).
 
 ## What she does
 
@@ -37,7 +37,8 @@ An OpenCode Desktop plugin. Lucy stands on your screen and shows what the sessio
 | Right-drag      | turns around                                                                           |
 | Scroll or pinch | grows or shrinks                                                                       |
 | Click           | reacts, angrier each time, and sometimes talks back: aloud with voice mode             |
-| Right-click     | opens her menu: **Talk to her**, every motion, size, quality, frames per second, voices |
+| Rest the mouse on her | small buttons come beside her legs: talk, voice mode, volume, speed, frames per second, quality, size, hide |
+| Right-click     | opens the menu of all her motions                                                      |
 | `/lucy-avatar`  | hides or shows                                                                         |
 
 **Talk to her** opens a small chat window, with no tools. She speaks with the model of the session; another can be chosen there. How she talks is in [`personality.md`](characters/lucy/personality.md).
@@ -51,8 +52,8 @@ Made for one machine and tested only there.
 | ---------------- | ------------------------------------------------------------------------------------------------------------ |
 | Computer         | Apple Silicon Mac: M5 Max, 128 GB, macOS 27.2                                                                |
 | OpenCode Desktop | 2.6.6                                                                                                        |
-| Disk             | 0.1 GB; 6 GB more with Read and Talk                                                                         |
-| Tools            | Node 24, Xcode command line tools; for Read and Talk also uv 0.11, ffmpeg 9,[Hex](https://anoma.ly/hex/) 3.9 |
+| Disk             | 0.1 GB; 6 GB more with voice mode and Talk                                                                     |
+| Tools            | Node 24, Xcode command line tools; for voice mode and Talk also uv 0.11, ffmpeg 9,[Hex](https://anoma.ly/hex/) 3.9 |
 
 ## Install
 
@@ -63,7 +64,7 @@ xcode-select --install
 ```
 
 - The avatar alone installs nothing outside this folder and OpenCode's config folder.
-- It asks whether to add **Read** and **Talk**; `./install.sh --voice` adds them later. They install:
+- It asks whether to add **voice mode** and **Talk**; `./install.sh --voice` adds them later. They install:
   - with Homebrew, if missing: [uv](https://docs.astral.sh/uv/), [ffmpeg](https://ffmpeg.org/) and [Hex](https://anoma.ly/hex/), which hears you in Talk. Give Hex a speech model once.
   - into this folder: Python packages (mlx-audio, sounddevice) and about 6 GB of voice models (Qwen3-TTS, Silero VAD) from Hugging Face.
 - Then allow **Lucy Avatar** in **Settings > Extensions > Plugins**. After an update, press **Reload** there.
@@ -82,7 +83,7 @@ Lucy is a character of *Cyberpunk: Edgerunners*. This is fan work, for personal,
 
 Changed: bones, expressions, a mouth, the hands and hair springs were added, and the page shades her anew.
 
-Also used: NASA's [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) for the moon and a photograph by NASA's [EPIC camera](https://epic.gsfc.nasa.gov/) for the earth.
+Also used: NASA's [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) for the moon and a photograph by NASA's [EPIC camera](https://epic.gsfc.nasa.gov/) for the earth, and icons from [Lucide](https://lucide.dev/license) (ISC, in part MIT) for the buttons.
 
 ## More
 

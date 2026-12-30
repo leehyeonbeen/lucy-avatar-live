@@ -6,13 +6,13 @@
 ./install.sh --build    # builds into local/build, where the plugin runs it; also after every change
 ```
 
-How much she draws is chosen in the right-click menu under **Quality** (`QUALITY` in `main.js`): Best is everything; Medium, the usual, has three quarters of the points; Low has half of them, no shadows of her parts on each other and no light from screens and embers. **Frames per second** is 60 unless chosen otherwise; Auto draws 60, and 120 while she moves fast. Hidden, she draws nothing.
+How much she draws is chosen with the button **Quality** beside her legs (`QUALITY` in `main.js`): Best is everything; Medium, the usual, has three quarters of the points; Low has half of them, no shadows of her parts on each other and no light from screens and embers. **Frames per second** is 60 unless chosen otherwise; Auto draws 30 while she hardly moves, 60, and 120 while she moves fast. Hidden, she draws nothing.
 
 A running avatar takes over a changed page by itself. A changed `Overlay.swift`, `init.js`, `voice.py` or `speak.py` needs `./install.sh` and **Reload** in the plugin settings.
 
 | File | What it does |
 | --- | --- |
-| `plugin/init.js` | the Read and Talk buttons, what the session does, what she says |
+| `plugin/init.js` | the Talk button, what the session does, what she says |
 | `plugin/voice.py`, `speak.py` | listening, speaking, lip levels; `voice.wav` is the sample of her voice, in Japanese, which gives her English its accent; `voice-ko.wav` is the one for Korean |
 | `avatar/Overlay.swift` | the window: dragging, size, menu, clicks beside the character; and the chat window. Its messages are listed at the top |
 | `avatar/page/chat.html` | what the chat window shows |

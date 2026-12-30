@@ -3,6 +3,9 @@
 read (text, note)     a note is left out if another text comes before it is heard
 remark (text)         said at once or not at all
 stop, talk, quiet, done
+deaf                  Talk ends, but what she says goes on
+drop                  the sentence that is being said was sent already
+turns (on)            in Talk, whether she hears nothing from the end of a sentence to the end of the answer
 speed (value)         0.8 to 1.2
 models (english, korean)
 
@@ -25,6 +28,7 @@ import numpy as np
 import speak
 
 
+HEX = os.environ.get("HEX_APPLICATION_SUPPORT_DIR") or os.path.expanduser("~/Library/Application Support/hex")
 SPOKEN, KEEP = os.path.join(os.environ["VOICE_HOME"], "spoken"), 10
 
 RATE, FRAME = 16000, 512  # 32 ms, as Silero VAD takes
@@ -33,19 +37,26 @@ START_FRAMES = 3  # 0.1 s
 END_FRAMES = 94  # 3 s
 KEEP_FRAMES = 16  # 0.5 s
 LIVE_FRAMES = 25  # 0.8 s
+TAIL_FRAMES = 12  # 0.4 s
+SURE_FRAMES = 8  # 0.25 s of speech before it is shown
+DOUBT_FRAMES = 30  # 1 s of silence, then a sound without words is over
 
 lines = queue.Queue()  # (generation, text, note or "remark", number); None ends a reply
 made = queue.Queue()  # (generation, text, samples, note, number); None ends a reply
 talking = threading.Event()
 one_talk = threading.Lock()  # off and on again must not open two microphones
-state = {"status": "", "generation": 0, "player": None, "making": False, "hush": 0.0, "newest": 0, "asked": 0.0, "remark": False}  # hush: until when the room rings with her voice
+state = {"status": "", "generation": 0, "player": None, "making": False, "hush": 0.0, "newest": 0, "asked": 0.0, "remark": False, "live": "", "turns": False, "owed": 0.0, "turn": False, "passed": 0, "heard": 0}  # hush: until when the room rings with her voice; heard: grows with each sentence and with drop
 LATE = 1.5  # seconds
 HUSH = 0.4  # seconds
+OWED = 130  # seconds, longer than an answer may take
 
 
 def muted():
-    """Whether the microphone may hear her own voice."""
-    return state["player"] is not None or time.monotonic() < state["hush"]
+    """Whether the microphone may hear her own voice, or it is her turn."""
+    player, now = state["player"], time.monotonic()
+    if player is not None and not (isinstance(player, SyncedPlayer) and now > player.rings()):
+        return True
+    return now < max(state["hush"], state["owed"])
 
 
 def write(message):
@@ -159,6 +170,7 @@ class SyncedPlayer:
         self.current = None
         self.lock = threading.Lock()
         self.stream = None
+        self.ending, self.silent, self.late = False, None, 0.0  # silent: since when nothing is heard
         self.closed = False
         self.queued = 0
         self.trouble = 0
@@ -209,14 +221,22 @@ class SyncedPlayer:
         data = np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.float32)
         if len(data) < frames:
             data = np.concatenate([data, np.zeros(frames - len(data), dtype=np.float32)])
-        outdata[:, 0] = np.clip(data * speak.VOLUME, -1, 1)
+        self.silent = None if np.any(data) else self.silent or time.monotonic()
+        outdata[:, 0] = np.clip(data * speak.VOLUME * speak.TURNED, -1, 1)
         rms = float(np.sqrt(np.mean(data ** 2)))
         level = min(1.0, max(0.0, (rms - 0.008) / 0.085)) ** 0.6
         emit_lip(level, shape=vowel(data) if level > 0 else (0.0, 0.0))
 
+    def rings(self):
+        """Until when the room rings with her voice: HUSH after its last sound, though closing takes longer."""
+        if not self.ending or self.silent is None:
+            return float("inf")
+        return self.silent + self.late + HUSH
+
     def finish(self):
         # Wireless earphones play late: closed too soon, the last word is cut off.
-        late = float(getattr(self.stream, "latency", 0) or 0)
+        late = self.late = float(getattr(self.stream, "latency", 0) or 0)
+        self.ending = True
         silence = np.zeros(int((0.3 + min(1.0, late)) * speak.RATE), dtype=np.float32)
         with self.lock:
             self.queued += len(silence)
@@ -317,7 +337,7 @@ def make(models):
                 made.put((generation, text, audio, note, number))
             continue
         state["making"] = not note
-        if not note and state["status"] in ("ready", "listening"):
+        if not note and state["status"] in ("ready", "listening", "working"):
             status("voicing")
         said = []
         for audio in speak.pieces(models, text):
@@ -347,11 +367,18 @@ def play():
                 skip = outdated(note, number)
             elif number != last:
                 last = number
-                skip = outdated(note, number)
+                skip = outdated(note, number) or number <= state["passed"]
                 write({"begun": True})
             if skip:
                 continue
             if player is None:
+                if note == "remark" and state["turn"]:
+                    continue
+                while state["turn"] and generation == state["generation"]:
+                    time.sleep(0.05)
+                skip = note != "remark" and number <= state["passed"]
+                if skip or generation != state["generation"]:
+                    continue
                 player = state["player"] = SyncedPlayer()
             status("remark" if note == "remark" else "speaking")
             try:
@@ -380,6 +407,9 @@ def play():
         synced = isinstance(player, SyncedPlayer)
         if note == "remark":
             state["remark"] = False
+        elif number != last:  # no sound came of it
+            last = number
+            write({"begun": True})
         if player:
             try:
                 player.finish()
@@ -391,11 +421,14 @@ def play():
             LIP.clear()
         if generation != state["generation"]:
             continue
+        if player:
+            state["hush"] = min(player.rings() if synced else float("inf"), time.monotonic() + HUSH)
         state["player"] = None
-        state["hush"] = time.monotonic() + HUSH
+        if not note:
+            state["owed"] = 0.0
         if note and talking.is_set():
             if player:
-                status("working")
+                status("listening")
             continue
         if not talking.is_set() and made.empty():
             status("voicing" if state["making"] else "ready")
@@ -418,49 +451,108 @@ def keep(text, said):
 def listen(frames, vad):
     """Returns one spoken turn as samples, or None when the chat ends."""
     before = collections.deque(maxlen=KEEP_FRAMES)
-    turn, memory, loud, quiet, live = None, None, 0, 0, None
+    turn, memory, loud, quiet, live, number, spoken = None, None, 0, 0, None, 0, 0
     while talking.is_set():
         try:
             frame = frames.get(timeout=0.1)
         except queue.Empty:
+            if turn is not None and muted():  # half a sentence is no message
+                turn, loud, state["turn"] = None, 0, False
+                before.clear()
+                write({"hearing": ""})
             continue
+        if turn is not None and number != state["heard"]:
+            turn, loud, state["turn"] = None, 0, False
+            before.clear()
         chance, memory = vad.feed(frame, memory)
         chance = float(np.asarray(chance).reshape(-1)[0])
-        status("hearing" if turn is not None else "voicing" if state["making"] else "listening")
+        status("hearing" if turn is not None and spoken >= SURE_FRAMES else "voicing" if state["making"] else "listening")
         if turn is None:
             before.append(frame)
             loud = loud + 1 if chance > 0.5 else 0
             if loud >= START_FRAMES:
                 turn = list(before)
-                status("hearing")
+                state["live"], state["turn"], quiet = "", True, 0
+                state["heard"] += 1
+                number, spoken = state["heard"], loud
             continue
         turn.append(frame)
         quiet = 0 if chance > 0.35 else quiet + 1
+        spoken += chance > 0.5
+        if quiet == DOUBT_FRAMES:
+            if live:
+                live.join()
+            if not state["live"] and transcribe(np.concatenate(turn[:len(turn) - quiet + TAIL_FRAMES]), 2.0) == "":
+                trace(f"a sound without words, {spoken * FRAME / RATE:.1f} s")
+                turn, loud, state["turn"] = None, 0, False
+                before.clear()
+                continue
         if quiet >= END_FRAMES or len(turn) * FRAME > 60 * RATE:
             if live:
                 live.join()  # a late partial text must not follow the whole one
-            return np.concatenate(turn)
+            return np.concatenate(turn[:len(turn) - max(0, quiet - TAIL_FRAMES)])
         if len(turn) % LIVE_FRAMES == 0 and quiet < LIVE_FRAMES and not (live and live.is_alive()):
-            live = threading.Thread(target=write_live, args=(np.concatenate(turn),), daemon=True)
+            live = threading.Thread(target=write_live, args=(np.concatenate(turn), number), daemon=True)
             live.start()
     return None
 
 
-def write_live(samples):
+def write_live(samples, number):
     text = transcribe(samples)
-    if text and talking.is_set():
+    if text and talking.is_set() and number == state["heard"]:
+        state["live"] = text
         write({"hearing": text})
 
 
-def transcribe(samples):
+def transcribe(samples, patience=0.0):
+    """Returns the words, "" if there are none, or None if Hex did not listen. patience: seconds to wait while Hex is at another recording."""
+    # Hex takes soft speech for silence.
+    samples = samples * min(60.0, 0.5 / max(1e-6, float(np.quantile(np.abs(samples), 0.999))))
+    until = time.monotonic() + patience
     with tempfile.NamedTemporaryFile(suffix=".wav") as file:
         with wave.open(file.name, "wb") as out:
             out.setnchannels(1)
             out.setsampwidth(2)
             out.setframerate(RATE)
             out.writeframes((np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
-        done = subprocess.run(["hex", "transcribe", file.name], capture_output=True, text=True, timeout=30)
-    return done.stdout.strip() if done.returncode == 0 else ""
+        while True:
+            done = subprocess.run(["hex", "transcribe", file.name], capture_output=True, text=True, timeout=30)
+            if "busy" not in done.stderr or time.monotonic() > until:
+                break
+            time.sleep(0.2)
+    return done.stdout.strip() if done.returncode == 0 else None if "busy" in done.stderr else ""
+
+
+def remember(text, seconds):
+    """Adds what Talk heard to the history of Hex, whose own file transcription leaves none."""
+    # Hex reads the file again when another program changed it: sync_from_disk() in its src/history.rs.
+    path = os.path.join(HEX, "history.json")
+    try:
+        with open(os.path.join(HEX, "settings.json"), encoding="utf8") as file:
+            if json.load(file).get("history_retention") == "off":
+                return
+        for _ in range(5):
+            before = os.stat(path)
+            with open(path, encoding="utf8") as file:
+                history = json.load(file)
+            if history["version"] != 1:
+                return trace("the history of Hex has another form now")
+            number = max([history["next_id"], *(entry["id"] + 1 for entry in history["entries"])])
+            history["entries"].append({"id": number, "timestamp_ms": int(time.time() * 1000), "kind": "printed", "raw_text": text, "final_text": text,
+                                       "application": "Lucy Talk", "audio_ms": int(seconds * 1000), "inference_ms": 0, "total_ms": 0})
+            history["next_id"] = number + 1
+            part = path + ".lucy"
+            with os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf8") as file:
+                json.dump(history, file, ensure_ascii=False, separators=(",", ":"))
+                file.flush()
+                os.fsync(file.fileno())
+            now = os.stat(path)
+            if (now.st_mtime_ns, now.st_size) == (before.st_mtime_ns, before.st_size):
+                os.replace(part, path)
+                return
+        os.remove(part)
+    except Exception as error:
+        trace(f"not in the history of Hex: {type(error).__name__}")
 
 
 def read_devices():
@@ -498,6 +590,8 @@ def talk():
 
     vad = load_model(VAD)
     frames = queue.Queue()
+    while state["player"] is not None and talking.is_set():  # opening the microphone would cut her off
+        time.sleep(0.05)
 
     def heard(data, *_):
         if not muted():
@@ -505,16 +599,30 @@ def talk():
 
     with sd.InputStream(device=microphone(), samplerate=RATE, channels=1, dtype="float32", blocksize=FRAME, callback=heard):
         while talking.is_set():
+            state["turn"] = False
             samples = listen(frames, vad)
             if samples is None:
                 break
             status("transcribing")
-            said = transcribe(samples)
+            number = state["heard"]
+            said = transcribe(samples, 10.0) or state["live"]
+            if number != state["heard"]:
+                continue
+            trace(f"heard {len(samples) / RATE:.1f} s, {len(said)} letters")
             if not re.search(r"[0-9A-Za-z가-힣]", said):
                 write({"hearing": ""})
                 continue
+            if state["turns"]:
+                state["owed"] = time.monotonic() + OWED
+                status("working")
+                while not frames.empty():
+                    frames.get()
+            state["passed"] = state["newest"]  # what she had to say before is not said any more
             write({"said": said})
-    status("ready")
+            remember(said, len(samples) / RATE)
+    state["turn"] = False
+    if state["player"] is None:
+        status("voicing" if state["making"] else "ready")
 
 
 def main():
@@ -543,6 +651,8 @@ def obey(commands):
             stop_reading()
             os._exit(0)
         todo = command["do"]
+        if todo in ("stop", "quiet", "talk", "turns"):
+            state["owed"] = 0.0
         if todo in ("stop", "quiet"):
             stop_reading()
             state["player"] = None
@@ -556,13 +666,25 @@ def obey(commands):
             if text := speakable(command["text"]):
                 state["newest"] += todo == "read"
                 lines.put((state["generation"], text, note, state["newest"]))
+            elif todo == "read":
+                write({"begun": True})  # nothing in it can be said
+        elif todo == "drop":
+            state["heard"] += 1
+            if state["turn"] and state["live"]:
+                remember(state["live"], 0)
+        elif todo == "turns":
+            state["turns"] = bool(command["on"])
         elif todo == "talk":
             talking.set()
             threading.Thread(target=run_talk, daemon=True).start()
-        elif todo == "quiet":
+        elif todo in ("quiet", "deaf"):
             talking.clear()
         elif todo == "speed":
             speak.SPEED = min(1.2, max(0.8, float(command["value"])))
+        elif todo == "volume":
+            speak.TURNED = min(1.6, max(0.5, float(command["value"])))
+        elif todo == "leave":
+            os._exit(0)
         elif todo == "models":
             lines.put(("models", bool(command.get("english")), bool(command.get("korean"))))
         if todo in ("speed", "models") and state["status"] == "loading":
