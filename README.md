@@ -4,19 +4,23 @@
 
 <p align="center"><a href="https://www.youtube.com/shorts/KG90C70Mbuw">Watch with sound on YouTube</a></p>
 
-Lucy stands on your Mac desktop while your coding agent works: shows what it is doing, reads its replies aloud and talks with you, in English, Japanese or Korean.
+Lucy stands on your Mac desktop and shows what your coding agent is doing.
+
+With the voice, Lucy reads the replies aloud and talks with you, in English, Japanese or Korean.
 
 <div align="center">
 
 
-|   Works with   |    Mac app    | CLI |
-| :-------------: | :-----------: | :-: |
-|  **OpenCode**  |      ✓      | ✓ |
-| **Claude Code** | ✓ (Code tab) | ✓ |
+|          Works with          | Local sessions | Remote sessions (SSH) |
+| :---------------------------: | :------------: | :-------------------: |
+|     **OpenCode Mac app**     |       ✓       |          ✓          |
+|       **OpenCode CLI**       |       ✓       |          –          |
+| **Claude Mac app** (Code tab) |       ✓       |          –          |
+|      **Claude Code CLI**      |       ✓       |          –          |
 
 </div>
 
-Use one of the four, or all of them. The CLIs and Claude work with local sessions only; the OpenCode Mac app also with remote ones over SSH.
+**The OpenCode Mac app is recommended:** it works with both local and remote sessions.
 
 ## Install
 
@@ -43,7 +47,7 @@ Skip the first two if you have them; `brew` is [Homebrew](https://brew.sh). Then
 
 </div>
 
-The voice is optional. It runs on your Mac's own GPU, not in the cloud.
+The voice is optional. It runs on your Mac's local GPU, not in the cloud.
 
 To speak to Lucy, open [Hex](https://anoma.ly/hex/) once, which comes with the voice, and choose a speech model.
 
@@ -97,7 +101,7 @@ Lucy is a character of *Cyberpunk: Edgerunners*. This is fan work for personal, 
 | Hands (changed)                     | [Lucy \[VRoid\] \[CyberPunk\]](https://booth.pm/en/items/4718874)                                     | Kaoz                          | anyone may use it; no commercial, violent or sexual use         |
 | Icons                               | [Lucide](https://lucide.dev/license)                                                                  | Lucide                        | ISC, in part MIT                                                |
 | Voice samples, English and Japanese | [Lucy's lines in *Wuthering Waves*](https://wutheringwaves.fandom.com/wiki/Lucy/Voicelines)           | Emi Lo, Aoi Yuuki; Kuro Games | © Kuro Games; not under this project's licence                 |
-| Voice sample, Korean                | made with [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) VoiceDesign                                 |                               |                                                                 |
+| Voice sample, Korean                | made with[Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) VoiceDesign                                 |                               |                                                                 |
 
 </div>
 
