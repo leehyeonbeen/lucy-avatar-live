@@ -11,7 +11,7 @@
 //   session_model (model: "providerID/id"), write (id, prompt): to the model chosen, which is one of another app
 // and out:
 //   ready, visibility, error, character (id, name, personality), remark (english, korean, japanese), session_model (asks for it), model (app, model, variant), written (id, text, error), voice_speed, voice_volume, voice_models, voice_stop
-//   chat (id, text, history), chat_open (open: she is in the private chat, with or without its window, and in no session; still: she was there before this app came), chat_voice (what), talk (arrived: it goes on from another app, which she says), front (on; called: the user wanted her in this app, she did not only come by herself)
+//   chat (id, text, history), chat_open (open: she is in the private chat, with or without its window, and in no session; still: she was there before this app came; ended: Talk is over there, so she goes back without a word), chat_voice (what), talk, arrived (she came here by herself, and says so), front (on; called: the user wanted her in this app, she did not only come by herself)
 //   voice (told: by voice.py), voice_over (it ended, or another app has it; wrong: why, if it ended by itself)
 import AppKit
 import AVFoundation
@@ -57,7 +57,11 @@ final class Windows {
     struct One { var input = Data(); let began = Date(); var last: [String: [String: Any]] = [:]; var name = "", hide = "", models = "", program: pid_t = 0 }
     var all: [Int32: One] = alone ? [:] : [0: One()] // 0: standard input, for the checks
     var called = true
-    private(set) var lastProgram: pid_t = 0 // of the app that left last
+    // Only the user takes her to an app. But at a Reload or an install the one she was with is back in a moment.
+    var away: (app: String, until: Date)?
+    private var program: pid_t = 0 // of that app
+    var hasQuit: Bool { program > 0 && kill(program, 0) != 0 }
+    var awaited: String? { away.flatMap { Date() < $0.until && !hasQuit ? $0.app : nil } }
     var front: Int32 = 0 {
         didSet {
             guard front != oldValue else { return }
@@ -118,13 +122,12 @@ final class Windows {
     func leave(_ line: Int32) {
         let was = app(line)
         guard let gone = all.removeValue(forKey: line) else { return }
-        lastProgram = gone.program
         if line != 0 { waiting.removeAll { if $0.handle == UInt(line) { $0.cancel(); return true }; return false }; close(line) }
         let hers = front == line
         if hers {
-            let next = all.min { $0.value.began < $1.value.began }?.key ?? 0
-            if app(next) != was { called = app(next) == home }
-            front = next
+            let same = all.filter { app($0.key) == was }, others = gone.name.isEmpty ? [:] : all.filter { !$0.value.name.isEmpty }
+            if same.isEmpty, !gone.name.isEmpty { (called, away, program) = (false, (was, Date() + 10), gone.program) }
+            front = (same.isEmpty ? others : same).min { $0.value.began < $1.value.began }?.key ?? 0
         }
         onLeave(line, hers ? was : nil)
     }
@@ -137,12 +140,7 @@ final class Windows {
         }
     }
 
-    // The app she was called to last. Kept, as at a Reload or an install all apps start again in any order.
     func app(_ line: Int32) -> String { all[line].map { "\($0.name)|\($0.models)" } ?? "" }
-    var home: String {
-        get { UserDefaults.standard.string(forKey: "home") ?? "" }
-        set { UserDefaults.standard.set(newValue, forKey: "home") }
-    }
 
     // She stays with her app, and there goes from session to session, as in the tabs of a terminal.
     func isHers(_ line: Int32) -> Bool {
@@ -309,7 +307,7 @@ final class Voice {
             hush()
         }
         guard users.isEmpty else { return }
-        if left == line { endLater() } else { end() } // Talk goes on with her alone
+        endLater() // she goes on in another app or alone
     }
 }
 
@@ -582,11 +580,11 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
     private var was = false
     var onChange: (() -> Void)?
 
-    private func changed() {
+    private func changed(ended: Bool = false) {
         if isPrivate != was {
             was = isPrivate
             if !was { onState?("", 0) }
-            emit(["type": "chat_open", "open": was])
+            emit(["type": "chat_open", "open": was, "ended": ended])
         }
         onChange?()
     }
@@ -596,7 +594,7 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
         guard !isOpen, voiced.3 else { return }
         alone = true
         changed()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in if let self, alone, !voiced.0, !keeps { alone = false; changed() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in if let self, alone, !voiced.0, !keeps { alone = false; changed(ended: true) } }
     }
 
     func leave() {
@@ -655,10 +653,11 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
 
     private var voiced = (false, "Talk", "", true)
     func voice(talk: Bool, text: String, colour: String, there: Bool) {
-        if alone, voiced.0, !talk, !keeps { alone = false }
+        let ended = alone && voiced.0 && !talk && !keeps
+        if ended { alone = false }
         voiced = (talk, text, colour, there)
         call("voice", talk, text, colour, there)
-        changed()
+        changed(ended: ended)
     }
     func hearing(_ text: String) { if isOpen { call("hearing", text) } }
     func heard(_ text: String) {
@@ -791,12 +790,13 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
             herVoice.leave(line)
             if windows.all.isEmpty, !alone { NSApp.terminate(nil); return }
             guard let self else { return }
-            if let app, talk == nil, herVoice.left == line {
-                talk = Talk(alone: herVoice.privately, from: app)
+            if app != nil, talk == nil, herVoice.left == line {
+                talk = Talk(alone: herVoice.privately)
                 if herVoice.privately { chat.begin() }
             }
             herVoice.left = nil
             follow()
+            if app != nil { settle(left: true) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.goOn() } // the other windows of an app that quits go at the same time
         }
         takeTalk()
@@ -932,11 +932,14 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
             windows.all[line]?.models = message["models"] as? String ?? ""
             windows.send(model, to: line)
             if chat.isPrivate { windows.send(["type": "chat_open", "open": true, "still": true], to: line) }
-            if windows.all[windows.front] == nil || windows.all[windows.front]?.name == "" || (windows.app(line) == windows.home && !windows.isHers(line)) {
-                if herVoice.talks(windows.front) { talk = Talk(alone: chat.isPrivate, from: windows.app(windows.front)) }
-                windows.called = windows.all[windows.front]?.name != "" && windows.app(line) == windows.home
+            let isApp = windows.all[line]?.name != ""
+            if isApp ? windows.app(line) == windows.awaited && !windows.isHers(line) : !attached {
+                if herVoice.talks(windows.front) { talk = Talk(alone: chat.isPrivate) }
+                windows.called = isApp
+                if isApp { windows.away = nil }
                 windows.front = line
                 herVoice.moved()
+                settle(left: false)
             }
             if line == windows.front { follow() }
             if attached, wrong == noApp { wrong = "" }
@@ -957,12 +960,14 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         case "front":
             guard message["here"] as? Bool == true || windows.isHers(line) else { return }
             if message["here"] as? Bool == true {
-                windows.home = windows.app(line)
                 windows.called = true
+                windows.away = nil
+                place = windows.app(line) // called, she says it anyway
+                if wrong == noApp { wrong = "" }
                 chat.leave()
             }
             let called = message["here"] as? Bool == true, along = message["talk"] as? Bool == true && windows.isHers(line)
-            if called || along, line != windows.front, herVoice.talks(windows.front) { talk = Talk(alone: chat.alone, from: windows.app(line)) } // called, she says it anyway
+            if called || along, line != windows.front, herVoice.talks(windows.front) { talk = Talk(alone: chat.alone) }
             windows.front = line
             follow()
             herVoice.moved()
@@ -1109,31 +1114,53 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
     func press(_ button: String) { set(button, nil) }
 
     // Only the user ends Talk: when she goes to another app, or one starts again, it goes on there.
-    private struct Talk { var alone: Bool, from: String } // alone: the user wanted it private
+    private struct Talk { var alone: Bool } // alone: the user wanted it private
     private var talk: Talk? { didSet { chat.keeps = talk?.alone ?? false } }
 
     private func goOn() {
-        guard let was = talk, let one = windows.all[windows.front], one.last["chat_voice"]?["there"] as? Bool == true else { return }
+        guard talk != nil, let one = windows.all[windows.front], one.last["chat_voice"]?["there"] as? Bool == true else { return }
         talk = nil
-        if !talking { windows.send(["type": "talk", "arrived": !was.alone && was.from != windows.app(windows.front)], to: windows.front) }
+        if !talking { windows.send(["type": "talk"], to: windows.front) }
+    }
+
+    // She went to another app by herself, and says where she is.
+    private var place = "", settling: Timer?
+    private let began = Date()
+    private func settle(left: Bool) {
+        let since = Date()
+        settling?.invalidate()
+        settling = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] timer in
+            guard let self, let one = windows.all[windows.front] else { return }
+            let waited = Date().timeIntervalSince(since), there = one.last["chat_voice"]?["there"] as? Bool == true
+            guard waited > 0.7, waited > 5 || there && (!left || windows.hasQuit) else { return } // goOn() is first
+            guard Date().timeIntervalSince(began) > 10 else { return } // at first all apps come, in any order
+            timer.invalidate()
+            let was = place
+            place = windows.app(windows.front)
+            guard !was.isEmpty, place != was, !chat.isPrivate else { return }
+            windows.send(["type": "arrived"], to: windows.front)
+        }
     }
 
     // Also over an install, which starts this app again. Quit by the user, it begins anew.
     func keepTalk() {
-        guard let now = herVoice.talks(windows.front) ? Talk(alone: chat.isPrivate, from: windows.app(windows.front)) : talk else { return }
-        UserDefaults.standard.set(["alone": now.alone, "from": now.from, "at": Date()], forKey: "talk")
+        if attached { UserDefaults.standard.set(["app": windows.app(windows.front), "at": Date()], forKey: "with") }
+        guard let now = herVoice.talks(windows.front) ? Talk(alone: chat.isPrivate) : talk else { return }
+        UserDefaults.standard.set(["alone": now.alone, "at": Date()], forKey: "talk")
     }
 
     private func takeTalk() {
         let kept = UserDefaults.standard
+        if let with = kept.dictionary(forKey: "with"), let app = with["app"] as? String, let at = with["at"] as? Date, Date().timeIntervalSince(at) < 60 { windows.away = (app, Date() + 10) }
+        kept.removeObject(forKey: "with")
         if let was = kept.dictionary(forKey: "talk"), let at = was["at"] as? Date, Date().timeIntervalSince(at) < 60 {
-            talk = Talk(alone: was["alone"] as? Bool ?? true, from: was["from"] as? String ?? "")
+            talk = Talk(alone: was["alone"] as? Bool ?? true)
             if talk?.alone == true { chat.begin() }
         }
         kept.removeObject(forKey: "talk")
     }
 
-    private let noApp = "No app is open to connect to. Open one first."
+    private let noApp = "Lucy is not with an app. Type /lucy-avatar-toggle in one."
     private(set) var wrong = "" // until Talk is pressed again or an answer comes
 
     // model: as Writer.key, or "" for the session's

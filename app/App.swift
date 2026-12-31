@@ -148,26 +148,23 @@ final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
-// MARK: No app around
+// MARK: With no app
 
 // Then a small program of her own takes the place of one: see apps/alone/.
 final class Alone {
     private(set) var wrong = "" // why it did not start
-    private var program: Process?, input: FileHandle?, left = Date(), tried = Date.distantPast
+    private var program: Process?, input: FileHandle?, tried = Date.distantPast
 
     init() {
         Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in self?.look() }
         NotificationCenter.default.addObserver(forName: .pluginsChanged, object: nil, queue: .main) { [weak self] _ in self?.stop() }
     }
 
-    // At a Reload the app runs on, and its plugin is away for a moment only.
-    private var hasQuit: Bool { windows.lastProgram > 0 && kill(windows.lastProgram, 0) != 0 }
-
     private func look() {
-        if windows.all.values.contains(where: { !$0.name.isEmpty }) {
-            (left, wrong) = (Date(), "")
+        if windows.all[windows.front]?.name.isEmpty == false {
+            wrong = ""
             stop()
-        } else if program == nil, hasQuit || Date().timeIntervalSince(left) > 3, Date().timeIntervalSince(tried) > 10 { start() }
+        } else if program == nil, windows.awaited == nil, Date().timeIntervalSince(tried) > 10 { start() }
     }
 
     private func stop() {
@@ -468,7 +465,7 @@ struct SettingsView: View {
             Text("Type it again to hide Lucy.").font(.callout).foregroundStyle(.secondary)
             HStack(spacing: 12) {
                 big(lucy.hidden() ? "Show Lucy" : "Hide Lucy", "", lucy.hidden() ? "eye" : "eye.slash", lucy.hidden() ? Self.teal : Self.grey, lucy.toggle)
-                big(withApp ? "Talk on" : "Talk off", attached ?? "No app is connected", withApp ? "mic.fill" : "mic.slash.fill", withApp ? Self.teal : Self.grey, app: attached == nil ? nil : windows.all[windows.front], lucy.talk)
+                big(withApp ? "Talk on" : "Talk off", attached ?? "Not with an app", withApp ? "mic.fill" : "mic.slash.fill", withApp ? Self.teal : Self.grey, app: attached == nil ? nil : windows.all[windows.front], lucy.talk)
                     .disabled(!canTalk && attached != nil).opacity(canTalk && attached != nil ? 1 : 0.35)
             }.padding(.top, 8)
             big(alone ? "Private talk on" : "Private talk off", "With Lucy alone, not with the app", alone ? "lock.fill" : "lock", alone ? Self.purple : Self.grey, wide: 392, lucy.privately)

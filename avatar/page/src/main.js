@@ -15,6 +15,7 @@ import { Eyes } from "./effects/eyes.js";
 import { Ghost } from "./effects/ghost.js";
 import { Machine } from "./effects/machine.js";
 import { Keys } from "./effects/keys.js";
+import { Floor } from "./effects/floor.js";
 import { Globe } from "./effects/globe.js";
 import { Hit } from "./effects/hit.js";
 import { Ink } from "./effects/ink.js";
@@ -156,7 +157,7 @@ async function load() {
   bubble = new Bubble(scene, body);
   const wire = new Wire(scene, body), wire2 = new Wire(scene, body, true); screens.blades = [wire, wire2];
   ghost = new Ghost(scene, await build(data), vrm, screens);
-  extras = [hit = new Hit(scene), new Spinner(scene, body), new Lighter(scene, body), machine = new Machine(scene, body), new Keys(scene, body, screens), new Bar(scene, screens), new Plans(scene, screens), new Cube(scene, body, screens), new Globe(scene, body, screens), new Swarm(scene, body, screens), wire, wire2, new Moon(scene), new Ink(scene, body), new Snap(scene, body), new Gum(scene, body), new Braindance(scene, body), new Target(scene, body), new Toss(scene, body, screens), new Sweat(scene, body), new Watch(scene, body), new Duck(scene, body), new Pen(scene, body), new Bottle(scene, body), { update: (dt, time, pose) => ghost.update(dt, time, pose, { body }) }];
+  extras = [hit = new Hit(scene), new Spinner(scene, body), new Lighter(scene, body), machine = new Machine(scene, body), new Keys(scene, body, screens), new Bar(scene, screens), new Plans(scene, screens), new Cube(scene, body, screens), new Globe(scene, body, screens), new Swarm(scene, body, screens), wire, wire2, new Moon(scene), new Ink(scene, body), new Snap(scene, body), new Gum(scene, body), new Braindance(scene, body), new Target(scene, body), new Toss(scene, body, screens), new Sweat(scene, body), new Watch(scene, body), new Duck(scene, body), new Pen(scene, body), new Bottle(scene, body), new Floor(scene, body, paint.shared), { update: (dt, time, pose) => ghost.update(dt, time, pose, { body }) }];
   resize();
 }
 

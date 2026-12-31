@@ -307,14 +307,15 @@ function lucy(app) {
         herSync();
       } else {
         if (!chat) rest();
-        if (was && avatar.front && !avatar.inChat) app.run(arrive);
+        if (was && avatar.front && !avatar.inChat && !msg.ended) app.run(arrive);
       }
       avatarSync();
     } else if (msg.type === "chat_voice") {
       talkHer();
     } else if (msg.type === "talk") {
       pressTalk();
-      if (msg.arrived) app.run(() => arrive(avatar.inChat));
+    } else if (msg.type === "arrived") {
+      app.run(() => arrive(avatar.inChat));
     } else if (msg.type === "chat") {
       app.run(() => talkReply(msg));
     } else if (msg.type === "remark") {
@@ -362,7 +363,7 @@ function lucy(app) {
     }
   }
 
-  // Her voice comes over from the other app first; if that takes long, she only shows it.
+  let greets = false; // where she came to, not heard yet
   let arriving = null; // called from the private chat, she is told of both
   async function arrive(alone = false) {
     if (arriving?.alone === alone) return;
@@ -377,9 +378,10 @@ function lucy(app) {
   const added = {}; // the last of BREAKS and of STARTS
   async function arrived(mine) {
     const { english, korean, japanese } = app.called, here = () => arriving === mine && avatar.front && avatar.visible && avatar.inChat === mine.alone;
-    for (let n = 0; n < 15 && !(here() && (!aloud() || (voice && ["ready", "listening"].includes(doing())))); n++) await new Promise((go) => setTimeout(go, 200));
+    // With the voice off she is silent, unless Talk is on: it comes right after.
+    for (let n = 0; n < 15 && !(here() && (aloud() ? voice : chat || n > 0)); n++) await new Promise((go) => setTimeout(go, 200));
     if (!here()) return;
-    if (mine.alone && (answers || ["hearing", "transcribing", "typed", "working"].includes(state))) return; // the user talks to her already
+    if (mine.alone && (answers || ["typed", "working"].includes(state))) return; // the user talks to her already
     const others = (mine.alone ? BREAKS : STARTS).filter((one) => one !== added[mine.alone]);
     const [en, ko, ja] = (added[mine.alone] = others[Math.floor(Math.random() * others.length)]);
     await remark(mine.alone ? { english: `We're in private chat now. ${en}`, korean: `프라이빗 챗으로 넘어왔어. ${ko}`, japanese: `プライベートチャットに来たわ。${ja}` }
@@ -400,7 +402,7 @@ function lucy(app) {
     if (lang !== lately) avatarSend({ type: "language", value: (lately = lang) });
   }
 
-  // must: where it cannot be heard, it is shown
+  // must: it waits for its turn, as what she reads; else it is said at once or not at all
   async function remark({ english, korean, japanese }, must = false) {
     const heard = () => aloud() || (voiceThere && !!chat), free = () => !heard() || (voice && ["ready", "listening"].includes(doing()));
     if (!free() && !must) return;
@@ -409,8 +411,10 @@ function lucy(app) {
     const says = { English: english, Korean: korean, Japanese: japanese || english }, own = says[theirs(reply)], text = says[languageOf(reply)];
     const caption = voiceModels.translate && reply && own !== text ? own : "";
     if (!heard()) avatarSend({ type: "caption", text: own, silent: true });
-    else if (must && !free()) avatarSend({ type: "caption", text: caption || text, silent: true });
-    else if (free()) send(caption ? { do: "remark", text, caption } : { do: "remark", text });
+    else if (must) {
+      greets = true;
+      send({ do: "read", text, note: true, ...(caption ? { caption } : {}) });
+    } else if (free()) send(caption ? { do: "remark", text, caption } : { do: "remark", text });
   }
 
   async function sessionNow(withText) {
@@ -467,6 +471,10 @@ function lucy(app) {
 
   // held: what she reads there now. In voice mode she says it to the end, whether Talk begins or ends.
   function talkAt(here, held, fresh) {
+    if (here) {
+      arriving = null;
+      if (greets) leaveOff();
+    }
     if (here && on) {
       type("");
       reading = Object.assign(chat, { waiting: 0 });
@@ -602,6 +610,7 @@ function lucy(app) {
       return;
     }
     if (message.begun) {
+      greets = false;
       if (late > 0) late--;
       else unsaid = Math.max(0, unsaid - 1);
       avatarSync();
@@ -849,6 +858,7 @@ function lucy(app) {
 
   // What waits to be said is not said.
   function passOver() {
+    greets = false;
     round++;
     late += unsaid;
     replies = waiting = answers = unsaid = 0;
