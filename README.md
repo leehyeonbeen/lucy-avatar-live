@@ -59,7 +59,7 @@ Type this to your agent to show or hide Lucy:
 /lucy-avatar-toggle
 ```
 
-The rest is in the app **LucyAvatarLive**:
+The rest is in the app **LucyAvatarLive**, which also tells you when there is an update and installs it:
 
 <p align="center"><img src="docs/app.gif" width="55%" alt="The window of LucyAvatarLive: Talk is turned on, then Private talk, then Talk again, another language model is chosen, and Status shows what is installed"></p>
 
@@ -69,7 +69,7 @@ Or on Lucy:
 
 The buttons, and Talk:
 
-<p align="center"><img src="docs/controls.gif" width="70%" alt="Buttons appear beside the avatar: voice language, volume, Talk. Then Talk: Lucy listens, thinks and answers, and a sign overhead shows which"></p>
+<p align="center"><img src="docs/controls.gif" width="70%" alt="Buttons appear beside the avatar: voice language, volume, Talk. Then Talk: Lucy listens, and your words appear overhead as you speak; then Lucy thinks and answers, and a sign shows which"></p>
 
 ## Motions
 

@@ -17,7 +17,7 @@ const ICONS = { // Lucide (ISC), (c) Lucide Contributors; in part Feather (MIT),
 const NAMES = { talk: "Talk", private: "Private talk", chat: "Open private chat log", voice: "Voice language", volume: "Voice volume", speed: "Voice speed", front: "Face front", fps: "Frames per second", quality: "Quality", size: "Size", hide: "Hide" };
 const DEFAULTS = { volume: "Medium", speed: "1.0", fps: "60", quality: "Medium", size: "Medium" };
 const ABOUT = { voice: "Qwen3-TTS 1.7B (bf16)" }; // as in VOICES, apps/common/speak.py
-const NOTES = { talk: "Speak to your session\ninstead of typing", private: "Chat with Lucy alone,\nnot with the session" };
+const NOTES = { talk: "Speak to your session\ninstead of typing", private: "Chat with Lucy alone,\nnot with the session", fps: "Never goes above your\nscreen's refresh rate" };
 const CHOICES = { // [value, word, what it is]; columns
   voice: [[["off", "Off"], ["english", "English"], ["english-ja", "English (JP tone)"], ["japanese", "Japanese"], ["korean", "Korean"], ["adaptive", "Adaptive", "language of the reply"]], 1],
   fps: [[[15, "15"], [30, "30"], [60, "60"], [90, "90"], [120, "120"], [-1, "Auto (30–120)"]], 6],

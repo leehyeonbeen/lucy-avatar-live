@@ -23,7 +23,7 @@ const LOOKS = {
   talk: ["Talk on", "#12A594"],
   loading: ["Initializing", "#D97706"],
   listening: ["Listening", "#12A594"],
-  hearing: ["Hearing you", "#E5484D"],
+  hearing: ["Transcribing", "#E5484D"],
   transcribing: ["Transcribing", "#D97706"],
   working: ["Thinking", "#D97706"],
   typed: ["Listening · Press Enter", "#12A594"],
@@ -302,7 +302,7 @@ function lucy(app) {
       voiceFollows();
       if (msg.open) {
         if (!was && !msg.still && !app.alone) app.run(() => arrive(true));
-        app.run(talkAbout);
+        app.run(() => talkAbout());
         herSync();
       } else {
         if (!chat) rest();
@@ -430,8 +430,8 @@ function lucy(app) {
     return now;
   }
 
-  async function talkAbout() {
-    const now = await sessionNow(false);
+  async function talkAbout(now) {
+    now ||= await sessionNow(false);
     avatarSend({ type: "chat_about", title: now ? now.title : "" });
   }
 
@@ -494,6 +494,7 @@ function lucy(app) {
     avatarSync();
     try {
       const now = await sessionNow(true);
+      if (now) talkAbout(now);
       let voiced;
       do {
         voiced = JSON.stringify(voiceModels);

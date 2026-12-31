@@ -38,6 +38,7 @@ final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var renewing = false
     private var company: Alone?
     private let connection = Connection()
+    private let installer = Installer()
 
     init(_ overlay: Overlay) { self.overlay = overlay }
 
@@ -46,11 +47,15 @@ final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let how = CommandLine.arguments.last
         guard alone, how != "--unseen" else { return }
         UserDefaults.standard.set(false, forKey: "quit")
-        overlay.onRenewed = { [weak self] in
-            self?.renewing = true
-            open(Bundle.main.bundlePath, after: 1)
-            NSApp.terminate(nil)
+        overlay.onRenewed = { [weak self] in if self?.installer.doing != "update" { self?.renew() } } // else once all of it is there
+        installer.onUpdated = { [weak self] in
+            UserDefaults.standard.set(true, forKey: "updated")
+            self?.renew()
         }
+        installer.updated = UserDefaults.standard.bool(forKey: "updated")
+        UserDefaults.standard.set(false, forKey: "updated")
+        installer.lookForUpdate()
+        Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [installer] _ in if installer.looked.timeIntervalSinceNow < -86400 { installer.lookForUpdate() } }
         company = Alone()
         overlay.askModels = { then in
             askApps("--models", [:]) { told in then((try? JSONSerialization.jsonObject(with: Data(told.utf8))) as? [[String: String]] ?? []) }
@@ -69,7 +74,13 @@ final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.submenu = menu
         NSApp.mainMenu?.insertItem(item, at: 0)
         let login = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
-        if how != "--quiet", !login { showSettings() }
+        if installer.updated || (how != "--quiet" && !login) { showSettings() }
+    }
+
+    private func renew() {
+        renewing = true
+        open(Bundle.main.bundlePath, after: 1)
+        NSApp.terminate(nil)
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -120,7 +131,7 @@ final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if settings == nil {
             let new = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 100), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
             new.title = "LucyAvatarLive"
-            let page = NSHostingView(rootView: SettingsView(lucy: Lucy(hidden: { [overlay] in overlay.hidden }, talking: { [overlay] in overlay.talking }, inChat: { [overlay] in overlay.inChat }, chatOpen: { [overlay] in overlay.chatOpen }, writer: { [overlay] in overlay.writer }, connection: { [connection] in connection.now },
+            let page = NSHostingView(rootView: SettingsView(installer: self.installer, lucy: Lucy(hidden: { [overlay] in overlay.hidden }, talking: { [overlay] in overlay.talking }, inChat: { [overlay] in overlay.inChat }, chatOpen: { [overlay] in overlay.chatOpen }, writer: { [overlay] in overlay.writer }, connection: { [connection] in connection.now },
                 wrong: { [weak self] in [self?.overlay.wrong, self?.company?.wrong].compactMap { $0 }.first { !$0.isEmpty } ?? "" },
                 toggle: { [overlay] in overlay.setVisible(overlay.hidden) },
                 talk: { [overlay] in
@@ -287,6 +298,10 @@ final class Installer: ObservableObject {
     @Published var line = ""
     @Published var wrong = ""
     @Published var tab = "Plugins"
+    @Published var behind = "" // what `install.sh --behind` says; "": not known yet, "?": GitHub did not answer
+    @Published var updated = false // just now
+    private(set) var looked = Date()
+    var onUpdated = {}
     var login: Bool {
         get { SMAppService.mainApp.status == .enabled }
         set {
@@ -306,7 +321,17 @@ final class Installer: ObservableObject {
         run([what], heard: { text += $0 }) { _ in then(text.split(separator: "\n").map { $0.split(separator: "\t", omittingEmptySubsequences: false).map(String.init) }) }
     }
 
-    func change(_ id: String, _ arguments: [String]) {
+    func lookForUpdate() {
+        var text = ""
+        (looked, behind) = (Date(), "")
+        run(["--behind"], heard: { text += $0 }) { [weak self] good in
+            let told = good ? text.trimmingCharacters(in: .whitespacesAndNewlines) : "?"
+            self?.behind = told
+            NSApp.dockTile.badgeLabel = (Int(told) ?? 0) > 0 ? "1" : nil
+        }
+    }
+
+    func change(_ id: String, _ arguments: [String], then: @escaping () -> Void = {}) {
         (doing, line, wrong) = (id, "", "")
         var last: [String] = []
         run(arguments, heard: { [weak self] text in
@@ -318,6 +343,7 @@ final class Installer: ObservableObject {
             NotificationCenter.default.post(name: .pluginsChanged, object: nil)
             if !good { self?.wrong = last.joined(separator: "\n") }
             self?.look()
+            if good { then() }
         }
     }
 
@@ -410,6 +436,8 @@ struct SettingsView: View {
                     card("Language model") { writer }
                     card("General") {
                         HStack { Text("Open at login"); Spacer(); Toggle("", isOn: $installer.login).toggleStyle(.switch).controlSize(.small).labelsHidden() }.padding(.vertical, 8)
+                        Divider()
+                        update.padding(.vertical, 8)
                     }
                 }
                 page("Status") {
@@ -531,6 +559,22 @@ struct SettingsView: View {
                 }
             }.foregroundStyle(.white).frame(width: wide, height: 54).background(colour, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
         }.buttonStyle(.plain)
+    }
+
+    @ViewBuilder private var update: some View {
+        if let count = Int(installer.behind), count > 0 {
+            line("Update available", "\(count) commit\(count == 1 ? "" : "s") behind. Takes about a minute.", good: false, id: "update") {
+                Button("Update") { installer.change("update", ["--update"], then: installer.onUpdated) }.buttonStyle(.borderedProminent)
+            }
+        } else if installer.updated {
+            line("Updated", "Now press Reload for Lucy in OpenCode, begin a new session in Claude, and start the CLIs again.", good: true, id: "update") {}
+        } else if installer.behind == "own" {
+            line("Updates", "Off: this copy was built from your own files.", good: false, id: "update") {}
+        } else {
+            line("Updates", ["": "Checking…", "?": "GitHub did not answer"][installer.behind] ?? "Up to date", good: installer.behind == "0", id: "update") {
+                Button("Check") { installer.lookForUpdate() }.disabled(installer.behind.isEmpty)
+            }
+        }
     }
 
     private func reinstall() {

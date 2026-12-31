@@ -11,6 +11,8 @@
 #   --models, --words   the models of the apps, and words from one of them, for LucyAvatarLive, see apps/alone/ask.mjs
 #   --add APP, --remove APP, --only-voice   one thing alone, for the settings of the app
 #   --reinstall    downloads all of the voice again, but for Hex; if that fails, what was there comes back
+#   --behind       how many commits the app is behind GitHub, for its window: a number, or "own" if it was not built from there
+#   --update       gets the newest from GitHub and installs it, for what is installed now
 #   --model        makes characters/lucy/lucy.vrm again, see avatar/README.md
 #   --config DIR   the folder with OpenCode's settings, if it is not the usual one
 set -euo pipefail
@@ -29,6 +31,7 @@ INSTALLED="$THE_APP/Contents/Resources"
 LOCAL="$HOME/Library/Application Support/$APP" # what is downloaded and kept
 VOICE="$LOCAL/voice"
 LOG="$LOCAL/install.log"
+REPO=leehyeonbeen/lucy-avatar-live
 VOICE_MODEL="mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16"
 VAD_MODEL="mlx-community/silero-vad"
 VOICE_VERSION=a6eb4f68e4b056f1215157bb696209bc82a6db48
@@ -103,11 +106,11 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --voice) voice=yes ;;
         --no-voice) voice=no ;;
-        --build | --model | --list | --parts | --only-voice | --reinstall | --alone | --models | --words) only=$1 ;;
+        --build | --model | --list | --parts | --only-voice | --reinstall | --alone | --models | --words | --behind | --update) only=$1 ;;
         --add | --remove) [ $# -ge 2 ] || fail "$1 needs an app, such as desktop"; only=$1; apps=$2; shift ;;
         --apps) [ $# -ge 2 ] || fail "--apps needs a list, such as desktop,claude"; apps=$2; shift ;;
         --config) [ $# -ge 2 ] || fail "--config needs a folder"; config=$2; shift ;;
-        -h | --help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h | --help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) fail "There is no option $1" "./install.sh --help lists them" ;;
     esac
     shift
@@ -168,6 +171,12 @@ of_terminal() {
     done
 }
 
+# The commit on GitHub this is, or nothing if it was changed here.
+from_github() {
+    [ -e "$HERE/.git" ] && [ -z "$(git -C "$HERE" status --porcelain 2>/dev/null)" ] || return 0
+    if git -C "$HERE" merge-base --is-ancestor HEAD origin/main 2>/dev/null; then git -C "$HERE" rev-parse HEAD; fi
+}
+
 make_app() {
     local new="$HERE/local/$APP.new" inside
     inside="$new/Contents/Resources"
@@ -178,6 +187,7 @@ make_app() {
     cp "$HERE/app/icon.icns" "$HERE/install.sh" "$HERE/README.md" "$inside/"
     cp -R "$HERE/apps" "$HERE/characters" "$BUILD" "$inside/"
     of_terminal > "$inside/terminal.sh"
+    from_github > "$inside/commit"
     find "$inside" \( -name .DS_Store -o -name __pycache__ \) -prune -exec rm -rf {} +
     # Known by its name alone, or macOS would ask for the microphone again after each build.
     codesign --force --sign - -r="designated => identifier \"$(plutil -extract CFBundleIdentifier raw "$new/Contents/Info.plist")\"" "$new" >> "$LOG" 2>&1
@@ -532,6 +542,34 @@ copy_alone() {
     gather "$BUILD/alone" "$HERE"/apps/alone/*.mjs "$HERE/apps/opencode/events.js" "$HERE/apps/claude/models.mjs"
 }
 
+# Updates, for the app
+
+behind() {
+    [ -s "$HERE/commit" ] || { echo own; return; }
+    # Pictures and what is only read do not count.
+    curl -fsSL --max-time 20 "https://api.github.com/repos/$REPO/compare/$(cat "$HERE/commit")...main" | node -e '
+        const { status, ahead_by, files } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+        const only = /^(docs|\.github)\/|(^|\/)(README\.md|LICENSE|\.gitignore)$|\.(gif|png|jpe?g|webp|svg|icns)$/;
+        console.log(status === "ahead" && files.some((one) => !only.test(one.filename)) ? ahead_by : 0);' || { echo "GitHub did not answer" >&2; exit 1; }
+}
+
+get_new() { # FOLDER   without docs/, which is more than half of it
+    git clone --quiet --depth 1 --filter=blob:none --no-checkout "https://github.com/$REPO.git" "$1" &&
+        git -C "$1" sparse-checkout set --no-cone '/*' '!/docs/' &&
+        git -C "$1" checkout --quiet
+}
+
+update() {
+    local new="$LOCAL/update" with="" i voice=--no-voice
+    trap 'rm -rf "$LOCAL/update"' EXIT
+    rm -rf "$new"
+    work "Download the new version" get_new "$new"
+    for i in "${!APPS[@]}"; do if installed "$i"; then with="$with,${APPS[$i]}"; fi; done
+    [ ! -d "$VOICE/.venv" ] || voice=--voice
+    if [ -n "$with" ]; then bash "$new/install.sh" --apps "${with#,}" "$voice" || exit 1
+    else bash "$new/install.sh" --build || exit 1; fi
+}
+
 copy_claude() {
     mkdir -p "$CLAUDE/.claude-plugin" "$CLAUDE/hooks"
     gather "$CLAUDE" "$HERE/apps/claude/"{beside.mjs,models.mjs,package.json}
@@ -543,7 +581,7 @@ copy_claude() {
 
 mkdir -p "$LOCAL"
 [ -z "$INSIDE" ] || case "$only" in "" | --build | --model) fail "The app cannot build itself" "Run ./install.sh in the folder you downloaded" ;; esac
-ASKS='^--(list|parts|alone|models|words)$' # these change nothing
+ASKS='^--(list|parts|alone|models|words|behind)$' # these change nothing
 if [ -d "$OLD" ] && [[ ! "$only" =~ $ASKS ]]; then
     ! kill -0 "$(cat "$OLD/pid" 2>/dev/null)" 2>/dev/null || fail "It is being reinstalled at this moment"
     bring_back
@@ -567,6 +605,8 @@ look
 [ "$only" != --alone ] || alone alone.mjs
 [ "$only" != --models ] || alone ask.mjs models
 [ "$only" != --words ] || alone ask.mjs words
+[ "$only" != --behind ] || { behind; exit 0; }
+[ "$only" != --update ] || { update; exit 0; }
 [ "$only" != --only-voice ] || { install_voice; exit 0; }
 [ "$only" != --reinstall ] || { reinstall; exit 0; }
 [ "$apps" = ask ] || for one in ${apps//,/ }; do

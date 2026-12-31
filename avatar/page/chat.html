@@ -3,16 +3,21 @@
 <head>
 <meta charset="utf-8">
 <style>
-  :root { --teal: #22c7a9; --text: #e9e7f2; --soft: #8d89a3; }
+  :root { --teal: #22c7a9; --text: #e9e7f2; --soft: #8d89a3; --private: #7854bf; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: transparent; color: var(--text); font: 13.5px/1.5 -apple-system, "Apple SD Gothic Neo", sans-serif; -webkit-user-select: none; }
   body { display: flex; flex-direction: column; background: rgba(20, 17, 30, .88); }
   header { cursor: default; border-bottom: 1px solid rgba(255, 255, 255, .07); }
-  #top { display: flex; align-items: center; gap: 4px; height: 38px; padding: 0 10px 0 78px; }
-  #name { flex: 1; min-width: 0; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #top { display: flex; align-items: center; justify-content: flex-end; gap: 4px; height: 38px; padding: 0 10px 0 78px; }
   header button { display: flex; align-items: center; gap: 5px; background: none; border: 0; color: var(--soft); font: inherit; font-size: 11.5px; padding: 4px 6px; border-radius: 6px; white-space: nowrap; }
   header svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-  #what { padding: 0 12px 8px; color: var(--soft); font-size: 11.5px; text-align: center; }
+  #who { display: flex; align-items: center; gap: 10px; padding: 0 14px 10px; color: var(--soft); font-size: 11.5px; }
+  #who > div { min-width: 0; }
+  #face { width: 48px; height: 48px; border-radius: 50%; flex: none; }
+  #name { color: var(--text); font-size: 14px; font-weight: 650; }
+  #private { margin-left: 7px; padding: 1px 7px; border-radius: 8px; background: var(--private); color: #fff; font-size: 10.5px; font-weight: 600; vertical-align: 1px; }
+  #sees { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #sees b { font-weight: 600; color: color-mix(in srgb, var(--private) 50%, #fff); }
   #voice { display: flex; gap: 2px; }
   #voice button.on { color: #fff; font-weight: 600; border-radius: 11px; padding: 4px 9px; background: var(--fill); }
   #voice button.on::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: #fff; }
@@ -35,14 +40,15 @@
 </head>
 <body>
 <header>
-  <div id="top"><span id="name"></span><span id="voice"><button data-what="talk" title="Talk: speak instead of typing">Talk</button></span><button id="new" title="Clear this chat and begin again"><svg viewBox="0 0 16 16"><path d="M2.8 4.2h10.4M6.3 4.2V2.7h3.4v1.5M4.2 4.2l.6 9.1h6.4l.6-9.1M6.7 6.6v4.4M9.3 6.6v4.4"/></svg></button></div>
-  <div id="what"></div>
+  <div id="top"><span id="voice"><button data-what="talk" title="Talk: speak instead of typing">Talk</button></span><button id="new" title="Clear this chat and begin again"><svg viewBox="0 0 16 16"><path d="M2.8 4.2h10.4M6.3 4.2V2.7h3.4v1.5M4.2 4.2l.6 9.1h6.4l.6-9.1M6.7 6.6v4.4M9.3 6.6v4.4"/></svg></button></div>
+  <div id="who"><img id="face"><div><span id="name"></span><span id="private">Private chat</span><div>Take a break. No tools or tasks here.</div><div id="sees"></div></div></div>
 </header>
 <main id="list"></main>
 <footer><textarea id="box" rows="1" maxlength="4000"></textarea></footer>
 <script>
   const at = (id) => document.getElementById(id), post = (m) => window.webkit.messageHandlers.chat.postMessage(m), box = at("box"), list = at("list");
   let waiting = null, typed = 0;
+  at("face").onerror = () => { at("face").style.display = "none"; }; // a character without a picture
 
   function add(kind, text) {
     const line = document.createElement("div"); line.className = kind === "wrong" ? kind : "say " + kind; line.textContent = text;
@@ -50,8 +56,12 @@
   }
 
   window.chat = {
-    open: (name, history) => { at("name").textContent = name; at("what").textContent = `A place to rest and chat with ${name}`; box.placeholder = `Say something to ${name}`; list.textContent = ""; waiting = null; for (const m of history) add(m.who, m.text); box.focus(); },
-    about: (title) => { document.querySelector("header").title = title ? "Session read: " + title : ""; }, // the session she knows about
+    open: (name, history, id) => { at("name").textContent = name; at("face").style.display = ""; at("face").src = `characters/${id}.webp`; document.querySelector("header").title = `${name} reads this chat and the open session. Nothing said here is sent to the session.`; box.placeholder = `Say something to ${name}`; list.textContent = ""; waiting = null; for (const m of history) add(m.who, m.text); box.focus(); },
+    // title: of the session she knows about
+    about: (title) => {
+      const one = document.createElement("b"); one.textContent = at("sees").title = title;
+      at("sees").replaceChildren(...(title ? [`${at("name").textContent} can see: `, one] : ["No session open"]));
+    },
     reply: (text, wrong) => { waiting?.remove(); waiting = null; add(wrong ? "wrong" : "her", text); box.focus(); },
   };
 

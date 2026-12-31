@@ -485,16 +485,16 @@ final class DragBar: NSView {
 final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
     var onState: ((String, Double) -> Void)? // a state and its seconds; "" for what she did before
     private var panel: NSPanel?, web: WKWebView?
-    private var folder = URL(fileURLWithPath: "/"), name = "", about = "", talk: [[String: String]] = [], number = 0
+    private var folder = URL(fileURLWithPath: "/"), character = "", about = "", talk: [[String: String]] = [], number = 0
     private var ready = false
     private let bar = DragBar()
     private let kept = 30
 
     private var file: URL { folder.appendingPathComponent("chat.jsonl") }
 
-    func use(folder: URL, name: String) {
+    func use(folder: URL, character: String) {
         self.folder = folder
-        self.name = name
+        self.character = character
         talk = ((try? String(contentsOf: file, encoding: .utf8)) ?? "").split(separator: "\n").compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: String] }
         number += 1
         fill()
@@ -591,7 +591,7 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
     }
 
     private func fill() {
-        call("open", name, talk)
+        call("open", character.capitalized, talk, character)
         call("about", about)
         call("voice", voiced.0, voiced.1, voiced.2, voiced.3)
     }
@@ -821,7 +821,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         pageDate = changed(page.path)
         web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
         try? FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
-        chat.use(folder: kept, name: character.capitalized)
+        chat.use(folder: kept, character: character)
         introduce()
     }
 

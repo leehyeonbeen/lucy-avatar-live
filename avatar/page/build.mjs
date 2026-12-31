@@ -17,6 +17,8 @@ for (const id of readdirSync(characters)) {
     caller.picture = file && existsSync(file) ? `data:image/${file.endsWith(".png") ? "png" : "jpeg"};base64,` + readFileSync(file).toString("base64") : undefined;
   }
   writeFileSync(join(out, "characters", id + ".js"), `window.CHARACTER=${JSON.stringify(character)};`);
+  const face = join(characters, id, "face.webp");
+  if (existsSync(face)) writeFileSync(join(out, "characters", id + ".webp"), readFileSync(face));
   console.log(`built ${id}`);
 }
 writeFileSync(join(out, "chat.html"), readFileSync(join(here, "chat.html")));

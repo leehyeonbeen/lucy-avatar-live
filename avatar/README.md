@@ -47,7 +47,7 @@ To add one you need a model in the VRM format, 0.x or 1.0, for example from [VRo
 2. Create `characters/<name>/character.json` with at least `{ "name": "Rebecca" }`.
 3. Run `./install.sh --build`, then choose the character in the right-click menu.
 
-All motions work with any model: it is scaled to one height, and hands keep out of the body as measured on the model. How the character talks is in `characters/<name>/personality.md`, as plain instructions in English: manner of speaking and background. All of it goes with everything the character says, except the fixed lines for clicks. Without the file the voice and the chat are friendly and neutral. The rest is optional:
+All motions work with any model: it is scaled to one height, and hands keep out of the body as measured on the model. How the character talks is in `characters/<name>/personality.md`, as plain instructions in English: manner of speaking and background. All of it goes with everything the character says, except the fixed lines for clicks. Without the file the voice and the chat are friendly and neutral. A square `face.webp` beside it is the picture in the chat window. The rest is optional:
 
 | Setting | Meaning |
 | --- | --- |
