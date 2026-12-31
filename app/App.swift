@@ -7,11 +7,11 @@ import SwiftUI
 // MARK: Starting
 
 // By a plugin. Not once the user has quit: then she comes back with the app.
-func startApp(_ link: String) {
+func startApp(_ link: String) -> Bool {
     let place = URL(fileURLWithPath: link).resolvingSymlinksInPath()
-    guard let id = Bundle(url: place)?.bundleIdentifier, UserDefaults(suiteName: id)?.bool(forKey: "quit") != true,
-          NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty else { return }
-    open(place.path)
+    guard let id = Bundle(url: place)?.bundleIdentifier, UserDefaults(suiteName: id)?.bool(forKey: "quit") != true else { return false }
+    if NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty { open(place.path) }
+    return true
 }
 
 private func open(_ app: String, after seconds: Int = 0) {
@@ -54,8 +54,9 @@ final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         installer.updated = UserDefaults.standard.bool(forKey: "updated")
         UserDefaults.standard.set(false, forKey: "updated")
+        installer.onLooked = { [weak self] in DispatchQueue.main.asyncAfter(deadline: .now() + 6) { self?.tellOfUpdate() } } // at the start she is not there yet
         installer.lookForUpdate()
-        Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [installer] _ in if installer.looked.timeIntervalSinceNow < -86400 { installer.lookForUpdate() } }
+        Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self, installer] _ in if installer.looked.timeIntervalSinceNow < -86400 { installer.lookForUpdate() } else { self?.tellOfUpdate() } }
         company = Alone()
         overlay.askModels = { then in
             askApps("--models", [:]) { told in then((try? JSONSerialization.jsonObject(with: Data(told.utf8))) as? [[String: String]] ?? []) }
@@ -75,6 +76,13 @@ final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.mainMenu?.insertItem(item, at: 0)
         let login = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
         if installer.updated || (how != "--quiet" && !login) { showSettings() }
+    }
+
+    // Once for each new version.
+    private func tellOfUpdate() {
+        let kept = UserDefaults.standard, told = kept.integer(forKey: "told")
+        guard let count = Int(installer.behind) else { return }
+        if count < told || (count > told && overlay.show(english: "A new version is here. Open LucyAvatarLive to update.", korean: "새 버전이 나왔어. LucyAvatarLive에서 업데이트해.", japanese: "新しいバージョンが出たわ。LucyAvatarLiveで更新して。")) { kept.set(count, forKey: "told") }
     }
 
     private func renew() {
@@ -145,7 +153,7 @@ final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 openChat: { [overlay] in
                     if overlay.hidden { overlay.setVisible(true) }
                     overlay.press("chat")
-                }, choose: { [overlay] in overlay.chooseModel($0, $1) })))
+                }, choose: { [overlay] in overlay.chooseModel($0, $1) }, check: { [overlay, connection] in connection.check(overlay.writer, again: true, anew: true) })))
             page.sizingOptions = [.minSize] // never smaller than what is in it, as nothing scrolls
             new.contentView = page
             new.isReleasedWhenClosed = false
@@ -166,16 +174,18 @@ final class Alone {
     private var program: Process?, input: FileHandle?, left = Date(), tried = Date.distantPast
 
     init() {
-        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.look() }
+        Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in self?.look() }
         NotificationCenter.default.addObserver(forName: .pluginsChanged, object: nil, queue: .main) { [weak self] _ in self?.stop() }
     }
 
-    // An app that starts again, as at a Reload, is away for a moment only.
+    // At a Reload the app runs on, and its plugin is away for a moment only.
+    private var hasQuit: Bool { windows.lastProgram > 0 && kill(windows.lastProgram, 0) != 0 }
+
     private func look() {
         if windows.all.values.contains(where: { !$0.name.isEmpty }) {
             (left, wrong) = (Date(), "")
             stop()
-        } else if program == nil, Date().timeIntervalSince(left) > 3, Date().timeIntervalSince(tried) > 10 { start() }
+        } else if program == nil, hasQuit || Date().timeIntervalSince(left) > 3, Date().timeIntervalSince(tried) > 10 { start() }
     }
 
     private func stop() {
@@ -200,26 +210,27 @@ final class Alone {
     }
 }
 
-// Whether the model answers: it is asked for one word.
+// Whether the model answers, and how soon: it is asked for one word, the way it is asked for Lucy's lines.
 final class Connection {
     struct Now { var good: Bool?, text = "Checking…" }
     private(set) var now = Now()
     private var asked = "", at = Date.distantPast
 
-    // again: also the one asked before, if that failed or is long ago
-    func check(_ writer: Writer, again: Bool) {
-        let one = [writer.app, writer.provider, writer.model].joined(separator: "/")
+    // again: also the one asked before, if that failed or is long ago; anew: at any rate
+    func check(_ writer: Writer, again: Bool, anew: Bool = false) {
+        let one = [writer.app, writer.provider, writer.model, writer.effort].joined(separator: "/")
         guard !writer.app.isEmpty, !writer.models.isEmpty else { return }
-        if one == asked { guard again, let good = now.good, !good || Date().timeIntervalSince(at) > 600 else { return } }
-        (asked, at) = (one, Date())
+        if one == asked, !anew { guard again, let good = now.good, !good || Date().timeIntervalSince(at) > 600 else { return } }
+        let began = Date()
+        (asked, at) = (one, began)
         if writer.chosen.isEmpty, !writer.provider.isEmpty, !writer.isKnown { return tell(Now(good: nil, text: "On the server of the session")) }
         tell(Now())
-        var words: [String: Any] = ["app": writer.app, "prompt": "Answer only: ok"]
+        var words: [String: Any] = ["app": writer.app, "prompt": "Answer only: ok", "variant": writer.effort]
         if !writer.model.isEmpty { words["model"] = ["providerID": writer.provider, "id": writer.model] }
         askApps("--words", words) { [weak self] told in
-            guard let self, asked == one else { return }
+            guard let self, asked == one, at == began else { return }
             let got = (try? JSONSerialization.jsonObject(with: Data(told.utf8))) as? [String: String], good = got?["text"]?.isEmpty == false
-            tell(good ? Now(good: true, text: "Connected") : Now(good: false, text: got == nil ? told : got?["error"] ?? "No answer"))
+            tell(good ? Now(good: true, text: String(format: "Connected · %.1f s", Date().timeIntervalSince(began))) : Now(good: false, text: got == nil ? told : got?["error"] ?? "No answer"))
         }
     }
 
@@ -255,7 +266,7 @@ extension Notification.Name { static let pluginsChanged = Notification.Name("plu
 // What the window shows of her and can do.
 struct Lucy {
     var hidden = { false }, talking = { false }, inChat = { false }, chatOpen = { false }, writer = { Writer() }, connection = { Connection.Now() }, wrong = { "" }
-    var toggle = {}, talk = {}, privately = {}, openChat = {}, choose: (String, String) -> Void = { _, _ in }
+    var toggle = {}, talk = {}, privately = {}, openChat = {}, choose: (String, String) -> Void = { _, _ in }, check = {}
 }
 
 // One line of `install.sh --list`.
@@ -301,7 +312,7 @@ final class Installer: ObservableObject {
     @Published var behind = "" // what `install.sh --behind` says; "": not known yet, "?": GitHub did not answer
     @Published var updated = false // just now
     private(set) var looked = Date()
-    var onUpdated = {}
+    var onUpdated = {}, onLooked = {}
     var login: Bool {
         get { SMAppService.mainApp.status == .enabled }
         set {
@@ -328,6 +339,7 @@ final class Installer: ObservableObject {
             let told = good ? text.trimmingCharacters(in: .whitespacesAndNewlines) : "?"
             self?.behind = told
             NSApp.dockTile.badgeLabel = (Int(told) ?? 0) > 0 ? "1" : nil
+            self?.onLooked()
         }
     }
 
@@ -475,7 +487,7 @@ struct SettingsView: View {
             HStack(spacing: 12) {
                 big(lucy.hidden() ? "Show Lucy" : "Hide Lucy", "", lucy.hidden() ? "eye" : "eye.slash", lucy.hidden() ? Self.teal : Self.grey, lucy.toggle)
                 big(withApp ? "Talk on" : "Talk off", attached ?? "No app is connected", withApp ? "mic.fill" : "mic.slash.fill", withApp ? Self.teal : Self.grey, app: attached == nil ? nil : windows.all[windows.front], lucy.talk)
-                    .disabled(!canTalk || attached == nil).opacity(canTalk && attached != nil ? 1 : 0.35)
+                    .disabled(!canTalk && attached != nil).opacity(canTalk && attached != nil ? 1 : 0.35)
             }.padding(.top, 8)
             big(alone ? "Private talk on" : "Private talk off", "With Lucy alone, not with the app", alone ? "lock.fill" : "lock", alone ? Self.purple : Self.grey, wide: 392, lucy.privately)
                 .disabled(!canTalk).opacity(canTalk ? 1 : 0.35).padding(.top, 4)
@@ -519,6 +531,8 @@ struct SettingsView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Circle().fill(link.good.map { $0 ? Color.green : .red } ?? .gray).frame(width: 8, height: 8)
                     Text(link.text).foregroundStyle(link.good.map { $0 ? Color.green : .red } ?? .secondary).lineLimit(4).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                    Spacer(minLength: 4)
+                    Button("Check", action: lucy.check).controlSize(.small).disabled(link.good == nil).help("Asks the model for one word: how long its answer takes")
                 }.padding(.leading, 12).frame(width: 230, alignment: .leading).frame(minHeight: 24)
             }
         }.padding(.vertical, 8)

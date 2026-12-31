@@ -16,6 +16,7 @@ const lucy = common.lucy({
   hide: "Open LucyAvatarLive\nto show Lucy again",
   family: them[0].app,
   icons: [],
+  called: {},
   spawn: start,
   run: (work) => void Promise.resolve().then(work).catch((err) => console.error("Lucy Avatar", err)),
   fail: () => {}, // her window shows it

@@ -239,6 +239,7 @@ function lucy(app) {
       avatarShow(avatarWanted(), true);
       avatar.told = "";
       avatarSync();
+      herSync();
       for (const message of early.splice(0)) avatarSend(message);
       return;
     }
@@ -313,6 +314,7 @@ function lucy(app) {
       talkHer();
     } else if (msg.type === "talk") {
       pressTalk();
+      if (msg.arrived) app.run(() => arrive(avatar.inChat));
     } else if (msg.type === "chat") {
       app.run(() => talkReply(msg));
     } else if (msg.type === "remark") {
@@ -343,7 +345,7 @@ function lucy(app) {
   const toFront = (here) => avatarSend({ type: "front", here, talk: !!app.oneWindow });
 
   function avatarToggle() {
-    if (!avatar.helper) { avatarSpawn(); return; }
+    if (!avatar.helper) avatarSpawn();
     if (!avatar.helperReady) return fail("Open the app LucyAvatarLive first");
     const here = avatar.front && avatar.called && !avatar.inChat;
     if (!here) {
@@ -989,6 +991,7 @@ function lucy(app) {
   let watch;
   function end() {
     clearInterval(watch);
+    if (chat && voice) tell({ do: "quits" });
     endVoice();
     avatar.helper?.(null);
     avatar.helper = null;
