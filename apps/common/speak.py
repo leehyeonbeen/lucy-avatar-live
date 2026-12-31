@@ -151,11 +151,13 @@ def pieces(model, text, unwanted=lambda whole: False, caption=""):
 
 def open_end(text):
     """Whether the last sound dies away: a vowel, or m, n, ng, l."""
-    letters = re.findall(r"[a-z가-힣]", text.lower())
+    letters = re.findall(r"[a-z가-힣ぁ-んァ-ヶー一-龯]", text.lower())
     if not letters:
         return False
     if letters[-1] >= "가":
         return (ord(letters[-1]) - ord("가")) % 28 in (0, 4, 8, 16, 21)  # none, ㄴ, ㄹ, ㅁ, ㅇ
+    if letters[-1] > "z":
+        return letters[-1] not in "っッ"
     return not re.search(r"[bcdgkpt]e?$|[fhsx]e?$", "".join(letters[-2:]))
 
 

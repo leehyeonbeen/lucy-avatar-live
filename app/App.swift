@@ -136,7 +136,7 @@ final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     if overlay.hidden { overlay.setVisible(true) }
                     overlay.press("chat")
                 }, choose: { [overlay] in overlay.chooseModel($0, $1) }, check: { [overlay, connection] in connection.check(overlay.writer, again: true, anew: true) })))
-            page.sizingOptions = [.minSize] // never smaller than what is in it, as nothing scrolls
+            page.sizingOptions = [.minSize, .maxSize] // as high as what is in it, as nothing scrolls
             new.contentView = page
             new.isReleasedWhenClosed = false
             new.center()
@@ -275,10 +275,11 @@ struct Supported: Identifiable {
 
 // One line of `install.sh --parts`: what comes from elsewhere.
 struct Part: Identifiable {
-    let kind, name, what, size, path, state: String
+    let kind, name, what, size, path, state, note: String
     var id: String { kind + name }
-    var there: Bool { state == "installed" }
-    var missing: Bool { state.isEmpty && name != "Speech model of Hex" } // that one only Hex can get
+    var there: Bool { !state.isEmpty }
+    var good: Bool { state == "installed" }
+    var missing: Bool { state.isEmpty }
 }
 
 final class Installer: ObservableObject {
@@ -303,7 +304,7 @@ final class Installer: ObservableObject {
 
     func look() {
         read("--list") { [weak self] rows in self?.apps = rows.filter { $0.count == 4 }.map { Supported(id: $0[0], name: $0[1], found: !$0[2].isEmpty, state: $0[3]) } }
-        read("--parts") { [weak self] rows in self?.parts = rows.filter { $0.count == 6 }.map { Part(kind: $0[0], name: $0[1], what: $0[2], size: $0[3], path: $0[4], state: $0[5]) } }
+        read("--parts") { [weak self] rows in self?.parts = rows.filter { $0.count == 7 }.map { Part(kind: $0[0], name: $0[1], what: $0[2], size: $0[3], path: $0[4], state: $0[5], note: $0[6]) } }
     }
 
     private func read(_ what: String, _ then: @escaping ([[String]]) -> Void) {
@@ -418,17 +419,17 @@ struct SettingsView: View {
     private let clock = Timer.publish(every: 1, on: .main, in: .default).autoconnect()
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 12) {
             Picker("", selection: $installer.tab) { ForEach(["Plugins", "Status"], id: \.self) { Text($0) } }.pickerStyle(.segmented).labelsHidden().frame(width: 220)
             ZStack(alignment: .top) { // both are laid out, so that the window keeps its size
                 page("Plugins") {
                     banner
-                    card("") { ForEach(installer.apps) { app in row(app).padding(.vertical, 8); if app.id != installer.apps.last?.id { Divider() } } }
+                    card("") { ForEach(installer.apps) { app in row(app).padding(.vertical, 6); if app.id != installer.apps.last?.id { Divider() } } }
                     card("Language model") { writer }
                     card("General") {
-                        HStack { Text("Open at login"); Spacer(); Toggle("", isOn: $installer.login).toggleStyle(.switch).controlSize(.small).labelsHidden() }.padding(.vertical, 8)
+                        HStack { Text("Open at login"); Spacer(); Toggle("", isOn: $installer.login).toggleStyle(.switch).controlSize(.small).labelsHidden() }.padding(.vertical, 6)
                         Divider()
-                        update.padding(.vertical, 8)
+                        update.padding(.vertical, 6)
                     }
                 }
                 page("Status") {
@@ -444,8 +445,9 @@ struct SettingsView: View {
             }
             if !installer.wrong.isEmpty { Text(installer.wrong).font(.caption.monospaced()).foregroundStyle(.red).lineLimit(6).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
         }
-        .padding(20)
-        .frame(minWidth: 460, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(.horizontal, 20).padding(.vertical, 14)
+        .frame(minWidth: 460, maxWidth: .infinity)
+        .fixedSize(horizontal: false, vertical: true)
         .onAppear { installer.look() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in if installer.doing == nil { installer.look() } }
         .onReceive(NotificationCenter.default.publisher(for: .lucyChanged)) { _ in installer.objectWillChange.send() }
@@ -453,7 +455,7 @@ struct SettingsView: View {
     }
 
     private var banner: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             Text("To attach Lucy to an app, type there").font(.title3)
             HStack(spacing: 10) {
                 Text("/lucy-avatar-toggle").font(.system(size: 34, weight: .bold, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.5).textSelection(.enabled)
@@ -467,7 +469,7 @@ struct SettingsView: View {
                 big(lucy.hidden() ? "Show Lucy" : "Hide Lucy", "", lucy.hidden() ? "eye" : "eye.slash", lucy.hidden() ? Self.teal : Self.grey, lucy.toggle)
                 big(withApp ? "Talk on" : "Talk off", attached ?? "Not with an app", withApp ? "mic.fill" : "mic.slash.fill", withApp ? Self.teal : Self.grey, app: attached == nil ? nil : windows.all[windows.front], lucy.talk)
                     .disabled(!canTalk && attached != nil).opacity(canTalk && attached != nil ? 1 : 0.35)
-            }.padding(.top, 8)
+            }.padding(.top, 4)
             big(alone ? "Private talk on" : "Private talk off", "With Lucy alone, not with the app", alone ? "lock.fill" : "lock", alone ? Self.purple : Self.grey, wide: 392, lucy.privately)
                 .disabled(!canTalk).opacity(canTalk ? 1 : 0.35).padding(.top, 4)
             Button {
@@ -481,7 +483,6 @@ struct SettingsView: View {
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, 6)
         .frame(maxWidth: .infinity)
     }
 
@@ -492,7 +493,7 @@ struct SettingsView: View {
     @ViewBuilder private var writer: some View {
         let now = lucy.writer(), link = lucy.connection(), its = now.models.filter { $0["app"] == now.app }, ofSession = now.chosen.isEmpty
         let ofProvider = its.filter { $0["providerID"] == now.provider }
-        VStack(spacing: 6) {
+        VStack(spacing: 4) {
             pick("App", ofSession ? "" : now.app, [("", now.usual)] + unique(now.models, "app", "appName")) { app in
                 lucy.choose(now.models.first { $0["app"] == app }.map(Writer.key) ?? "", "")
             }
@@ -514,7 +515,7 @@ struct SettingsView: View {
                     Button("Check", action: lucy.check).controlSize(.small).disabled(link.good == nil).help("Asks the model for one word: how long its answer takes")
                 }.padding(.leading, 12).frame(width: 230, alignment: .leading).frame(minHeight: 24)
             }
-        }.padding(.vertical, 8)
+        }.padding(.vertical, 6)
     }
 
     private func unique(_ list: [[String: String]], _ id: String, _ name: String) -> [(String, String)] {
@@ -581,11 +582,11 @@ struct SettingsView: View {
 
     private func page(_ name: String, @ViewBuilder _ inside: () -> some View) -> some View {
         let shown = installer.tab == name
-        return VStack(spacing: 20) { inside() }.opacity(shown ? 1 : 0).allowsHitTesting(shown).disabled(!shown).accessibilityHidden(!shown)
+        return VStack(spacing: 14) { inside() }.opacity(shown ? 1 : 0).allowsHitTesting(shown).disabled(!shown).accessibilityHidden(!shown)
     }
 
     private func card(_ title: String, @ViewBuilder _ rows: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             if !title.isEmpty { Text(title).font(.headline) }
             VStack(spacing: 0) { rows() }.padding(.horizontal, 12).background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
         }
@@ -596,13 +597,14 @@ struct SettingsView: View {
         return card(title) {
             ForEach(these) { part in
                 HStack(spacing: 10) {
-                    Image(systemName: part.there ? "checkmark.circle.fill" : part.state.isEmpty ? "xmark.circle" : "questionmark.circle").foregroundStyle(part.there ? Color.green : part.state.isEmpty ? .red : .secondary)
+                    Image(systemName: part.good ? "checkmark.circle.fill" : "xmark.circle").foregroundStyle(part.good ? Color.green : .red)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(part.name)
+                        if part.there, !part.note.isEmpty { Text(part.note).font(.caption).foregroundStyle(part.good ? Color.secondary : .red).fixedSize(horizontal: false, vertical: true) }
                         if part.there { Text((part.path as NSString).abbreviatingWithTildeInPath).font(.caption).foregroundStyle(.secondary).lineLimit(2).truncationMode(.middle).fixedSize(horizontal: false, vertical: true) }
                     }.help(part.what)
                     Spacer(minLength: 8)
-                    Text(part.there ? part.size : part.state.isEmpty ? "Not installed" : "Not known").font(.callout).foregroundStyle(.secondary).fixedSize()
+                    Text(part.there ? part.size : "Not installed").font(.callout).foregroundStyle(.secondary).fixedSize()
                     Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: part.path)]) } label: { Image(systemName: "folder") }.buttonStyle(.borderless).help(part.path).opacity(part.there ? 1 : 0).disabled(!part.there)
                 }
                 .padding(.vertical, 7)

@@ -42,7 +42,7 @@ const BREAKS = [ // what she adds when she comes to the private chat
   ["The bugs aren't going anywhere.", "버그는 도망 안 가.", "バグは逃げないわよ。"],
   ["You've been staring at that screen too long.", "화면만 보면 눈 나빠져.", "画面の見すぎよ。"],
   ["Finally, some quiet.", "이제야 좀 조용하네.", "やっと静かになったわ。"],
-  ["If it's about work, go back.", "일 가져온 거면 돌아가.", "仕事の話なら帰って。"],
+  ["If it's about work, go back.", "일 가져온 거면 돌아가.", "仕事の話なら帰ってよ。"],
   ["I need a break too.", "나도 좀 쉬자.", "私も休ませて。"],
   ["What, tired of work already?", "왜, 일하기 싫어졌어?", "なに、もう仕事に飽きた？"],
   ["I'm off the clock here.", "여기선 일 안 해.", "ここでは仕事しないわ。"],

@@ -6,7 +6,7 @@
 #   --no-voice     without the voice, without asking
 #   --build        only the app with the 3D avatar; a running one starts again by itself
 #   --list         what is installed, for the settings of the app: id, name, "found", "installed"
-#   --parts        what comes from elsewhere, for the settings of the app: voice or avatar, name, what for, size, path, "installed"
+#   --parts        what comes from elsewhere, for the settings of the app: voice or avatar, name, what for, size, path, "installed" or "unfinished", a note
 #   --alone        runs Lucy without an app, for LucyAvatarLive; ends with its input
 #   --models, --words   the models of the apps, and words from one of them, for LucyAvatarLive, see apps/alone/ask.mjs
 #   --add APP, --remove APP, --only-voice   one thing alone, for the settings of the app
@@ -393,10 +393,10 @@ list() {
         printf '%s\t%s\t%s\t%s\n' "${APPS[$i]}" "${NAMES[$i]}" "$(! found "$i" || echo found)" "$state"
     done
 }
-one_part() { # KIND NAME WHAT PATH [WHAT IS MEASURED]
+one_part() { # KIND NAME WHAT PATH [WHAT IS MEASURED] [NOTE] [STATE]
     local size="" state=""
-    if [ -n "$4" ] && [ -e "$4" ]; then size=$(du -shL "${5:-$4}" | cut -f1 | sed -E 's/ //g; s/([KMG])$/ \1B/') state=installed; fi
-    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$size" "$4" "$state"
+    if [ -n "$4" ] && [ -e "$4" ]; then size=$(du -shL "${5:-$4}" | cut -f1 | sed -E 's/ //g; s/([KMG])$/ \1B/') state=${7:-installed}; fi
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$size" "$4" "$state" "${6:-}"
 }
 parts() {
     local hub="$VOICE/.cache/huggingface/hub" packages model
@@ -406,13 +406,13 @@ parts() {
     one_part voice "mlx-audio $(ls -d "$packages"/mlx_audio-*.dist-info 2>/dev/null | sed -E 's/.*mlx_audio-(.*)\.dist-info/\1/')" "Runs both, with Python packages" "$(ls -d "$packages/mlx_audio" >/dev/null 2>&1 && echo "$VOICE/.venv")"
     one_part voice "Python $("$VOICE/.venv/bin/python" -c 'import platform; print(platform.python_version())' 2>/dev/null || echo 3.12)" "Runs the voice" "$(ls -d "$VOICE"/.python/cpython-3.12.* 2>/dev/null | head -1)"
     one_part voice "uv $("$VOICE/bin/uv" --version 2>/dev/null | cut -d' ' -f2)" "Installs Python and its packages" "$VOICE/bin/uv"
-    one_part voice "Hex $(hex --version 2>/dev/null | cut -d' ' -f2)" "Turns what you say into text, for Talk" "$(app_place Hex anomaly.hex)"
-    model=$(hex model list --json 2>/dev/null | node -e '
-        const one = JSON.parse(require("fs").readFileSync(0, "utf8")).models.find((m) => m.selected && m.installed);
-        if (one) console.log(`${one.name}\t${one.size}`);' 2>/dev/null || true)
-    if [ -n "$model" ]; then printf 'voice\t%s\tThe speech model chosen in Hex\t%s\t%s\tinstalled\n' "${model%%$'\t'*}" "${model##*$'\t'}" "$HOME/Library/Application Support/hex/models"
-    elif hex model list --json >/dev/null 2>&1; then printf 'voice\tSpeech model of Hex\tOpen Hex and choose one there\t\t\t\n'
-    else printf 'voice\tSpeech model of Hex\tSeen only while Hex is open\t\t\tunknown\n'; fi
+    if ! model=$(hex model list --json 2>/dev/null); then model="Speech model: seen only while Hex is open"
+    else
+        model=$(node -e '
+            const one = JSON.parse(require("fs").readFileSync(0, "utf8")).models.find((m) => m.selected && m.installed);
+            if (one) console.log(`Speech model chosen: ${one.name}`);' <<< "$model" 2>/dev/null || true)
+    fi
+    one_part voice "Hex $(hex --version 2>/dev/null | cut -d' ' -f2)" "Turns what you say into text, for Talk" "$(app_place Hex anomaly.hex)" "" "${model:-Open Hex and choose a speech model}" "$([ -n "$model" ] && echo installed || echo unfinished)"
     one_part avatar "three.js $(cat "$INSTALLED/build/three-version" 2>/dev/null)" "Draws Lucy in 3D" "$INSTALLED/build/app.js"
     one_part avatar "lucy.vrm" "The 3D model of Lucy" "$INSTALLED/characters/lucy/lucy.vrm"
 }
