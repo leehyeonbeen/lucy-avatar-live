@@ -13,7 +13,7 @@ if alone {
     }
     keepOldSettings()
 } else if CommandLine.arguments.last == "one" {
-    carry { startApp(pageFolder + "/../../..") }
+    carry()
 }
 
 let overlay = Overlay()

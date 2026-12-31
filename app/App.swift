@@ -1,18 +1,10 @@
-// LucyAvatarLive: its place in the Dock, its window, and starting the app when a plugin asks for her.
+// LucyAvatarLive: its place in the Dock and its window. Only the user opens it, never a plugin.
 import AppKit
 import Combine
 import ServiceManagement
 import SwiftUI
 
 // MARK: Starting
-
-// By a plugin. Not once the user has quit: then she comes back with the app.
-func startApp(_ link: String) -> Bool {
-    let place = URL(fileURLWithPath: link).resolvingSymlinksInPath()
-    guard let id = Bundle(url: place)?.bundleIdentifier, UserDefaults(suiteName: id)?.bool(forKey: "quit") != true else { return false }
-    if NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty { open(place.path) }
-    return true
-}
 
 private func open(_ app: String, after seconds: Int = 0) {
     let program = Process()
@@ -35,7 +27,6 @@ final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let overlay: Overlay
     private var settings: NSWindow?
     private let began = Date()
-    private var renewing = false
     private var company: Alone?
     private let connection = Connection()
     private let installer = Installer()
@@ -46,7 +37,6 @@ final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate {
         overlay.applicationDidFinishLaunching(notification)
         let how = CommandLine.arguments.last
         guard alone, how != "--unseen" else { return }
-        UserDefaults.standard.set(false, forKey: "quit")
         overlay.onRenewed = { [weak self] in if self?.installer.doing != "update" { self?.renew() } } // else once all of it is there
         installer.onUpdated = { [weak self] in
             UserDefaults.standard.set(true, forKey: "updated")
@@ -86,7 +76,6 @@ final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func renew() {
-        renewing = true
         open(Bundle.main.bundlePath, after: 1)
         NSApp.terminate(nil)
     }
@@ -100,17 +89,10 @@ final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // Only while the user can see it: each time it asks the model.
     private func checkConnection(again: Bool) { if settings?.isVisible == true { connection.check(overlay.writer, again: again) } }
 
-    // A click in the Dock; or a second plugin, while it was starting.
+    // A click in the Dock.
     func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool {
         if Date().timeIntervalSince(began) > 5 { showSettings() }
         return false
-    }
-
-    // Quit by the user, and not with the Mac: no plugin starts it again.
-    func applicationShouldTerminate(_ app: NSApplication) -> NSApplication.TerminateReply {
-        let why = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: kAEQuitReason)
-        if alone, !renewing, why == nil { UserDefaults.standard.set(true, forKey: "quit") }
-        return .terminateNow
     }
 
     func applicationDockMenu(_ app: NSApplication) -> NSMenu? {

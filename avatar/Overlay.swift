@@ -39,25 +39,17 @@ func reach(_ call: (Int32, UnsafePointer<sockaddr>, socklen_t) -> Int32, _ socke
     return withUnsafePointer(to: &place) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { call(socket, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } } == 0
 }
 
-// For the plugin that started this. open: starts the app, called again and again until it is there; false: the user has quit it, so nothing waits for it
-func carry(open: () -> Bool) -> Never {
-    let line = socket(AF_UNIX, SOCK_STREAM, 0), her = FileHandle(fileDescriptor: line), there = DispatchSemaphore(value: 0)
+// For the plugin that started this. If the app is not open it ends, and the plugin tries again some seconds later.
+func carry() -> Never {
+    let line = socket(AF_UNIX, SOCK_STREAM, 0), her = FileHandle(fileDescriptor: line)
+    guard reach(connect, line) else { exit(0) }
     Thread.detachNewThread {
         while true {
             let data = FileHandle.standardInput.availableData
             if data.isEmpty { exit(0) }
-            there.wait()
-            there.signal()
             her.write(data)
         }
     }
-    var tries = 0
-    while !reach(connect, line) {
-        if tries % 100 == 0, !open() { exit(0) }
-        tries += 1
-        usleep(100_000)
-    }
-    there.signal()
     while true { let data = her.availableData; if data.isEmpty { exit(0) }; FileHandle.standardOutput.write(data) }
 }
 
