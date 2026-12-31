@@ -1,20 +1,25 @@
-# How she is built
+# How the avatar is built
 
-`avatar/` is a 3D character in a transparent, always-on-top window. It knows nothing about OpenCode: it reads states as JSON lines and can be used by anything else. `plugin/` is the part OpenCode loads; it starts the window and tells it what the session does.
+`avatar/` is a 3D character in a transparent, always-on-top window. It knows no app: it reads states as JSON lines and can be used by anything. `apps/` starts the window and tells it what a session does: `common/` is what every app shares, and each app has a folder of its own beside it.
 
 ```bash
-./install.sh --build    # builds into local/build, where the plugin runs it; also after every change
+./install.sh --build    # builds into local/build and puts it into LucyAvatarLive.app; also after every change
 ```
 
-How much she draws is chosen with the button **Quality** beside her legs (`QUALITY` in `main.js`): Best is everything; Medium, the usual, has three quarters of the points; Low has half of them, no shadows of her parts on each other and no light from screens and embers. **Frames per second** is 60 unless chosen otherwise; Auto draws 30 while she hardly moves, 60, and 120 while she moves fast. Hidden, she draws nothing.
+The drawing quality is chosen with the button **Quality** beside the avatar (`QUALITY` in `main.js`): Best is everything; Medium, the usual, has three quarters of the points; Low has half of them, no shadows of body parts on each other and no light from screens and embers. **Frames per second** is 60 unless chosen otherwise; Auto draws 30 when there is little movement, 60, and 120 in fast motions. A hidden avatar draws nothing.
 
-A running avatar takes over a changed page by itself. A changed `Overlay.swift`, `init.js`, `voice.py` or `speak.py` needs `./install.sh` and **Reload** in the plugin settings.
+A running avatar starts again by itself. A change in `apps/` needs `./install.sh` and **Reload** in the plugin settings.
 
 | File | What it does |
 | --- | --- |
-| `plugin/init.js` | the Talk button, what the session does, what she says |
-| `plugin/voice.py`, `speak.py` | listening, speaking, lip levels; `voice.wav` is the sample of her voice, in Japanese, which gives her English its accent; `voice-ko.wav` is the one for Korean |
-| `avatar/Overlay.swift` | the window: dragging, size, menu, clicks beside the character; and the chat window. Its messages are listed at the top |
+| `apps/common/lucy.js` | what the avatar shows, says and reads aloud, and Talk, beside any app. What an app must give it is listed at the top |
+| `apps/common/prompts.js` | what the models are asked to write for the voice |
+| `apps/common/box.js` | how what was said gets into the box of an app and is sent |
+| `apps/opencode-desktop/` | the part OpenCode Desktop loads: its box, the Talk button |
+| `apps/opencode/` | what OpenCode Desktop and the CLI share: the events of the server |
+| `apps/opencode-cli/` | the part the OpenCode CLI loads |
+| `apps/common/voice.py`, `speak.py` | listening, speaking, lip levels; `voice-en.wav`, `voice-ja.wav` and `voice-ko.wav` are the voice samples |
+| `avatar/Overlay.swift` | the window: dragging, size, menu, clicks beside the character; the chat window; and the one voice for all apps (`Voice`). Its messages are listed at the top |
 | `avatar/page/chat.html` | what the chat window shows |
 | `avatar/page/src/main.js` | states, clicks, camera |
 | `avatar/page/src/motions.js` | every pose and motion, as data. Change or add motions here; the right-click menu is made from them |
@@ -22,10 +27,10 @@ A running avatar takes over a changed page by itself. A changed `Overlay.swift`,
 | `avatar/page/src/finish.js` | how hair, skin, suit, cloth and leather take light. Which part is what stands in `character.json` under `finish` |
 | `avatar/page/src/rig.js` | fits any VRM model to the body |
 | `avatar/page/src/shared.js` | small helpers the body and the effects have in common |
-| `avatar/page/src/effects/` | all that appears around her: screens, cable, smoke, bubbles, the monowire, the moon and more |
-| `characters/` | who she is: settings, model, personality |
-| `tools/` | only for making things again: her model, two pictures, and the GIFs of the README |
-| `local/` | all that is built or downloaded, and her chat; not in git |
+| `avatar/page/src/effects/` | all that appears around the character: screens, cable, smoke, bubbles, the monowire, the moon and more |
+| `characters/` | each character: settings, model, personality |
+| `tools/` | only for making things again: Lucy's model and two pictures |
+| `local/` | all that is built; not in git. What is downloaded and the private chat are in `~/Library/Application Support/LucyAvatarLive` |
 
 Try the window by hand:
 
@@ -42,14 +47,14 @@ To add one you need a model in the VRM format, 0.x or 1.0, for example from [VRo
 2. Create `characters/<name>/character.json` with at least `{ "name": "Rebecca" }`.
 3. Run `./install.sh --build`, then choose the character in the right-click menu.
 
-All motions work with any model: it is scaled to one height, and hands keep out of the body as measured on the model. How the character talks is in `characters/<name>/personality.md`, as plain instructions in English: first how she talks, which always counts, and after a line of `---` who she is, which only counts in her own chat window. Without the file the voice and the chat are friendly and neutral. The rest is optional:
+All motions work with any model: it is scaled to one height, and hands keep out of the body as measured on the model. How the character talks is in `characters/<name>/personality.md`, as plain instructions in English: manner of speaking and background. All of it goes with everything the character says, except the fixed lines for clicks. Without the file the voice and the chat are friendly and neutral. The rest is optional:
 
 | Setting | Meaning |
 | --- | --- |
 | `credit` | who made the model, and its licence |
 | `callers` | who calls: `[{ "name": "...", "picture": "file.jpg" }]`. The picture is square and lies next to the model |
 | `motions` | `{ "skip": ["smoke"], "weight": { "phone call": 4 } }`: leave motions out, or make some more likely; by itself each is as likely as the others (1) |
-| `says` | what she may say when she is clicked: for a reaction in `TOUCH` of `motions.js`, and for `thinking` and `working`, a list of `["English", "Korean"]`. The voice stays silent at Korean of two or three syllables. `./install.sh` makes the sound of new ones beforehand; until then a line is its first take, which is less even |
+| `says` | lines the character may say when clicked: for a reaction in `TOUCH` of `motions.js`, and for `thinking` and `working`, a list of `["English", "Korean"]`. The voice stays silent at Korean of two or three syllables. Each is made when it is said |
 | `finish` | which parts are hair, skin, suit, tights, cloth and leather, as patterns of their names |
 | `iris` | light in the eyes: the material of the irises, and where they are in its 1024 x 1024 texture, `[x, y, width / 2, height / 2]` |
 | `eyeDepth` | metres from the eye bone to the front of the eye, for the glow around it; 0.03 if left out |
@@ -59,7 +64,7 @@ All motions work with any model: it is scaled to one height, and hands keep out 
 | `sweat` | where sweat is on the face, in metres from the head bone: `runs`, the ways beads take as points on the skin, and `still`, beads that stay, each `[left, up, ahead, width]`; no sweat if left out |
 | `tint` | pattern of the material names that take on the colour of the screens |
 | `loose` | pattern of the parts that hang on the body and do not keep hands away, such as a bag |
-| `tuck` | `[pattern, metres]`: skin under clothes that comes through them when she bends far is drawn in by that much |
+| `tuck` | `[pattern, metres]`: skin under clothes that comes through them when the body bends far is drawn in by that much |
 | `cable` | the cable from the `deck` on the belt to the `port` in the neck; without it that scene is left out. See `lucy/character.json` |
 
 ## Making Lucy's model again
@@ -71,3 +76,5 @@ All motions work with any model: it is scaled to one height, and hands keep out 
 3. `brew install uv; brew install --cask blender`, then `./install.sh --model`.
 
 `tools/export_parts.py` reads the model with Blender and writes `parts.npz`; `tools/build_rig.py` adds bones, hands, a mouth, expressions and hair springs and writes `lucy.vrm`. The result is the same every time.
+
+The pictures of the moon and the earth are from NASA: [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), [EPIC](https://epic.gsfc.nasa.gov/).

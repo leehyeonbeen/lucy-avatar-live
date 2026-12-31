@@ -1,0 +1,1 @@
+export const MODELS = [["opus", "Opus"], ["sonnet", "Sonnet"], ["haiku", "Haiku"], ["fable", "Fable"]].map(([id, name]) => ({ id, name, providerID: "", provider: "Claude", variants: "low,medium,high,xhigh,max" }));

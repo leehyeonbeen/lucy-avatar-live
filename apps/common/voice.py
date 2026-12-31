@@ -1,13 +1,16 @@
 """The voice behind Read and Talk. JSON commands, one per line, by "do":
 
-read (text, note)     a note is left out if another text comes before it is heard
-remark (text)         said at once or not at all
+read (text, caption, note)   left out if a newer one comes before it is heard; one that is heard ends with its sentence
+                      A note waits for its turn; once it is made, no other note pushes it away
+due                   a reply is being written: a note that is not heard yet is left out
+pass                  what she had to say before is left out in the same way
+remark (text, caption)  said at once or not at all
 stop, talk, quiet, done
 deaf                  Talk ends, but what she says goes on
 drop                  the sentence that is being said was sent already
 turns (on)            in Talk, whether she hears nothing from the end of a sentence to the end of the answer
 speed (value)         0.8 to 1.2
-models (english, korean)
+models (mode)
 
 It writes status, begun, caption, hearing, said, lip and error.
 """
@@ -16,6 +19,7 @@ import json
 import os
 import queue
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -26,6 +30,7 @@ import wave
 import numpy as np
 
 import speak
+from speaker import BLOCK, RING, Speaker
 
 
 HEX = os.environ.get("HEX_APPLICATION_SUPPORT_DIR") or os.path.expanduser("~/Library/Application Support/hex")
@@ -39,13 +44,14 @@ KEEP_FRAMES = 16  # 0.5 s
 LIVE_FRAMES = 25  # 0.8 s
 TAIL_FRAMES = 12  # 0.4 s
 SURE_FRAMES = 8  # 0.25 s of speech before it is shown
+HEX_TAKES = 120  # s; a model that is loaded for the first time may need most of it
 DOUBT_FRAMES = 30  # 1 s of silence, then a sound without words is over
 
-lines = queue.Queue()  # (generation, text, note or "remark", number); None ends a reply
+lines = queue.Queue()  # (generation, text, caption, note or "remark", number); None ends a reply
 made = queue.Queue()  # (generation, text, samples, note, number); None ends a reply
 talking = threading.Event()
 one_talk = threading.Lock()  # off and on again must not open two microphones
-state = {"status": "", "generation": 0, "player": None, "making": False, "hush": 0.0, "newest": 0, "asked": 0.0, "remark": False, "live": "", "turns": False, "owed": 0.0, "turn": False, "passed": 0, "heard": 0}  # hush: until when the room rings with her voice; heard: grows with each sentence and with drop
+state = {"status": "", "loading": False, "generation": 0, "player": None, "making": "", "hush": 0.0, "newest": 0, "asked": 0.0, "remark": False, "live": "", "wrong": "", "turns": False, "owed": 0.0, "turn": False, "passed": 0, "answer": 0, "playing": (False, 0), "next": 0, "due": 0, "done": 0, "heard": 0}  # making: the status while sound is made, or ""; answer: number of the newest text that is no note; playing: (note, number); next: of the note that is made; due: of the reply that comes or came last; done: of the last text that is over; hush: until when the room rings with her voice; heard: grows with each sentence and with drop
 LATE = 1.5  # seconds
 HUSH = 0.4  # seconds
 OWED = 130  # seconds, longer than an answer may take
@@ -59,8 +65,24 @@ def muted():
     return now < max(state["hush"], state["owed"])
 
 
+recordings = set()  # files of what the user says, while Hex listens to them
+
+
+def leave():
+    """Ends the program at once, but leaves no sound of the user behind."""
+    for file in list(recordings):
+        try:
+            os.remove(file)
+        except OSError:
+            pass
+    os._exit(0)
+
+
 def write(message):
-    print(json.dumps(message, ensure_ascii=False), flush=True)
+    try:
+        print(json.dumps(message, ensure_ascii=False), flush=True)
+    except BrokenPipeError:
+        leave()  # her window is gone
 
 
 class LipStream:
@@ -163,45 +185,122 @@ def trace(word):
 class SyncedPlayer:
     """Plays samples and writes the lip levels of what is really heard."""
 
-    BLOCK = int(0.05 * speak.RATE)
+    BLOCK = BLOCK
+    AHEAD = 0.8  # seconds given to the speaker before they are heard: the model may hold up this program that long
+    FADE = int(0.005 * speak.RATE)
+    LEAD = 0.1  # seconds; words that come after their sound look late, and the way to her window takes some of it
 
     def __init__(self):
         self.q = queue.Queue()
+        self.feeder, self.shows, self.words = None, collections.deque(), collections.deque()  # (when it is heard, level, shape); (when, words)
+        self.end = self.until = 0.0  # the last sample given, and when it is heard
+        self.empty, self.gone, self.began = True, False, False  # empty: the last block ended with nothing to say; gone: the speaker is
         self.current = None
+        self.given, self.begins, self.starts = 0, False, collections.deque()  # blocks; whether a sentence begins in the last one; (when, block) of those
         self.lock = threading.Lock()
         self.stream = None
         self.ending, self.silent, self.late = False, None, 0.0  # silent: since when nothing is heard
         self.closed = False
         self.queued = 0
-        self.trouble = 0
+        self.dry = 0.0  # seconds in which the next phrase was not there yet
+        self.leaving = self.left = False
 
-    def _ensure(self):
+    def open(self):
+        """Opened while the first words are made, they are heard at once."""
         if self.stream is None:
-            import sounddevice as sd
-            if one_talk.acquire(blocking=False):  # Talk would lose its microphone
-                try:
-                    read_devices()
-                finally:
-                    one_talk.release()
-            self.stream = sd.OutputStream(
-                samplerate=speak.RATE, channels=1, dtype="float32",
-                blocksize=self.BLOCK, callback=self._callback,
-            )
-            self.stream.start()
+            self.stream = Speaker()
+            self.until = time.monotonic() + RING
+            self.feeder = threading.Thread(target=self._feed, daemon=True)
+            self.feeder.start()
 
-    def play(self, audio, caption=None):
-        """caption: the sentence that begins with this sound."""
-        if self.closed:  # stopped meanwhile: the stream would never be closed
+    def _feed(self):
+        block, closed = np.zeros((self.BLOCK, 1), dtype=np.float32), False
+        while not closed:
+            now = time.monotonic()
+            while self.shows and self.shows[0][0] <= now:
+                _, level, shape = self.shows.popleft()
+                emit_lip(level, shape=shape)
+            while self.words and self.words[0][0] - self.LEAD <= now:
+                write({"caption": self.words.popleft()[1]})
+            # Filled up with silence before it must be, a word would be torn.
+            waits = self.queued < self.BLOCK and self.until - now > 0.1 and not self.ending
+            if not self.closed and (waits or self.until - now > self.AHEAD):
+                time.sleep(0.005)
+                continue
+            closed = self.closed
+            show = self._fill(block)
+            if not show:
+                time.sleep(0.005)
+                continue
+            try:
+                self.stream.write(block)
+            except OSError:  # the speaker is gone
+                self.gone = True
+                self._empty()
+                return
+            if self.began and not self.ending:
+                self.dry += max(0.0, now - self.until)
+            self.began, heard = True, max(now, self.until)
+            self.until = heard + self.BLOCK / speak.RATE
+            words, *look = show
+            self.shows.append((heard, *look))
+            if self.begins:
+                self.starts.append((heard, self.given))
+            self.given += 1
+            if words:
+                self.words.append((heard, words))
+            if self.empty:
+                self.shows.append((self.until, 0.0, (0.0, 0.0)))
+
+    def _empty(self):
+        """Returns how many samples are not heard any more."""
+        with self.lock:
+            while not self.q.empty():
+                self.q.get_nowait()
+            self.current = None
+            left, self.queued = self.queued, 0
+        return left
+
+    def play(self, audio, caption=("", False)):
+        """caption: what is shown from this sound on, or "", and whether a sentence begins with it."""
+        if self.closed or self.gone:  # stopped meanwhile: the stream would never be closed
             return
         a = np.asarray(audio, dtype=np.float32).reshape(-1).copy()
         with self.lock:
+            self.left = self.left or self.leaving and caption[1]
+            if self.left:
+                return
             self.queued += len(a)
-        self.q.put((a, caption))
-        self._ensure()
+            self.q.put((a, caption))
+        self.open()
 
-    def _callback(self, outdata, frames, time_info, status):
-        need, chunks, words = frames, [], None
-        self.trouble += bool(status)
+    def leave_rest(self):
+        """Leaves out what comes after the sentence that is heard."""
+        with self.lock:
+            soon = time.monotonic() + 0.25  # what the speaker has taken already cannot be left out
+            start = next((start for start in list(self.starts) if start[0] > soon), None)
+            if start and not self.left:
+                self.stream.leave(start[1])
+                self.until, self.left = start[0], True
+                self.queued -= 0 if self.current is None else len(self.current)
+                self.current = None
+                for due in (self.shows, self.words):
+                    while due and due[-1][0] >= start[0]:
+                        due.pop()
+            self.leaving, parts = True, []
+            while not self.q.empty():
+                parts.append(self.q.get_nowait())
+            for sound, caption in parts:
+                self.left = self.left or caption is not False and caption[1]
+                if self.left and caption is not False:
+                    self.queued -= len(sound)
+                else:
+                    self.q.put((sound, caption))
+
+    def _fill(self, outdata):
+        """Returns the words that begin, the lip level and its shape, or None if there is nothing to say."""
+        frames = len(outdata)
+        need, chunks, words, self.begins = frames, [], None, False
         with self.lock:
             while need > 0:
                 if self.current is None or len(self.current) == 0:
@@ -210,22 +309,29 @@ class SyncedPlayer:
                     except queue.Empty:
                         self.current = None
                         break
-                    words = caption or words
+                    words = caption and caption[0] or words
+                    self.begins = self.begins or bool(caption and caption[1])
                 take = min(need, len(self.current))
                 chunks.append(self.current[:take])
                 self.current = self.current[take:]
                 need -= take
             self.queued = max(0, self.queued - (frames - need))
-        if words:
-            write({"caption": words})
+        if not chunks and self.end == 0:
+            return None
         data = np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.float32)
-        if len(data) < frames:
-            data = np.concatenate([data, np.zeros(frames - len(data), dtype=np.float32)])
-        self.silent = None if np.any(data) else self.silent or time.monotonic()
+        if self.empty and len(data):
+            data[:self.FADE] *= np.linspace(0, 1, self.FADE, dtype=np.float32)[:len(data)]
+        self.empty = len(data) < frames
+        if self.empty:
+            gone = np.zeros(frames - len(data), dtype=np.float32)
+            gone[:self.FADE] = (data[-1] if len(data) else self.end) * np.linspace(1, 0, self.FADE, dtype=np.float32)[:len(gone)]
+            data = np.concatenate([data, gone])
+        self.end = data[-1]
+        self.silent = None if np.any(data) else self.silent or max(time.monotonic(), self.until)
         outdata[:, 0] = np.clip(data * speak.VOLUME * speak.TURNED, -1, 1)
         rms = float(np.sqrt(np.mean(data ** 2)))
         level = min(1.0, max(0.0, (rms - 0.008) / 0.085)) ** 0.6
-        emit_lip(level, shape=vowel(data) if level > 0 else (0.0, 0.0))
+        return words, level, vowel(data) if level > 0 else (0.0, 0.0)
 
     def rings(self):
         """Until when the room rings with her voice: HUSH after its last sound, though closing takes longer."""
@@ -237,52 +343,50 @@ class SyncedPlayer:
         # Wireless earphones play late: closed too soon, the last word is cut off.
         late = self.late = float(getattr(self.stream, "latency", 0) or 0)
         self.ending = True
-        silence = np.zeros(int((0.3 + min(1.0, late)) * speak.RATE), dtype=np.float32)
+        silence = np.zeros(int(max(0.3, 0.1 + min(1.0, late)) * speak.RATE), dtype=np.float32)
         with self.lock:
             self.queued += len(silence)
-        self.q.put((silence, None))
+            self.q.put((silence, False))
         started = time.monotonic()
         while time.monotonic() - started < 12.0:
             with self.lock:
                 empty = self.queued <= 0 and (self.current is None or len(self.current) == 0)
-            if empty:
+            if self.gone or empty and self.until - time.monotonic() < RING:
                 break
             time.sleep(0.02)
-        time.sleep(min(1.0, late))
-        self.close()
-        try:
-            import sounddevice as sd
-            device = sd.query_devices(kind="output")["name"]
-        except Exception:
-            device = "?"
-        trace(f"finished: {device}, {late:.2f} s behind, waited {time.monotonic() - started:.2f} s, trouble {self.trouble}")
+        told = self.close()
+        trace(f"finished: {told}, {late:.2f} s behind, waited {time.monotonic() - started:.2f} s, between phrases {self.dry:.2f} s")
 
     def close(self):
         if self.closed:
             return
         self.closed = True
-        st, self.stream = self.stream, None
+        if self.feeder:
+            self.feeder.join(1.0)
+        st, self.stream, told = self.stream, None, None
         if st is not None:
             try:
-                st.stop()
-                st.close()
+                told = (st.abort if self.gone else st.stop)()  # stop: what it has ready is still heard
             except Exception:
                 pass
         emit_lip(0.0, True)
+        return told
 
     def cancel(self):
-        with self.lock:
-            while True:
-                try:
-                    self.q.get_nowait()
-                except queue.Empty:
-                    break
-            self.current = None
-            left, self.queued = self.queued, 0
+        left, stream = self._empty(), self.stream
+        if stream:
+            try:
+                stream.leave(0)
+            except OSError:
+                self.gone = True
+        for due in (self.shows, self.words):
+            due.clear()
         self.close()
         trace(f"stopped with {left / speak.RATE:.2f} s unheard")
 
 def status(word):
+    if state["loading"] and word in ("ready", "listening", "voicing"):
+        word = "loading"
     if state["status"] != word:
         state["status"] = word
         write({"status": word})
@@ -295,7 +399,7 @@ def speakable(text):
     text = re.sub(r"https?://\S+", " ", text)
     text = re.sub(r"[*_`#>~]|[\U0001F000-\U0001FAFF☀-➿]", "", text)
     text = re.sub(r"\s+", " ", text).strip(" -")
-    return text if re.search(r"[0-9A-Za-z가-힣]", text) else ""
+    return text if re.search(r"[0-9A-Za-z가-힣ぁ-んァ-ヶー一-龯]", text) else ""
 
 
 def stop_reading():
@@ -308,66 +412,116 @@ def stop_reading():
             player.cancel()
         elif getattr(player, "process", None):
             player.process.kill()
+    made.put((None, "", None, "remark", 0))  # play() closes what it opened
 
 
 def outdated(note, number):
-    return note and number < state["newest"]
+    """Whether something newer is to be said. A note is no reason to leave out a reply."""
+    if note == "remark":
+        return number < state["newest"]
+    if number <= state["passed"]:
+        return True
+    if note:
+        return number < state["due"] or number < state["newest"] and number != state["next"]
+    return number < state["answer"]
 
 
-def make(models):
+def leave_rest():
+    player, playing = state["player"], state["playing"]
+    if isinstance(player, SyncedPlayer) and playing[0] != "remark" and outdated(*playing):
+        player.leave_rest()
+
+
+def loaded():
+    state["loading"] = False
+    if state["status"] == "loading":
+        status("listening" if talking.is_set() else "ready")
+
+
+def make(model):
     """Turns queued texts into sound, ahead of what is heard."""
+    given = 0  # the last text that went to play() to its end
     while True:
         item = lines.get()
         if item[0] == "models":
-            speak.use(models, item[1], item[2])
+            speak.use(item[1])
+            loaded()
             continue
-        generation, text, note, number = item
+        generation, text, caption, note, number = item
         if generation != state["generation"]:
             continue
         if text is None:
-            made.put((generation, None, None, note, number))
+            if note != "remark":
+                given = number
+            made.put((generation, text, None, note, number))
             continue
-        if outdated(note, number):
-            write({"begun": True})
+        # Made at once, each note would be pushed away by the next before it is heard.
+        while note is True and state["done"] < given and generation == state["generation"] and not outdated(note, number):
+            time.sleep(0.05)
+        if generation != state["generation"] or outdated(note, number):
             continue
+        if note is True:
+            state["next"] = number
         if note == "remark":
-            audio = speak.line(models, text) if time.monotonic() - state["asked"] < LATE else ""
-            if len(audio) and time.monotonic() - state["asked"] < LATE:
-                made.put((generation, text, text, note, number))
-                made.put((generation, text, audio, note, number))
+            if time.monotonic() - state["asked"] < LATE:
+                state["making"] = "making"
+                if state["status"] in ("ready", "listening"):
+                    status("making")
+                made.put((generation, text, ("", True), note, number))
+                audio = speak.line(model, text)
+                state["making"] = ""
+                parts = [audio[i:i + speak.RATE // 2] for i in range(0, len(audio), speak.RATE // 2)]  # phrases() finds one rest in each
+                for piece in speak.paced(speak.worded(speak.phrases(parts, 1, lambda whole: False), text, caption, 1 / speak.tempo(text)), 1) if len(audio) else []:
+                    made.put((generation, text, piece, note, number))
             continue
-        state["making"] = not note
+        state["making"] = "" if note else "voicing"
         if not note and state["status"] in ("ready", "listening", "working"):
             status("voicing")
         said = []
-        for audio in speak.pieces(models, text):
-            if generation != state["generation"]:
+
+        def unwanted(whole):  # whole: at the end of a sentence
+            return generation != state["generation"] or outdated(note, number) and (whole or state["playing"][1] != number)
+
+        for audio in speak.pieces(model, text, unwanted, caption):
+            if unwanted(isinstance(audio, tuple) and audio[1]):
                 break
-            if not isinstance(audio, str):
+            if not isinstance(audio, tuple):
                 said.append(audio)
             made.put((generation, text, audio, note, number))
-        state["making"] = False
-        keep(text, said)
+        state["making"] = ""
+        keep(text, caption, said)
 
 
 def play():
     """Plays what was made, one text after the other."""
-    last = words = None
+    last = opened = None
+    words = "", False  # for the next sound, see SyncedPlayer.play()
     skip = False
     while True:
         generation, text, audio, note, number = made.get()
+        if opened and (audio is None or generation != state["generation"]):
+            opened.close()
+            opened = None
         if generation != state["generation"]:
+            if audio is None and note != "remark":
+                state["done"] = number
             continue
         player = state["player"]
-        if isinstance(audio, str):
-            words = audio
+        if isinstance(audio, tuple):
+            words = audio[0] or words[0], audio[1] or words[1]
+            if player is None and opened is None:
+                opened = SyncedPlayer()
+                try:
+                    opened.open()
+                except Exception:
+                    opened = None
             continue
         if audio is not None:
             if note == "remark":
                 skip = outdated(note, number)
             elif number != last:
                 last = number
-                skip = outdated(note, number) or number <= state["passed"]
+                skip = outdated(note, number)
                 write({"begun": True})
             if skip:
                 continue
@@ -376,20 +530,22 @@ def play():
                     continue
                 while state["turn"] and generation == state["generation"]:
                     time.sleep(0.05)
-                skip = note != "remark" and number <= state["passed"]
+                skip = note != "remark" and outdated(note, number)
                 if skip or generation != state["generation"]:
                     continue
-                player = state["player"] = SyncedPlayer()
+                state["playing"] = (note, number)
+                player, opened = opened or SyncedPlayer(), None
+                state["player"] = player
             status("remark" if note == "remark" else "speaking")
             try:
                 if isinstance(player, SyncedPlayer):
                     player.play(audio, words)
                 else:
-                    if words:
-                        write({"caption": words})
+                    if words[0]:
+                        write({"caption": words[0]})
                     player.play(audio)
                     LIP.push(audio)
-                words = None
+                words = "", False
             except BrokenPipeError:
                 pass
             except Exception:
@@ -419,6 +575,8 @@ def play():
                 player.process.wait()
         if not synced:
             LIP.clear()
+        if note != "remark":
+            state["done"] = number
         if generation != state["generation"]:
             continue
         if player:
@@ -431,10 +589,10 @@ def play():
                 status("listening")
             continue
         if not talking.is_set() and made.empty():
-            status("voicing" if state["making"] else "ready")
+            status(state["making"] or "ready")
 
 
-def keep(text, said):
+def keep(text, caption, said):
     import soundfile as sf
 
     if not said:
@@ -443,7 +601,7 @@ def keep(text, said):
     name = os.path.join(SPOKEN, time.strftime("%m%d-%H%M%S"))
     sf.write(name + ".wav", np.concatenate(said), speak.RATE)
     with open(name + ".txt", "w", encoding="utf8") as file:
-        file.write(text + "\n" + "; ".join(speak.slow["notes"]) + "\n")
+        file.write(text + "\n" + (caption + "\n" if caption else ""))
     for old in sorted(name for name in os.listdir(SPOKEN) if name != "player.log")[:-2 * KEEP]:
         os.remove(os.path.join(SPOKEN, old))
 
@@ -466,7 +624,7 @@ def listen(frames, vad):
             before.clear()
         chance, memory = vad.feed(frame, memory)
         chance = float(np.asarray(chance).reshape(-1)[0])
-        status("hearing" if turn is not None and spoken >= SURE_FRAMES else "voicing" if state["making"] else "listening")
+        status("hearing" if turn is not None and spoken >= SURE_FRAMES else state["making"] or "listening")
         if turn is None:
             before.append(frame)
             loud = loud + 1 if chance > 0.5 else 0
@@ -505,22 +663,39 @@ def write_live(samples, number):
 
 
 def transcribe(samples, patience=0.0):
-    """Returns the words, "" if there are none, or None if Hex did not listen. patience: seconds to wait while Hex is at another recording."""
+    """Returns the words, "" if there are none, or None if Hex did not listen; why is in state["wrong"]. patience: seconds to wait while Hex is at another recording."""
     # Hex takes soft speech for silence.
     samples = samples * min(60.0, 0.5 / max(1e-6, float(np.quantile(np.abs(samples), 0.999))))
-    until = time.monotonic() + patience
+    until, last, in_talk = time.monotonic() + patience, time.monotonic() + HEX_TAKES, talking.is_set()
     with tempfile.NamedTemporaryFile(suffix=".wav") as file:
+        recordings.add(file.name)
         with wave.open(file.name, "wb") as out:
             out.setnchannels(1)
             out.setsampwidth(2)
             out.setframerate(RATE)
             out.writeframes((np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
         while True:
-            done = subprocess.run(["hex", "transcribe", file.name], capture_output=True, text=True, timeout=30)
-            if "busy" not in done.stderr or time.monotonic() > until:
+            program = subprocess.Popen(["hex", "transcribe", file.name], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            while True:
+                try:
+                    words, wrong = program.communicate(timeout=0.5)
+                    break
+                except subprocess.TimeoutExpired:
+                    if time.monotonic() > last or (in_talk and not talking.is_set()):
+                        program.kill()
+                        program.wait()
+                        words = wrong = ""
+                        break
+            if "busy" not in wrong or time.monotonic() > until:
                 break
             time.sleep(0.2)
-    return done.stdout.strip() if done.returncode == 0 else None if "busy" in done.stderr else ""
+    recordings.discard(file.name)
+    if program.returncode == 0:
+        return words.strip()
+    if program.returncode == 4 or "no speech" in wrong:
+        return ""
+    state["wrong"] = "Hex: " + (wrong.strip().split("\n")[-1].removeprefix("hex: ") or f"no answer in {HEX_TAKES} s")
+    return None
 
 
 def remember(text, seconds):
@@ -605,12 +780,15 @@ def talk():
                 break
             status("transcribing")
             number = state["heard"]
-            said = transcribe(samples, 10.0) or state["live"]
+            heard_well = transcribe(samples, 10.0)
+            said = heard_well or state["live"]
             if number != state["heard"]:
                 continue
             trace(f"heard {len(samples) / RATE:.1f} s, {len(said)} letters")
-            if not re.search(r"[0-9A-Za-z가-힣]", said):
+            if not any(letter.isalnum() for letter in said):
                 write({"hearing": ""})
+                if heard_well is None and talking.is_set():
+                    write({"warning": state["wrong"][:200]})
                 continue
             if state["turns"]:
                 state["owed"] = time.monotonic() + OWED
@@ -622,10 +800,11 @@ def talk():
             remember(said, len(samples) / RATE)
     state["turn"] = False
     if state["player"] is None:
-        status("voicing" if state["making"] else "ready")
+        status(state["making"] or "ready")
 
 
 def main():
+    state["loading"] = True
     status("loading")
     commands = queue.Queue()
 
@@ -635,13 +814,14 @@ def main():
         commands.put(None)
 
     threading.Thread(target=receive, daemon=True).start()
-    models = speak.load()
-    if commands.empty():
-        status("ready")
+    model = speak.load()
+    if commands.empty():  # else "models" is among them
+        loaded()
     # Models stay on the thread that loaded them.
     threading.Thread(target=obey, args=(commands,), daemon=True).start()
     threading.Thread(target=play, daemon=True).start()
-    make(models)
+    Speaker.prepare()
+    make(model)
 
 
 def obey(commands):
@@ -649,7 +829,7 @@ def obey(commands):
         command = commands.get()
         if command is None:
             stop_reading()
-            os._exit(0)
+            leave()
         todo = command["do"]
         if todo in ("stop", "quiet", "talk", "turns"):
             state["owed"] = 0.0
@@ -664,10 +844,19 @@ def obey(commands):
             state.update(remark=True, asked=time.monotonic())
         if todo in ("read", "remark"):
             if text := speakable(command["text"]):
+                caption = speakable(command.get("caption") or "")
                 state["newest"] += todo == "read"
-                lines.put((state["generation"], text, note, state["newest"]))
+                if not note:
+                    state["answer"] = state["due"] = state["newest"]
+                lines.put((state["generation"], text, caption, note, state["newest"]))
+                leave_rest()
             elif todo == "read":
                 write({"begun": True})  # nothing in it can be said
+        elif todo == "due":
+            state["due"] = state["newest"] + 1
+        elif todo == "pass":
+            state["passed"] = state["newest"]
+            leave_rest()
         elif todo == "drop":
             state["heard"] += 1
             if state["turn"] and state["live"]:
@@ -684,18 +873,20 @@ def obey(commands):
         elif todo == "volume":
             speak.TURNED = min(1.6, max(0.5, float(command["value"])))
         elif todo == "leave":
-            os._exit(0)
+            leave()
         elif todo == "models":
-            lines.put(("models", bool(command.get("english")), bool(command.get("korean"))))
-        if todo in ("speed", "models") and state["status"] == "loading":
-            status("ready")
+            lines.put(("models", command["mode"]))
         if todo in ("read", "done", "remark"):
-            lines.put((state["generation"], None, note, state["newest"]))
+            lines.put((state["generation"], None, None, note, state["newest"]))
         if todo == "stop" and not talking.is_set():
             status("ready")
 
 
 def run_talk():
+    if not shutil.which("hex"):
+        talking.clear()
+        write({"error": "Talk needs the app Hex: see Status in LucyAvatarLive"})
+        return status("ready")
     try:
         with one_talk:
             talk()

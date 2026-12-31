@@ -1,100 +1,110 @@
-# opencode-lucy-avatar
+# LucyAvatarLive
 
-<p align="center"><img src="docs/demo.gif" width="100%" alt="Lucy appears smoking, takes a call from David, thinks about a request, plugs in and works, and turns red at an error"></p>
+<p align="center"><img src="docs/demo.gif" width="100%" alt="In the Claude Mac app, /lucy-avatar-toggle brings Lucy, who reacts to a click. Then all four apps: Claude Mac app, Claude Code CLI, OpenCode Mac app and OpenCode CLI, where Lucy works, tells what was done, or is touched"></p>
 
-<p align="center">
-  <a href="https://www.youtube.com/shorts/33iqJHb8ZFc"><img src="docs/shorts-en.jpg" width="36%" alt="Watch the short in English on YouTube"></a>
-  <a href="https://www.youtube.com/shorts/Nv6D92iJFVQ"><img src="docs/shorts-kr.jpg" width="36%" alt="Watch the short in Korean on YouTube"></a>
-  <br>Watch with sound: <a href="https://www.youtube.com/shorts/33iqJHb8ZFc">English</a> · <a href="https://www.youtube.com/shorts/Nv6D92iJFVQ">한국어</a>
-</p>
+<p align="center"><a href="https://www.youtube.com/shorts/KG90C70Mbuw">Watch with sound on YouTube</a></p>
 
-An OpenCode Desktop plugin. Lucy stands on your screen and shows what the session is doing. Can run locally.
+Lucy stands on your Mac desktop while your coding agent works: shows what it is doing, reads its replies aloud and talks with you, in English, Japanese or Korean.
 
-- **Lucy** is amber while the session thinks, teal while it works, red when something fails. On a long wait she gets bored.
-- **Voice mode** (optional) says the point of each reply aloud. Choose it with the buttons beside her legs; a click on what she says stops it.
-- **Talk** (optional) is a hands-free conversation with the session. Its button is beside her legs and in the chat box. What you said is also in the history of Hex.
-- She speaks **English**, **Korean**, or the language of the reply (**Adaptive**).
-
-## Controls
-
-<p align="center"><img src="docs/controls.gif" width="70%" alt="Buttons come beside her legs: voice mode, volume, Talk. Then Talk: she listens, thinks and answers, and a sign over her head shows which"></p>
+<div align="center">
 
 
-| You             | She                                                                                    |
-| --------------- | -------------------------------------------------------------------------------------- |
-| Drag            | moves                                                                                  |
-| Right-drag      | turns around                                                                           |
-| Scroll or pinch | grows or shrinks                                                                       |
-| Click           | reacts, angrier each time, and sometimes talks back: aloud with voice mode             |
-| Rest the mouse on her | small buttons come beside her legs: Talk, private chat, voice mode, volume, speed, frames per second, quality, size, face front, hide |
-| Right-click     | opens the menu of all her motions                                                      |
-| `/lucy-avatar`  | hides or shows                                                                         |
+|   Works with   |    Mac app    | CLI |
+| :-------------: | :-----------: | :-: |
+|  **OpenCode**  |      ✓      | ✓ |
+| **Claude Code** | ✓ (Code tab) | ✓ |
 
-**Private chat** opens a small chat window with her, with no tools. She speaks with the model of the session; another can be chosen there. How she talks is in [`personality.md`](characters/lucy/personality.md).
+</div>
 
-## What she does
-
-**109 motions** and **98 touch reactions**, all in her right-click menu.
-
-
-|              |                                                                                        |
-| ------------ | -------------------------------------------------------------------------------------- |
-| **Thinking** | ![Plans, notes, a cube, a pen, a duck, a crouch, hands on her hips, a closer look](docs/think.gif) |
-| **Working**  | ![A web search, an edit, a breach, her double, the monowire, a deep dive, agents, a large screen](docs/work.gif) |
-| **Waiting**  | ![A cigarette, a lighter, a spinner, a braindance, a heart, water, the moon, a bubble](docs/breaks.gif) |
-| **Speaking** | ![A slide, a secret, a snap, a thumbs up, first and second, brushed aside, underlined, who knows](docs/talk.gif) |
-| **Touched**  | ![Clicks: a sore head, the wire drawn, a poke back, a start, a smack, a kick, an elbow, a heel](docs/touch.gif) |
-
-## System requirements
-
-Made for one machine and tested only there.
-
-
-|                  | Tested with                                                                                                  |
-| ---------------- | ------------------------------------------------------------------------------------------------------------ |
-| Computer         | Apple Silicon Mac: M5 Max, 128 GB, macOS 27.2                                                                |
-| OpenCode Desktop | 2.6.6                                                                                                        |
-| Disk             | 0.1 GB; 6 GB more with voice mode and Talk                                                                     |
-| Tools            | Node 24, Xcode command line tools; for voice mode and Talk also uv 0.11, ffmpeg 9,[Hex](https://anoma.ly/hex/) 3.9 |
+Use one of the four, or all of them. The CLIs and Claude work with local sessions only; the OpenCode Mac app also with remote ones over SSH.
 
 ## Install
 
 ```bash
-brew install node
 xcode-select --install
+brew install node
+git clone https://github.com/leehyeonbeen/lucy-avatar-live.git
+cd lucy-avatar-live
 ./install.sh
 ```
 
-- The avatar alone installs nothing outside this folder and OpenCode's config folder.
-- It asks whether to add **voice mode** and **Talk**; `./install.sh --voice` adds them later. They install:
-  - with Homebrew, if missing: [uv](https://docs.astral.sh/uv/), [ffmpeg](https://ffmpeg.org/) and [Hex](https://anoma.ly/hex/), which hears you in Talk. Give Hex a speech model once.
-  - into this folder: Python packages (mlx-audio, sounddevice) and about 6 GB of voice models (Qwen3-TTS, Silero VAD) from Hugging Face.
-- Then allow **Lucy Avatar** in **Settings > Extensions > Plugins**. After an update, press **Reload** there.
+Skip the first two if you have them; `brew` is [Homebrew](https://brew.sh). Then choose your apps, and whether you want the voice:
 
-## Model sources
+<p align="center"><img src="docs/install.gif" width="70%" alt="The installer asks for the apps and the voice, and builds. Then LucyAvatarLive is opened with Spotlight, Lucy appears, and /lucy-avatar-toggle in Claude attaches Lucy to it"></p>
 
-Lucy is a character of *Cyberpunk: Edgerunners*. This is fan work, for personal, non-commercial use only: [CC BY-NC 4.0](LICENSE), except the work of the others named here, which keeps their terms.
-
-[`lucy.vrm`](characters/lucy/lucy.vrm) is made from two models by other people. Their files are not in this repository; [`avatar/README.md`](avatar/README.md#making-lucys-model-again) says how to get them.
+<div align="center">
 
 
-| Part                      | Original                                                                                                                     | By         | Licence                                                                                                           |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------- |
-| Body, face, hair, clothes | [LUCY (EDGERUNNER)](https://sketchfab.com/3d-models/lucy-edgerunner-1042ed786b0946b6b1aa910cfb37e96c), Sketchfab, 7 Jan 2023 | Adwerd Jr. | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)                                                   |
-| Hands                     | [Lucy \[VRoid\] \[CyberPunk\]](https://booth.pm/en/items/4718874), BOOTH                                                     | Kaoz       | Written in the file: anyone may use it; no commercial, violent or sexual use. Nothing is said about passing it on |
+|                            | Without voice |       With voice       |
+| :-------------------------: | :-----------: | :---------------------: |
+|             Mac             |   macOS 13   | macOS 15, Apple silicon |
+|            Disk            |    0.1 GB    |         5.6 GB         |
+| Memory, shared with the GPU |    1.5 GB    |         6.5 GB         |
 
-Changed: bones, expressions, a mouth, the hands and hair springs were added, and the page shades her anew.
+</div>
 
-Also used: NASA's [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) for the moon and a photograph by NASA's [EPIC camera](https://epic.gsfc.nasa.gov/) for the earth, and icons from [Lucide](https://lucide.dev/license) (ISC, in part MIT) for the buttons.
+The voice is optional. It runs on your Mac's own GPU, not in the cloud.
 
-## More
+To speak to Lucy, open [Hex](https://anoma.ly/hex/) once, which comes with the voice, and choose a speech model.
 
-- [`avatar/`](avatar/README.md): Lucy model
-- [`characters/`](avatar/README.md#characters): other characters (Future work)
-- [`tools/record.py`](tools/record.py): makes the GIFs on this page, except the first
+## Use
+
+Type this to your agent to show or hide Lucy:
+
+```
+/lucy-avatar-toggle
+```
+
+The rest is in the app **LucyAvatarLive**:
+
+<p align="center"><img src="docs/app.gif" width="55%" alt="The window of LucyAvatarLive: Talk is turned on, then Private talk, then Talk again, another language model is chosen, and Status shows what is installed"></p>
+
+Or on Lucy:
+
+<p align="center"><img src="docs/hands.gif" width="100%" alt="Rest the mouse on Lucy: buttons. Drag: move. Scroll or pinch: resize. Swipe sideways: turn. Click: a reaction. Right-click: any motion"></p>
+
+The buttons, and Talk:
+
+<p align="center"><img src="docs/controls.gif" width="70%" alt="Buttons appear beside the avatar: voice language, volume, Talk. Then Talk: Lucy listens, thinks and answers, and a sign overhead shows which"></p>
+
+## Motions
+
+180 in all, four of each here:
+
+<div align="center">
+
+
+|              | Motions |                                                                      |
+| :----------: | :-----: | :------------------------------------------------------------------: |
+| **Thinking** |   17   |   ![A plan, a cube, a duck that listens, a crouch](docs/think.gif)   |
+| **Working** |   15   |   ![A breach, a double, the monowire, a deep dive](docs/work.gif)   |
+| **Waiting** |   46   |  ![A cigarette, a braindance, the moon, a lighter](docs/breaks.gif)  |
+| **Speaking** |   24   |      ![A slide, a snap, a thumbs up, who knows](docs/talk.gif)      |
+| **Touched** |   78   | ![Clicks: the wire drawn, a kick, an elbow, a smack](docs/touch.gif) |
+
+</div>
+
+## Credits
+
+Lucy is a character of *Cyberpunk: Edgerunners*. This is fan work for personal, non-commercial use: [CC BY-NC 4.0](LICENSE). The works below keep their own terms.
+
+<div align="center">
+
+
+| Part                                | Original                                                                                              | By                            | Licence                                                         |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------- |
+| Body, face, hair, clothes (changed) | [LUCY (EDGERUNNER)](https://sketchfab.com/3d-models/lucy-edgerunner-1042ed786b0946b6b1aa910cfb37e96c) | Adwerd Jr.                    | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
+| Hands (changed)                     | [Lucy \[VRoid\] \[CyberPunk\]](https://booth.pm/en/items/4718874)                                     | Kaoz                          | anyone may use it; no commercial, violent or sexual use         |
+| Icons                               | [Lucide](https://lucide.dev/license)                                                                  | Lucide                        | ISC, in part MIT                                                |
+| Voice samples, English and Japanese | [Lucy's lines in *Wuthering Waves*](https://wutheringwaves.fandom.com/wiki/Lucy/Voicelines)           | Emi Lo, Aoi Yuuki; Kuro Games | © Kuro Games; not under this project's licence                 |
+| Voice sample, Korean                | made with [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) VoiceDesign                                 |                               |                                                                 |
+
+</div>
+
+How the model was made: [`avatar/README.md`](avatar/README.md).
 
 ## Support
 
 <a href="https://buymeacoffee.com/leehyeonbeen"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="50"></a>
 
-This supports work on the plugin's code, not the character or her model. The plugin is free, and nothing is given in return.
+This supports work on the code, not the character or the 3D model. The app is free, and nothing is given in return.

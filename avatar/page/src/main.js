@@ -7,7 +7,7 @@ import { Buttons } from "./buttons.js";
 import { Bar } from "./effects/bar.js";
 import { Bottle } from "./effects/bottle.js";
 import { Bubble } from "./effects/bubble.js";
-import { Caption, colourOf } from "./effects/caption.js";
+import { Caption } from "./effects/caption.js";
 import { Cable } from "./effects/cable.js";
 import { Cube } from "./effects/cube.js";
 import { Duck } from "./effects/duck.js";
@@ -174,7 +174,7 @@ function resize() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
   aimCamera();
-  const box = tall * (1 + 2 * MARGIN), scale = window.innerHeight / (box * (1 + PAD.top + PAD.bottom)); const ground = window.innerHeight - PAD.bottom * box * scale; buttons.place(scale, ground - MARGIN * tall * scale, ground);
+  const box = tall * (1 + 2 * MARGIN), scale = window.innerHeight / (box * (1 + PAD.top + PAD.bottom)); const ground = window.innerHeight - PAD.bottom * box * scale; buttons.place(scale, ground - MARGIN * tall * scale, ground, tall * scale);
   if (last) renderer.render(scene, camera);
 }
 
@@ -185,7 +185,7 @@ let show_ = null;
 const dice = Math.random;
 const between = (hold) => (Array.isArray(hold) ? hold[0] + (show_ ? 0.5 : Math.random()) * (hold[1] - hold[0]) : hold);
 
-// Each is as likely as the others, but none comes twice in a row.
+// Each is as likely as the others unless the character says so, but none comes twice in a row.
 function pick(all) {
   const others = all.filter((m) => m.name !== motion?.name), list = others.length ? others : all, worth = list.map(likely);
   let at = Math.random() * worth.reduce((sum, w) => sum + w, 0);
@@ -321,7 +321,7 @@ function update(dt, time) {
   eyes.update(dt, time, camera, pose);
   paint.update(dt, pose, camera, screens);
   paint.lamps(quality.lamps ? lamps(pose, time) : [], camera);
-  caption.update(dt, time, wanted === "speaking" || quietFor < 0.5, lips.now, camera, bubble);
+  caption.update(dt, time, wanted === "speaking" || quietFor < 0.5, lips.now, camera, bubble, ["thinking", "coding"].includes(wanted) || (screens.scheme === "alarm" && screens.level > 0.05) ? screens.colours : null);
   cable.update(dt, time, pose, plugged);
   for (const extra of extras) extra.update(dt, time, pose, camera);
   smoke.update(dt, time, pose, camera);
@@ -524,11 +524,11 @@ const known = {}; let spent = -99; // known: touches each part has in mind; spen
 function remark(name) {
   const at = { standby: "", thinking: "thinking", coding: "working" }[wanted]; if (at === undefined || show_ || Math.random() >= SAYS) return;
   const list = (character.says?.[at && Math.random() < DISTURBED ? at : name] || []).filter(([english]) => !said.includes(english)); if (!list.length) return;
-  const [english, korean] = list[Math.floor(Math.random() * list.length)]; said.push(english); if (said.length > 4) said.shift(); post({ type: "remark", english, korean });
+  const [english, korean, japanese] = list[Math.floor(Math.random() * list.length)]; said.push(english); if (said.length > 4) said.shift(); post({ type: "remark", english, korean, japanese });
 }
 
 function click(x, y) {
-  if (caption.over(x * window.innerWidth, y * window.innerHeight)) return post({ type: "voice_stop" });
+  if (caption.over(x * window.innerWidth, y * window.innerHeight)) { caption.say("", clock()); return post({ type: "voice_stop" }); }
   if (!show_ && buttons.press(x * window.innerWidth, y * window.innerHeight)) return;
   const now = clock(), last = clicks[clicks.length - 1]; let [part, side, at, behind] = touched(x, y);
   if (last && reaction && now - last.at < AGAIN && /^(hand|arm|shoulder)$/.test(part) && last.part !== "hand" && Math.hypot((x - last.x) * camera.aspect, y - last.y) < 0.06) ({ part, side } = last);
@@ -561,6 +561,7 @@ window.avatar = {
   show_: (on = !show_, lists = character.show) => {
     order = lists;
     if (on) { let seed = 20261228; Math.random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; } else Math.random = dice;
+    if (on) buttons.show(false);
     if (on && !show_) cableIn = -999;
     show_ = on ? { standby: 0, thinking: 0, coding: 0, speaking: 0, listening: 0 } : null; forced = null; motion = null; nextAside = clock() + (on ? 1e9 : between(ASIDE)); return !!show_; },
   // For when the screen does not ask.
@@ -573,13 +574,15 @@ window.avatar = {
   shown: (yes) => { away = !yes; },
   edge: (soft) => paint.edge(soft),
   quality: (name) => { if (typeof name === "object" && name.rate) frames = name.rate; quality = { ...(typeof name === "object" ? { ...quality, ...name } : QUALITY[name] || quality), ...(frames && { rate: frames }) }; resize(); paint?.detail(quality.shadows); },
-  voicing: (text, talk) => { caption.voicing(text); buttons.talks(talk ? text : "", colourOf(text)); }, // talk: whether Talk is on
+  hears: (text) => caption.hears(text),
+  voicing: (text, talk, name, state, colour, icons) => { caption.voicing(text, name, state, colour, icons); buttons.talks(text, colour, talk); }, // talk: whether Talk is on
   caption: (text, silent) => caption.say(String(text || ""), clock(), silent), // silent: without her voice
   rotate: (turn) => { orbitGoal -= turn * Math.PI; },
   // wide, round: how close to "ee" and "oo"
   lip: (level, wide = 0, round = 0) => { lips.level = Math.max(0, Math.min(1, +level || 0)); lips.wide = +wide || 0; lips.round = +round || 0; lips.at = clock(); },
   gaze: (x, y, near, px, py) => { follow(+x || 0, +y || 0, !!near, px, py); cursor.x = +x || 0; cursor.y = +y || 0; cursor.near = !!near; cursor.at = [px, py]; },
   settings: (now) => buttons.settings(now),
+  inChat: (open, alone) => { buttons.inChat(open, alone); caption.alone(alone); },
   buttons: () => buttons,
   stand: (at) => buttons.stand(at),
   slide: (x, y, done) => buttons.slide(window.innerWidth / 2 + x, y * window.innerHeight, done), // x: points from the middle, which stays when the window grows

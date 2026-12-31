@@ -1466,7 +1466,10 @@ export const ENOUGH = [
 
 // [title, [[label, what to ask for], ...]]
 const BREAKS = ["flick her lighter", "fidget spinner","blow a bubble", "a braindance", "worn out", "it is late", "glitch", "draw a heart", "drink water", "smoke", "squat and smoke", "gaze at the moon", "phone call", "sneeze"];
-const LABELS = { cube: "turn the cube", chin: "chin in hand", scratch: "scratch her head", scan: "read a page", assemble: "put it together", globe: "turn the globe", dispatch: "send out windows", type: "type fast", expand: "open a large screen", "jacked in": "work with the cable in", neck: "rub her neck", ankle: "turn her ankle", twist: "twist her back", tilt: "tilt her head", nails: "look at her nails", "squat and smoke": "crouch and smoke", stand: "just stand", "legs crossed, arms folded": "legs crossed and arms folded" };
+const LABELS = { cube: "turn the cube", chin: "chin in hand", scratch: "scratch head", scan: "read a page", assemble: "put it together", globe: "turn the globe", dispatch: "send out windows", type: "type fast", expand: "open a large screen", "jacked in": "work with the cable in", neck: "rub neck", ankle: "turn ankle", twist: "twist back", tilt: "tilt head", nails: "look at nails", "squat and smoke": "crouch and smoke", stand: "just stand", "legs crossed, arms folded": "legs crossed and arms folded",
+  "rest with a hand on her hip": "rest with a hand on the hip", "play with her hair": "play with hair", "flick her lighter": "flick the lighter", "go through her notes": "go through notes", "hands on her hips": "hands on hips", "rub her forehead": "rub forehead", "count on her fingers": "count on fingers", "bite her nails": "bite nails", "work with her double": "work with a double",
+  "snap her fingers": "snap fingers", "a thumb over her shoulder": "a thumb over the shoulder", "her nails meanwhile": "nails meanwhile", "a hand to her forehead": "a hand to the forehead" };
+const TOUCHED = { "put her hair in order": "tidy hair", "her nose": "nose", "catch her breath": "catch breath", "look at her hand": "look at the hand", "the sole of her boot": "sole of the boot", "tap her foot": "tap foot", "up on her toes": "up on toes" };
 const label = (name) => { const text = LABELS[name] || name; return text[0].toUpperCase() + text.slice(1); };
 const group = (from, list) => list.filter((m, i) => list.findIndex((o) => o === m || o.keys === m.keys) === i).map((m) => [label(m.name), `${from}/${m.name}`]);
 export const MENU = [
@@ -1476,6 +1479,6 @@ export const MENU = [
   ["Work", [["Plug in the cable", "jack in"], ...group("coding", WORKING)]],
   ["Speak", group("speaking", SPEAKING)],
   ["Listen", group("listening", LISTENING)],
-  ["When touched", [["Startled", "reactions/startle"], ["Scold", "reactions/startleAgain"], ["Sulk", "reactions/sulk"], ["Wave", "reactions/wave"], ["Chases the cursor", "reactions/chase"], ["Raises a brow", "reactions/glance"], ...Object.entries({ ...TOUCH, "too often": ENOUGH }).flatMap(([part, all]) => all.map((a, n) => [`${label(part === "hair" ? "head" : part)}: ${a.name}`, `touch/${part}/${n}`]))]],
-  ["Something fails", ALARMS.map((_, n) => [n ? "Holds her forehead" : "Fights it off", `alarm/${n}`]).concat([["Shoots it", "reactions/shot"]])],
+  ["When touched", [["Startled", "reactions/startle"], ["Scold", "reactions/startleAgain"], ["Sulk", "reactions/sulk"], ["Wave", "reactions/wave"], ["Chases the cursor", "reactions/chase"], ["Raises a brow", "reactions/glance"], ...Object.entries({ ...TOUCH, "too often": ENOUGH }).flatMap(([part, all]) => all.map((a, n) => [`${label(part === "hair" ? "head" : part)}: ${TOUCHED[a.name] || a.name}`, `touch/${part}/${n}`]))]],
+  ["Something fails", ALARMS.map((_, n) => [n ? "Holds forehead" : "Fights it off", `alarm/${n}`]).concat([["Shoots it", "reactions/shot"]])],
 ].map(([title, items]) => [title, [...items].sort((a, b) => a[0].localeCompare(b[0]))]);
