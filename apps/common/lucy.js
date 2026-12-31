@@ -241,6 +241,11 @@ function lucy(app) {
       avatarSync();
       herSync();
       for (const message of early.splice(0)) avatarSend(message);
+      if (calling) {
+        noCall();
+        avatar.called = false; // so that she comes, and is not hidden
+        avatarToggle();
+      }
       return;
     }
     if (msg.type === "error") {
@@ -333,6 +338,7 @@ function lucy(app) {
         avatar.helperReady = false;
         early.length = 0;
         if (voice) voiceOver();
+        if (calling) noWindow();
       });
       avatar.helper = helper;
       avatar.helperReady = false;
@@ -345,9 +351,24 @@ function lucy(app) {
   // here: also from another app
   const toFront = (here) => avatarSend({ type: "front", here, talk: !!app.oneWindow });
 
+  // Called before her window is there, as by the command that starts a session of the Claude app, she comes once it is.
+  let calling = 0;
+  function noCall() {
+    clearTimeout(calling);
+    calling = 0;
+  }
+
+  function noWindow() {
+    noCall();
+    fail("Open the app LucyAvatarLive first");
+  }
+
   function avatarToggle() {
     if (!avatar.helper) avatarSpawn();
-    if (!avatar.helperReady) return fail("Open the app LucyAvatarLive first");
+    if (!avatar.helperReady) {
+      calling = calling || setTimeout(noWindow, 8000);
+      return;
+    }
     const here = avatar.front && avatar.called && !avatar.inChat;
     if (!here) {
       toFront(true);
@@ -1001,6 +1022,7 @@ function lucy(app) {
   let watch;
   function end() {
     clearInterval(watch);
+    noCall();
     if (chat && voice) tell({ do: "quits" });
     endVoice();
     avatar.helper?.(null);

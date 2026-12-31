@@ -5,6 +5,7 @@ const FOCUS = { plugin: "engine", key: "focus" };
 
 let beside = null;
 let begun = false;
+let over = false; // beside.mjs has ended, or did not start
 let focus = "";
 
 function tell($, message) {
@@ -40,6 +41,7 @@ async function begin($, surface) {
     $.ui.toast(`Lucy Avatar: ${(err && err.message) || err}`);
   }
   beside = null;
+  over = true;
 }
 
 async function act($, ask) {
@@ -77,6 +79,7 @@ export function register(on) {
   });
 
   on("command.run", { command: "lucy-avatar-toggle" }, async ($) => {
+    for (let n = 0; n < 30 && !beside && !over; n++) await $.clock.sleep(100); // the command itself may start the session
     if (beside) tell($, { on: "toggle" });
     else $.ui.toast("Lucy is not here: see Plugins in LucyAvatarLive");
     return {};
