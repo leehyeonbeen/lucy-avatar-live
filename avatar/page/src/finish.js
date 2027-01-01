@@ -139,7 +139,7 @@ export class Finish {
     const blush = pose.blush || 0; this.warmth += (blush - this.warmth) * gain(dt, blush > this.warmth ? 14 : 2.6); this.blush += (this.warmth - this.blush) * gain(dt, 8);
     this.onFace.fBlush.value.x = this.blush < 0.01 ? 0 : this.blush;
     this.away += ((pose.wreath === 2 ? 1 : 0) - this.away) * gain(dt, 1.5);
-    this.level += ((pose.holo ? 1 : 0) - this.level) * gain(dt, 3); const main = new THREE.Color(screens.colours.main);
+    this.level += ((pose.holo || screens.alone ? 1 : 0) - this.level) * gain(dt, 3); const main = new THREE.Color((screens.alone ? screens.around : screens.colours).main);
     this.shared.fRimA.value.copy(this.plain[0]).lerp(main, this.level * 0.85).lerp(DREAM[0], this.away); this.shared.fRimB.value.copy(this.plain[1]).lerp(main, this.level * 0.7).lerp(DREAM[1], this.away);
   }
 }

@@ -4,7 +4,7 @@
 //   press()                presses send and returns whether it could; null where a plugin may not
 //   more()                 whether files are in the box that its text does not name
 //   talks(at)              whether Talk is on at the session of this box
-//   direct(at, text, back) sends without the box; back({ asked, error }) if that fails, see say() in lucy.js
+//   direct(at, text, back) sends without the box, if the app can; back({ asked, error }) if that fails, see say() in lucy.js
 //   byHand(early)          the user sent it, early: before the sentence was over; returns whether Talk was on
 //   gone()                 what waited in the box for the user is no longer there
 //   sent()                 what was said is on its way: the end of the session comes into view
@@ -81,7 +81,7 @@ function talkBox(app) {
       return;
     }
     if (!app.press || !here()) return then({ sent: false, text: said, more: false });
-    const text = whole(said, live), more = !!plain(own) || app.more();
+    const text = whole(said, live), more = !!plain(own) || app.more(), waits = more || !app.direct; // waits: unsent, it is left to the user
     kept = "";
     put(text);
     sending = true;
@@ -94,14 +94,13 @@ function talkBox(app) {
         // Over SSH the app tells late, but the box is empty at once.
         const sent = submits > before || (open() && !plain(app.read()));
         if (!sent && tries > 0) {
-          if (more && tries % 5 === 0) press();
           setTimeout(() => look(tries - 1), 200);
           return;
         }
         if (sent) gone(text);
         end(sent);
       };
-      setTimeout(() => look(13), 400);
+      setTimeout(() => look(waits ? 3 : 13), 400); // 3 s before it is sent in another way, or it might be sent twice
     }, 120);
   }
 
@@ -130,7 +129,7 @@ function talkBox(app) {
       const here = taken();
       if (sent) return app.sent();
       if (!here) return;
-      if (more) return back(() => keep(at, text, press));
+      if (more || !app.direct) return back(() => keep(at, text, more && press));
       app.direct(at, said, (why) => back(() => keep(at, text), why));
     });
   }

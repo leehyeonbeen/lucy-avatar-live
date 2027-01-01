@@ -85,7 +85,7 @@ const SOON = 300; // seconds
 let cableIn = -999;
 const UNPLUG = 4; // seconds
 let owed = -99, owedKind = "", shownUntil = 0, hurry = false; // owed: when work of OWN came; shownUntil: its motion has its time
-const cursor = { x: 0, y: 0, near: false, at: null, solid: null };
+const cursor = { x: 0, y: 0, near: false, at: null, solid: null, button: false };
 const lips = { level: 0, wide: 0, round: 0, at: -9, now: 0, w: 0, r: 0 };
 let skipped = 0;
 const clock = () => performance.now() / 1000 + skipped;
@@ -322,7 +322,7 @@ function update(dt, time) {
   eyes.update(dt, time, camera, pose);
   paint.update(dt, pose, camera, screens);
   paint.lamps(quality.lamps ? lamps(pose, time) : [], camera);
-  caption.update(dt, time, wanted === "speaking" || quietFor < 0.5, lips.now, camera, bubble, ["thinking", "coding"].includes(wanted) || (screens.scheme === "alarm" && screens.level > 0.05) ? screens.colours : null);
+  caption.update(dt, time, wanted === "speaking" || quietFor < 0.5, lips.now, camera, bubble, ["thinking", "coding"].includes(wanted) || (screens.scheme === "alarm" && screens.level > 0.05) ? screens.colours : null, screens.around);
   cable.update(dt, time, pose, plugged);
   for (const extra of extras) extra.update(dt, time, pose, camera);
   smoke.update(dt, time, pose, camera);
@@ -356,8 +356,9 @@ function feel() {
     gl.readPixels(Math.round(x * gl.drawingBufferWidth) - 3, Math.round((1 - y) * gl.drawingBufferHeight) - 3, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 24) { solid = true; break; }
   }
-  if (!show_ && !closeUp && buttons.over(x * window.innerWidth, y * window.innerHeight, solid, clock(), screens.colours)) solid = true;
+  if (!show_ && !closeUp && buttons.over(x * window.innerWidth, y * window.innerHeight, solid, clock(), screens.around)) solid = true;
   if (caption.over(x * window.innerWidth, y * window.innerHeight)) solid = true;
+  const button = !show_ && buttons.beside(x * window.innerWidth, y * window.innerHeight); if (button !== cursor.button) { cursor.button = button; post({ type: "button", on: button }); }
   if (buttons.grip !== cursor.grip) { cursor.grip = buttons.grip; post({ type: "slider", on: buttons.grip }); }
   if (solid !== cursor.solid) { cursor.solid = solid; post({ type: "solid", on: solid }); }
   cursor.at = null;
@@ -399,11 +400,11 @@ function pump(force) {
   // Counted on, or 90 a second become 120.
   if (!whole || ((away || now < due - 0.004) && !force)) return;
   due = Math.max(due, now - 2 / rate(now)) + 1 / rate(now);
-  const dt = Math.min(0.05, now - last);
+  const dt = Math.min(0.1, now - last), steps = Math.max(1, Math.ceil(dt / 0.05)); // longer steps shake the springs: 15 a second takes two
   last = now;
   orbit += (orbitGoal - orbit) * gain(dt, 12);
   if (!closeUp) aimCamera();
-  update(dt, now);
+  for (let n = steps - 1; n >= 0; n--) update(dt / steps, now - (n * dt) / steps);
   draw(now);
   feel();
   if (quality.rate < 0 && quickUntil - now < HOLDS / 2) watchSpeed(dt, now);
@@ -583,7 +584,7 @@ window.avatar = {
   lip: (level, wide = 0, round = 0) => { lips.level = Math.max(0, Math.min(1, +level || 0)); lips.wide = +wide || 0; lips.round = +round || 0; lips.at = clock(); },
   gaze: (x, y, near, px, py) => { follow(+x || 0, +y || 0, !!near, px, py); cursor.x = +x || 0; cursor.y = +y || 0; cursor.near = !!near; cursor.at = [px, py]; },
   settings: (now) => buttons.settings(now),
-  inChat: (open, alone) => { buttons.inChat(open, alone); caption.alone(alone); },
+  inChat: (open, alone) => { buttons.inChat(open, alone); caption.alone = bubble.alone = screens.alone = alone; },
   buttons: () => buttons,
   stand: (at) => buttons.stand(at),
   slide: (x, y, done) => buttons.slide(window.innerWidth / 2 + x, y * window.innerHeight, done), // x: points from the middle, which stays when the window grows

@@ -189,7 +189,7 @@ final class Alone {
     }
 }
 
-// Whether the model answers, and how soon: it is asked for one word, the way it is asked for Lucy's lines.
+// Whether the model answers, and how soon: it is asked for a line as Lucy says them. One word comes much sooner, as most models think before a line.
 final class Connection {
     struct Now { var good: Bool?, text = "Checking…" }
     private(set) var now = Now()
@@ -204,7 +204,7 @@ final class Connection {
         (asked, at) = (one, began)
         if writer.chosen.isEmpty, !writer.provider.isEmpty, !writer.isKnown { return tell(Now(good: nil, text: "On the server of the session")) }
         tell(Now())
-        var words: [String: Any] = ["app": writer.app, "prompt": "Answer only: ok", "variant": writer.effort]
+        var words: [String: Any] = ["app": writer.app, "variant": writer.effort]
         if !writer.model.isEmpty { words["model"] = ["providerID": writer.provider, "id": writer.model] }
         askApps("--words", words) { [weak self] told in
             guard let self, asked == one, at == began else { return }
@@ -512,7 +512,7 @@ struct SettingsView: View {
                     Circle().fill(link.good.map { $0 ? Color.green : .red } ?? .gray).frame(width: 8, height: 8)
                     Text(link.text).foregroundStyle(link.good.map { $0 ? Color.green : .red } ?? .secondary).lineLimit(4).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                     Spacer(minLength: 4)
-                    Button("Check", action: lucy.check).controlSize(.small).disabled(link.good == nil).help("Asks the model for one word: how long its answer takes")
+                    Button("Check", action: lucy.check).controlSize(.small).disabled(link.good == nil).help("Asks the model for one line: how long its answer takes")
                 }.padding(.leading, 12).frame(width: 230, alignment: .leading).frame(minHeight: 24)
             }
         }.padding(.vertical, 6)

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <style>
-  :root { --teal: #22c7a9; --text: #e9e7f2; --soft: #8d89a3; --private: #7854bf; }
+  :root { --text: #e9e7f2; --soft: #8d89a3; --private: #7854bf; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: transparent; color: var(--text); font: 13.5px/1.5 -apple-system, "Apple SD Gothic Neo", sans-serif; -webkit-user-select: none; }
   body { display: flex; flex-direction: column; background: rgba(20, 17, 30, .88); }
@@ -27,14 +27,14 @@
   main > :first-child { margin-top: auto; }
   .say { max-width: 84%; padding: 7px 11px; border-radius: 13px; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; -webkit-user-select: text; }
   .her { align-self: flex-start; background: rgba(255, 255, 255, .085); border-bottom-left-radius: 4px; }
-  .you { align-self: flex-end; background: var(--teal); color: #04231d; border-bottom-right-radius: 4px; }
+  .you { align-self: flex-end; background: var(--private); color: #fff; border-bottom-right-radius: 4px; }
   .wrong { align-self: center; color: #ff8f96; font-size: 12px; text-align: center; -webkit-user-select: text; }
   .wait span { display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 3px; background: var(--soft); animation: hop 1.1s infinite; }
   .wait span:nth-child(2) { animation-delay: .15s; } .wait span:nth-child(3) { animation-delay: .3s; }
   @keyframes hop { 0%, 60%, 100% { transform: none; opacity: .5; } 30% { transform: translateY(-4px); opacity: 1; } }
   footer { padding: 8px 10px 10px; }
   textarea { display: block; width: 100%; max-height: 120px; resize: none; border: 1px solid rgba(255, 255, 255, .13); border-radius: 11px; background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; padding: 8px 11px; outline: none; }
-  textarea:focus { border-color: var(--teal); }
+  textarea:focus { border-color: color-mix(in srgb, var(--private) 70%, #fff); }
   textarea::placeholder { color: var(--soft); }
 </style>
 </head>

@@ -3,6 +3,7 @@
 Quick test: python speaker.py --beep
 """
 import collections
+import ctypes
 import struct
 import subprocess
 import sys
@@ -15,6 +16,31 @@ RATE, BLOCK = 24000, 1200
 READY = 0.08  # seconds asked for
 RING = 0.17  # what the system then keeps ready
 FADE = 120  # samples
+
+
+def output():
+    """The number macOS has for the chosen speaker, 0 if it does not tell."""
+    try:
+        audio = ctypes.CDLL("/System/Library/Frameworks/CoreAudio.framework/CoreAudio")
+        what = (ctypes.c_uint32 * 3)(*(int.from_bytes(word, "big") for word in (b"dOut", b"glob")), 0)
+        device, size = ctypes.c_uint32(0), ctypes.c_uint32(4)
+        audio.AudioObjectGetPropertyData(1, what, 0, None, ctypes.byref(size), ctypes.byref(device))
+        return device.value
+    except (OSError, AttributeError):
+        return 0
+
+
+def stay_loud():
+    """While a microphone takes out echoes, macOS turns down all programs but those that asked for this themselves.
+
+    Not documented: https://github.com/ronitsingh10/FineTune/pull/482
+    """
+    try:
+        duck = ctypes.CDLL("/System/Library/Frameworks/CoreAudio.framework/CoreAudio").AudioDeviceDuck
+    except (OSError, AttributeError):
+        return None
+    duck.argtypes = [ctypes.c_uint32, ctypes.c_float, ctypes.c_void_p, ctypes.c_float]
+    return duck(output(), 0.999, None, 0.0)
 
 
 class Speaker:
@@ -73,6 +99,7 @@ def main():
 
     stream = sd.OutputStream(samplerate=RATE, channels=1, dtype="float32", latency=READY)
     stream.start()
+    stay_loud()
     print(stream.latency, flush=True)
     blocks, lock = collections.deque(), threading.Lock()
     state = {"end": False, "left": False, "given": 0}

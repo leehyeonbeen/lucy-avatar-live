@@ -6,7 +6,7 @@
 ./install.sh --build    # builds into local/build and puts it into LucyAvatarLive.app; also after every change
 ```
 
-The drawing quality is chosen with the button **Quality** beside the avatar (`QUALITY` in `main.js`): Best is everything; Medium, the usual, has three quarters of the points; Low has half of them, no shadows of body parts on each other and no light from screens and embers. **Frames per second** is 60 unless chosen otherwise; Auto draws 30 when there is little movement, 60, and 120 in fast motions. A hidden avatar draws nothing.
+The drawing quality is chosen with the button **Quality** beside the avatar (`QUALITY` in `main.js`): Best is everything; Medium, the usual, has three quarters of the points; Low has half of them, no shadows of body parts on each other and no light from screens and embers. **Frames per second** is Auto unless chosen otherwise: it draws 30 when there is little movement, 60, and 120 in fast motions. A hidden avatar draws nothing.
 
 A running avatar starts again by itself. A change in `apps/` needs `./install.sh` and **Reload** in the plugin settings.
 

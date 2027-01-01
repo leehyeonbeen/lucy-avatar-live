@@ -200,6 +200,7 @@ final class Voice {
         let new = Process(), into = Pipe(), out = Pipe()
         new.executableURL = URL(fileURLWithPath: "/bin/sh")
         new.arguments = ["-c", script]
+        new.environment = ProcessInfo.processInfo.environment.merging(["LUCY_EARS": pageFolder + "/ears"]) { $1 }
         new.standardInput = into
         new.standardOutput = out
         let wrong = Pipe()
@@ -358,10 +359,10 @@ final class AvatarView: WKWebView {
     var onStand: ((CGFloat) -> Void)? // the bottom of her box on the screen
     var onSized: (() -> Void)?
     var onMoved: (() -> Void)?
-    var slider = false // under the mouse
+    var slider = false, button = false // under the mouse
 
     private var startMouse = NSPoint.zero, startFrame = NSRect.zero, lastMouse = NSPoint.zero
-    private var pressed = false, moved = false, resizing = false, sliding = false
+    private var pressed = false, onButton = false, moved = false, resizing = false, sliding = false
     private var goal: CGFloat = 0, width: CGFloat = 0, feet = NSPoint.zero, outside: CGFloat = 0, zooming: Timer? // outside: how far her head was over the top
 
     private var swipe = NSPoint.zero, sideways: Bool?, turned = 0.0
@@ -382,6 +383,7 @@ final class AvatarView: WKWebView {
         guard let window else { return }
         sliding = slider
         pressed = !sliding
+        onButton = button
         if pressed { stopZooming() }
         let b = box(window: window.frame)
         if sliding { onStand?(b.minY); onSlide?(convert(event.locationInWindow, from: nil), false); return }
@@ -389,12 +391,12 @@ final class AvatarView: WKWebView {
         startFrame = window.frame
         moved = false
         lastMouse = startMouse
-        resizing = abs(startMouse.x - b.maxX) < 20 && abs(startMouse.y - b.minY) < 20
+        resizing = !onButton && abs(startMouse.x - b.maxX) < 20 && abs(startMouse.y - b.minY) < 20
     }
 
     override func mouseDragged(with event: NSEvent) {
         if sliding { onSlide?(convert(event.locationInWindow, from: nil), false); return }
-        guard pressed else { return } // the menu took the press
+        guard pressed, !onButton else { return } // pressed: or the menu took it; a hand seldom keeps still on a button
         let now = place(of: event), dx = now.x - startMouse.x, dy = now.y - startMouse.y
         if resizing {
             let old = box(window: startFrame), width = limited(old.width + max(dx, -dy * boxAspect))
@@ -824,7 +826,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
     }
 
     private var quality: String { UserDefaults.standard.string(forKey: "quality") ?? "medium" }
-    private var frames: Int { UserDefaults.standard.object(forKey: "frames") as? Int ?? 60 } // -1: Auto
+    private var frames: Int { UserDefaults.standard.object(forKey: "frames") as? Int ?? -1 } // -1: Auto
     private lazy var voice: String = {
         let kept = UserDefaults.standard, saved = kept.string(forKey: "voice") ?? ""
         if saved == "off" || voiceModes.contains(saved) { return saved }
@@ -900,6 +902,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         switch body["type"] as? String {
         case "solid": solid = body["on"] as? Bool ?? true
         case "slider": web.slider = body["on"] as? Bool ?? false
+        case "button": web.button = body["on"] as? Bool ?? false
         case "button": if let name = body["name"] as? String { set(name, body["value"]) }
         case "menu": actions = (body["groups"] as? [[Any]] ?? []).compactMap { group in // [title, [[label, name], ...]]
             guard group.count == 2, let title = group[0] as? String, let items = group[1] as? [[String]] else { return nil }

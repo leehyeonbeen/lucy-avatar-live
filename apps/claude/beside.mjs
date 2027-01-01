@@ -120,7 +120,6 @@ const box = boxes.talkBox({
   byHand: (early) => lucy.sentByHand(early),
   gone: () => lucy.outOfBox(),
   sent: () => {},
-  direct: (at, said, back) => back(),
 });
 function named() { return /\[(Image|Pasted text|\.\.\.Truncated text) #\d+/.test(text); }
 

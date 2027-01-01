@@ -6,5 +6,6 @@ export const PALETTES = {
   call: { main: "#52ff5e", soft: "#b4ffb8", deep: "#07330b", hot: "#f1fff1", tint: [0.95, 1.03, 0.94] },
   dream: { main: "#ff7fdc", soft: "#ffc0f0", deep: "#4a0f45", hot: "#fff0fb", tint: [1.0, 0.9, 1.0] },
   dive: { main: "#ff2d6b", soft: "#ff93b4", deep: "#4a0520", hot: "#ffeef2", tint: [1.0, 0.88, 0.93] },
+  private: { main: "#a67cff", soft: "#d2bcff", deep: "#21104a", hot: "#f5efff", tint: [0.95, 0.9, 1.03] },
   alarm: { main: "#ff3b4e", soft: "#ff9aa0", deep: "#5c0512", hot: "#fff1ea", tint: [1.0, 0.86, 0.88] },
 };

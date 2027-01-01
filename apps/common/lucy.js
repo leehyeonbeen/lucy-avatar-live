@@ -18,15 +18,16 @@
 // at: { id, server } of a session. server is the app's own; id is DRAFT before there is one.
 const { who, voiceModels, theirs, languageOf, isIn, write, spokenPrompt, talkPrompt } = require("./prompts.js");
 
+const CALM = "#12A594", PRIVATE = "#7854BF"; // while nothing needs a look
 // state: [label, colour]
 const LOOKS = {
-  talk: ["Talk on", "#12A594"],
+  talk: ["Talk on", CALM],
   loading: ["Initializing", "#D97706"],
-  listening: ["Listening", "#12A594"],
+  listening: ["Listening", CALM],
   hearing: ["Transcribing", "#E5484D"],
   transcribing: ["Transcribing", "#D97706"],
   working: ["Thinking", "#D97706"],
-  typed: ["Listening · Press Enter", "#12A594"],
+  typed: ["Listening · Press Enter", CALM],
   writing: ["Writing line", "#D97706"],
   voicing: ["Making voice", "#D97706"],
   speaking: ["Speaking", "#5CB8FF"],
@@ -166,10 +167,12 @@ function lucy(app) {
     return "standby";
   }
 
+  const looks = (now, her) => LOOKS[now]?.map((one) => (her && one === CALM ? PRIVATE : one));
+
   function avatarSync() {
     app.glance();
     avatarShow(avatarWanted(), false);
-    const now = doing(), [word, colour] = ((chat || reading) && LOOKS[now]) || [""], sign = word && now === "loading" ? "Initializing voice" : word;
+    const now = doing(), held = chat || reading, [word, colour] = (held && looks(now, held.her)) || [""], sign = word && now === "loading" ? "Initializing voice" : word;
     const name = named(chat || reading || (avatar.inChat ? { her: true } : { id: onScreen, server: onServer })), told = [sign, !!chat, name].join("|");
     if (told !== avatar.told && avatarSend({ type: "voicing", text: sign, state: now, colour, talk: !!chat, name, icons: name === "Private chat" ? [] : app.icons })) avatar.told = told;
     if ((chat || reading) && doing() !== drawn) redraw();
@@ -468,7 +471,7 @@ function lucy(app) {
   }
 
   function herSync() {
-    const [text, colour] = LOOKS[doing()] || LOOKS.talk;
+    const [text, colour] = looks(doing(), true) || looks("talk", true);
     avatarSend({ type: "chat_voice", talk: !!(chat && chat.her), text, colour, there: voiceThere });
   }
 
@@ -634,6 +637,13 @@ function lucy(app) {
       greets = false;
       if (late > 0) late--;
       else unsaid = Math.max(0, unsaid - 1);
+      avatarSync();
+      return;
+    }
+    if (message.broke) {
+      passOver();
+      unsaid = late = 0;
+      state = sound = "listening";
       avatarSync();
       return;
     }

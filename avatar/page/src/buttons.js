@@ -15,7 +15,7 @@ const ICONS = { // Lucide (ISC), (c) Lucide Contributors; in part Feather (MIT),
   hide: ["M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49", "M14.084 14.158a3 3 0 0 1-4.242-4.242", "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143", "m2 2 20 20"],
 };
 const NAMES = { talk: "Talk", private: "Private talk", chat: "Open private chat log", voice: "Voice language", volume: "Voice volume", speed: "Voice speed", front: "Face front", fps: "Frames per second", quality: "Quality", size: "Size", hide: "Hide" };
-const DEFAULTS = { volume: "Medium", speed: "1.0", fps: "60", quality: "Medium", size: "Medium" };
+const DEFAULTS = { volume: "Medium", speed: "1.0", fps: "Auto", quality: "Medium", size: "Medium" };
 const ABOUT = { voice: "Qwen3-TTS 1.7B (bf16)" }; // as in VOICES, apps/common/speak.py
 const NOTES = { talk: "Speak to your session\ninstead of typing", private: "Chat with Lucy alone,\nnot with the session", fps: "Never goes above your\nscreen's refresh rate" };
 const CHOICES = { // [value, word, what it is]; columns
@@ -142,8 +142,11 @@ export class Buttons {
     if (one && this.open && one !== this.open) this.unfold(null);
     for (const e of this.all.querySelectorAll(".one")) e.classList.toggle("lit", e === one || e === this.open);
     for (const e of this.all.querySelectorAll(".grid span")) e.classList.toggle("under", e === choice);
-    return !!under;
+    return !!under || this.beside(x, y);
   }
+
+  // Whether it is in a column, the gaps between the buttons too: a click there would go to what is behind.
+  beside(x, y) { return this.shown && this.sides.some((side) => { const r = side.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }); }
 
   show(on) { if (on === this.shown) return; this.shown = on; this.all.classList.toggle("on", on); if (on) { this.unfold(null); this.still = false; this.place(...this.last); this.send("settings", null); } }
 
@@ -159,7 +162,7 @@ export class Buttons {
   press(x, y) {
     if (!this.shown) return false;
     const at = document.elementFromPoint(x, y), one = at?.closest("#buttons .one"), choice = at?.closest("#buttons .grid span");
-    if (!one) { this.unfold(null); return false; }
+    if (!one) { this.unfold(null); return this.beside(x, y); }
     const name = one.dataset.name;
     if (choice) this.send(choice.closest(".grid").dataset.name, JSON.parse(choice.dataset.value)); else if (at.closest(".more")) return true; else if (CHOICES[name] || SLIDERS[name]) this.unfold(this.open === one ? null : one); else this.send(name, null);
     return true;

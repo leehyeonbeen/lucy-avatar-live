@@ -158,6 +158,10 @@ build_avatar() {
         work "Build $APP" swiftc -O "$HERE/avatar/Overlay.swift" "$HERE"/app/*.swift -o "$BUILD/avatar-overlay.new"
         mv "$BUILD/avatar-overlay.new" "$BUILD/avatar-overlay"
     fi
+    if [ ! -x "$BUILD/ears" ] || [ "$HERE/avatar/Ears.swift" -nt "$BUILD/ears" ]; then
+        work "Build the microphone for Talk" swiftc -O "$HERE/avatar/Ears.swift" -o "$BUILD/ears.new"
+        mv "$BUILD/ears.new" "$BUILD/ears"
+    fi
     make_app
 }
 

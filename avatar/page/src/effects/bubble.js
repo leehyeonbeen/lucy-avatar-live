@@ -14,7 +14,7 @@ export class Bubble {
   }
 
   draw(time) {
-    const g = this.canvas.getContext("2d"), c = this.face > 0.5 ? PALETTES.dream : PALETTES.lens, k = this.face;
+    const g = this.canvas.getContext("2d"), c = this.face > 0.5 ? PALETTES.dream : this.alone ? PALETTES.private : PALETTES.lens, k = this.face;
     const glass = (shape) => { g.globalAlpha = 0.84; g.fillStyle = c.deep; g.beginPath(); shape(); g.fill(); g.globalAlpha = 1; g.strokeStyle = c.main; g.lineWidth = 6; g.shadowColor = c.main; g.shadowBlur = 16; g.stroke(); g.shadowBlur = 0; };
     g.clearRect(0, 0, 330, 256);
     for (const [x, y, r] of [[56, 236, 10], [88, 202, 17]]) glass(() => g.arc(x, y, r, 0, 7));
