@@ -902,7 +902,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         switch body["type"] as? String {
         case "solid": solid = body["on"] as? Bool ?? true
         case "slider": web.slider = body["on"] as? Bool ?? false
-        case "button": web.button = body["on"] as? Bool ?? false
+        case "on_button": web.button = body["on"] as? Bool ?? false
         case "button": if let name = body["name"] as? String { set(name, body["value"]) }
         case "menu": actions = (body["groups"] as? [[Any]] ?? []).compactMap { group in // [title, [[label, name], ...]]
             guard group.count == 2, let title = group[0] as? String, let items = group[1] as? [[String]] else { return nil }

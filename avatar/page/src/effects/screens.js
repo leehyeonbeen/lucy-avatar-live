@@ -592,7 +592,7 @@ export class Screens {
   // alone: she is in the private chat
   get colours() { return PALETTES[this.alone && !/^(alarm|call)$/.test(this.scheme) ? "private" : this.scheme]; }
   // Of her buttons and the name of the session.
-  get around() { return PALETTES[this.alone ? "private" : this.level > 0.05 ? this.scheme : "work"]; }
+  get around() { return PALETTES[this.alone ? "private" : this.level > 0.05 && this.scheme !== "call" ? this.scheme : "work"]; }
 
   // Torn along the line of the wire.
   strike(p, camera) {

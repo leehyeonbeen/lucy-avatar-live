@@ -12,7 +12,7 @@ turns (on)            in Talk, whether she hears nothing from the end of a sente
 speed (value)         0.8 to 1.2
 models (mode)
 
-It writes status, begun, caption, hearing, said, lip, error and broke: the user began to speak, and she stopped.
+It writes status, begun, caption, hearing, said, lip, error, yields: whether the user may break in now, and broke: the user did, and she stopped.
 """
 import collections
 import contextlib
@@ -57,16 +57,27 @@ made = queue.Queue()  # (generation, text, samples, note, number); None ends a r
 talking = threading.Event()
 one_talk = threading.Lock()  # off and on again must not open two microphones
 PLAIN = float("-inf")
-state = {"status": "", "loading": False, "generation": 0, "player": None, "making": "", "hush": 0.0, "newest": 0, "asked": 0.0, "remark": False, "live": "", "wrong": "", "turns": False, "owed": 0.0, "turn": False, "passed": 0, "answer": 0, "playing": (False, 0), "next": 0, "due": 0, "done": 0, "heard": 0, "ears": PLAIN, "saying": "", "broke": ""}  # making: the status while sound is made, or ""; answer: number of the newest text that is no note; playing: (note, number); next: of the note that is made; due: of the reply that comes or came last; done: of the last text that is over; hush: until when the room rings with her voice; heard: grows with each sentence and with drop; ears: seconds of her voice they have heard, PLAIN for a microphone that hears her too; saying: her text; broke: the one the user broke into
+state = {"status": "", "loading": False, "generation": 0, "player": None, "making": "", "hush": 0.0, "newest": 0, "asked": 0.0, "remark": False, "live": "", "wrong": "", "turns": False, "owed": 0.0, "turn": False, "passed": 0, "answer": 0, "playing": (False, 0), "next": 0, "due": 0, "done": 0, "heard": 0, "ears": PLAIN, "saying": "", "broke": "", "yields": False}  # making: the status while sound is made, or ""; answer: number of the newest text that is no note; playing: (note, number); next: of the note that is made; due: of the reply that comes or came last; done: of the last text that is over; hush: until when the room rings with her voice; heard: grows with each sentence and with drop; ears: seconds of her voice they have heard, PLAIN for a microphone that hears her too; saying: her text; broke: the one the user broke into
 LATE = 1.5  # seconds
 HUSH = 0.4  # seconds
 OWED = 130  # seconds, longer than an answer may take
 
 
+def invites():
+    """Whether the user may break in on what she says, which may not be heard yet."""
+    return state["ears"] >= SETTLES and isinstance(state["player"], SyncedPlayer) and state["playing"][0] != "remark"
+
+
 def yields():
-    """Whether she is speaking and the user may break in."""
-    player = state["player"]
-    return state["ears"] >= SETTLES and isinstance(player, SyncedPlayer) and player.began and state["playing"][0] != "remark"
+    player = state["player"]  # it may be gone a moment later
+    return invites() and getattr(player, "began", False)
+
+
+def tell_yields():
+    now = invites()
+    if now != state["yields"]:
+        state["yields"] = now
+        write({"yields": now})
 
 
 def muted():
@@ -556,6 +567,7 @@ def play():
                 state["playing"], state["saying"] = (note, number), text
                 player, opened = opened or SyncedPlayer(), None
                 state["player"] = player
+            tell_yields()  # first, or the sign would change twice
             status("remark" if note == "remark" else "speaking")
             try:
                 if isinstance(player, SyncedPlayer):
@@ -631,6 +643,7 @@ def listen(frames, vad, is_open):
     before = collections.deque(maxlen=KEEP_FRAMES)
     turn, memory, loud, quiet, live, number, spoken = None, None, 0, 0, None, 0, 0
     over = False  # she is still speaking, and this may be no more than a cough
+    due = False  # what was said so far is to be shown
     while talking.is_set() and is_open():
         try:
             frame = frames.get(timeout=0.1)
@@ -657,7 +670,7 @@ def listen(frames, vad, is_open):
                 over = yields()
                 state["live"], state["turn"], state["broke"], quiet = "", True, "", 0
                 state["heard"] += 1
-                number, spoken = state["heard"], loud
+                number, spoken, due = state["heard"], loud, False
             continue
         turn.append(frame)
         quiet = 0 if chance > 0.35 else quiet + 1
@@ -666,6 +679,8 @@ def listen(frames, vad, is_open):
             over, state["broke"] = False, state["saying"]
             hush()
             write({"broke": True})
+            status("hearing")
+            due = True
         elif over and quiet >= COUGH_FRAMES:
             turn, loud, over, state["turn"] = None, 0, False, False
             before.clear()
@@ -682,7 +697,9 @@ def listen(frames, vad, is_open):
             if live:
                 live.join()  # a late partial text must not follow the whole one
             return np.concatenate(turn[:len(turn) - max(0, quiet - TAIL_FRAMES)])
-        if len(turn) % LIVE_FRAMES == 0 and quiet < LIVE_FRAMES and not (live and live.is_alive()):
+        due = due or len(turn) % LIVE_FRAMES == 0
+        if due and not over and spoken >= SURE_FRAMES and quiet < LIVE_FRAMES and not (live and live.is_alive()):
+            due = False
             live = threading.Thread(target=write_live, args=(np.concatenate(turn), number), daemon=True)
             live.start()
     return None
@@ -823,6 +840,7 @@ def ears(frames):
         player = state["player"]
         if isinstance(player, SyncedPlayer) and player.began and player.silent is None:
             state["ears"] += FRAME / RATE
+        tell_yields()
         if not muted():
             frames.put(frame)
 
@@ -872,6 +890,8 @@ def talk():
     while talking.is_set():
         with ears(frames) as is_open:
             take_turns(frames, vad, is_open)
+        state["ears"] = PLAIN
+        tell_yields()
     state["turn"] = False
     if state["player"] is None:
         status(state["making"] or "ready")

@@ -1,4 +1,4 @@
-// Over her head: what she is saying, and else what her voice does, over that what the user has said so far, and the name of the session. A click stops what she says or is about to say.
+// Over her head: what she is saying, over that what her voice does, then what the user has said so far, and the name of the session. A click stops what she says or is about to say.
 import * as THREE from "three";
 import { gain, position } from "../shared.js";
 import { PALETTES } from "./palettes.js";
@@ -8,6 +8,7 @@ const FONT = `Menlo, "Apple SD Gothic Neo", monospace`;
 const SOFT = 0.35; // seconds from one colour to the next
 const STYLE = `${["state", "main", "soft", "deep", "hot"].map((name) => `@property --${name} { syntax: "<color>"; inherits: true; initial-value: #12a594; }`).join(" ")}
 #caption, #voicing, #session, #hears, #buttons { --fades: --state ${SOFT}s, --main ${SOFT}s, --soft ${SOFT}s, --deep ${SOFT}s, --hot ${SOFT}s; }
+#voicing, #hears { --fades: --state 0.12s; } /* as fast as the words: a new one in the old colour looks wrong */
 #caption { position: fixed; left: 0; top: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; min-height: 2.5em;
   border: 1.5px solid ${MAIN}; border-radius: 0.9em; color: ${HOT}; font: 700 15px/1.3 ${FONT}; word-spacing: -0.2em; text-align: center; text-shadow: 0 0 0.5em ${tinted(MAIN, 70)};
   background: repeating-linear-gradient(${tinted(MAIN, 11)} 0 1px, transparent 1px 3px), linear-gradient(${tinted(MAIN, 26)}, ${tinted(MAIN, 6)}), ${tinted(DEEP, 82)}; box-shadow: 0 0 0.9em ${tinted(MAIN, 55)}, inset 0 0 1em ${tinted(MAIN, 25)};
@@ -18,14 +19,14 @@ const STYLE = `${["state", "main", "soft", "deep", "hot"].map((name) => `@proper
 #caption .japanese { font-family: Menlo, "Hiragino Sans", monospace; }
 #caption::after { content: ""; position: absolute; left: 50%; top: calc(100% + 1px); width: 1.1em; height: 0.6em; margin-left: -0.55em; background: linear-gradient(${tinted(MAIN, 95)}, ${tinted(MAIN, 25)}); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 #caption.under::before { content: ""; position: absolute; right: -0.6em; top: -0.6em; width: 1.5em; height: 1.5em; box-sizing: border-box; border: 1.5px solid ${HOT}; border-radius: 50%; background: linear-gradient(#fff 0 0) center / 0.5em 0.5em no-repeat #e5484d; }
-#voicing { position: fixed; left: 0; top: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 6px 12px; border: 1.5px solid var(--state); border-radius: 14px; background: color-mix(in srgb, color-mix(in srgb, var(--state) 38%, #05080c) 66%, transparent); box-shadow: 0 0 9px color-mix(in srgb, var(--state) 55%, transparent); color: #fff;
-  font: 700 11px/14px ${FONT}; white-space: nowrap; pointer-events: none; opacity: 0; transition: var(--fades), opacity 0.22s; }
+#voicing { position: fixed; left: 0; top: 0; box-sizing: border-box; overflow: hidden; display: flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1.5px solid var(--state); border-radius: 14px; background: color-mix(in srgb, color-mix(in srgb, var(--state) 38%, #05080c) 66%, transparent); box-shadow: 0 0 9px color-mix(in srgb, var(--state) 55%, transparent); color: #fff;
+  font: 700 12px/14px ${FONT}; word-spacing: -0.2em; white-space: nowrap; pointer-events: none; opacity: 0; transition: var(--fades), opacity 0.22s; }
 #voicing.on { opacity: 1; } #voicing.under { border-color: #fff; box-shadow: 0 0 10px var(--state); }
-#voicing div { position: relative; display: flex; align-items: center; justify-content: space-between; width: 14px; height: 14px; }
+#voicing em { font-style: normal; } #voicing div { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; width: 14px; height: 14px; }
 #voicing i { width: 2px; height: 12px; border-radius: 1px; background: color-mix(in srgb, var(--state) 70%, #fff); }
 #voicing b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 7px; visibility: hidden; } #voicing b::before { content: ""; width: 9px; height: 9px; border-radius: 2px; background: #fff; }
-#session { position: fixed; left: 0; top: 0; box-sizing: border-box; max-width: min(230px, 100vw - 8px); padding: 3px 10px; border: 1.5px solid ${MAIN}; border-radius: 12.5px; background: color-mix(in srgb, color-mix(in srgb, ${MAIN} 30%, ${DEEP}) 85%, transparent); color: ${HOT}; font: 700 12px/16px ${FONT}; white-space: nowrap; display: flex; align-items: center; gap: 5px; pointer-events: none; transition: var(--fades); } #session:empty { display: none; }
-#hears { position: fixed; left: 0; top: 0; box-sizing: border-box; border: 1.5px solid var(--state); border-radius: 12px; background: color-mix(in srgb, color-mix(in srgb, var(--state) 22%, #05080c) 86%, transparent); color: #fff; font: 700 13px/18px ${FONT}; word-spacing: -0.2em; pointer-events: none; opacity: 0; scale: 0.9; transform-origin: 50% 100%; transition: var(--fades), opacity 0.22s ease-in, scale 0.22s ease-in; }
+#session { position: fixed; left: 0; top: 0; box-sizing: border-box; max-width: min(230px, 100vw - 8px); padding: 3px 10px; border: 1.5px solid ${MAIN}; border-radius: 12.5px; background: color-mix(in srgb, color-mix(in srgb, ${MAIN} 30%, ${DEEP}) 85%, transparent); color: ${HOT}; font: 700 12px/16px ${FONT}; word-spacing: -0.2em; white-space: nowrap; display: flex; align-items: center; gap: 5px; pointer-events: none; transition: var(--fades); } #session:empty { display: none; }
+#hears { position: fixed; left: 0; top: 0; box-sizing: border-box; border: 1.5px solid var(--state); border-radius: 12px; background: color-mix(in srgb, color-mix(in srgb, var(--state) 22%, #05080c) 86%, transparent); color: #fff; font: 700 13px/18px ${FONT}; word-spacing: -0.2em; pointer-events: none; opacity: 0; scale: 0.9; transform-origin: 50% 100%; transition: opacity 0.22s ease-in, scale 0.22s ease-in; }
 #hears.on { opacity: 1; scale: 1; transition: var(--fades), opacity 0.22s ease-out, scale 0.28s cubic-bezier(0.2, 0.9, 0.3, 1), width 0.28s cubic-bezier(0.2, 0.9, 0.3, 1), height 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
 #hears div { position: absolute; inset: 4px 10px; overflow: hidden; } #hears p { position: absolute; left: 0; bottom: 0; margin: 0; width: max-content; max-width: min(284px, 100vw - 31px); word-break: keep-all; overflow-wrap: anywhere; }
 #hears i { font-style: normal; animation: comes 0.25s ease-out both; }
@@ -67,7 +68,7 @@ export class Caption {
     this.body = body; this.text = ""; this.since = 0; this.list = []; this.voiced = 0; this.stays = LINGERS;
     document.head.append(Object.assign(document.createElement("style"), { textContent: STYLE }));
     this.box = Object.assign(document.createElement("div"), { id: "caption" }); document.body.append(this.box); this.words = document.createElement("span");
-    this.put = null;
+    this.put = null; this.rise = 0; // how far the sign is over its place, for what she says
     this.doing = ""; this.sign = Object.assign(document.createElement("div"), { id: "voicing", innerHTML: "<div><i></i><i></i><i></i><i></i></div><span></span><b>Stop</b>" }); document.body.append(this.sign);
     this.heard = Object.assign(document.createElement("div"), { id: "hears", innerHTML: "<div><p></p></div>" }); document.body.append(this.heard); this.room = 0; this.hearing = -1; // room: what it takes over the sign
     this.title = Object.assign(document.createElement("div"), { id: "session" }); this.lift = 0; document.body.append(this.title);
@@ -99,14 +100,15 @@ export class Caption {
   voicing(text, name = "", state = "", colour = "", icons = []) { this.doing = text && state; this.named(name, icons); if (!["hearing", "transcribing"].includes(state)) this.hears(""); else if (!this.silent) this.text = ""; // the user speaks
     if (!text) return;
     const words = this.sign.querySelector("span"), was = this.sign.offsetWidth, there = this.sign.classList.contains("on"); for (const one of [this.sign, this.heard]) one.style.setProperty("--state", colour); if (words.textContent === text) return;
-    words.textContent = text; if (!there) return;
-    this.sign.animate([{ width: `${was}px` }, { width: `${this.sign.offsetWidth}px` }], { duration: 220, easing: "ease-out" }); words.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+    const old = words.textContent, more = Object.assign(document.createElement("em"), { textContent: text.startsWith(old) ? text.slice(old.length) : old.startsWith(text) ? "" : text }); // what was there already stays as it is
+    this.grows?.cancel(); words.replaceChildren(text.slice(0, text.length - more.textContent.length), more); if (!there) return;
+    this.grows = this.sign.animate([{ width: `${was}px` }, { width: `${this.sign.offsetWidth}px` }], { duration: 150, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" }); more.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 110, easing: "ease-out" });
   }
 
   // Returns whether what can be stopped is there.
   over(x, y) {
-    const e = this.text ? this.box : this.sign, r = e.getBoundingClientRect(), there = STOPS.includes(this.doing) && x > r.left - 4 && x < r.right + 4 && y > r.top - 4 && y < r.bottom + 4;
-    this.box.classList.toggle("under", there && e === this.box); this.sign.classList.toggle("under", there && e === this.sign); return there;
+    const inside = (e) => { const r = e.getBoundingClientRect(); return x > r.left - 4 && x < r.right + 4 && y > r.top - 4 && y < r.bottom + 4; }, there = STOPS.includes(this.doing) && [this.text && this.box, this.sign].find((e) => e && inside(e));
+    for (const e of [this.box, this.sign]) e.classList.toggle("under", e === there); return !!there;
   }
 
   // What was there fades while the box takes its new size.
@@ -138,11 +140,11 @@ export class Caption {
     if (this.text) {
       const fits = `${innerWidth} ${innerHeight} ${this.text}`; if (fits !== this.fits) { this.fits = fits; this.fit(); }
     }
-    const e = this.text ? this.box : this.doing ? this.sign : null, title = this.title.textContent;
-    this.box.classList.toggle("on", e === this.box); this.sign.classList.toggle("on", e === this.sign); if (!e && !title) { this.put = null; return; }
-    if (e === this.sign) { e.querySelectorAll("i").forEach((bar, n) => { bar.style.scale = `1 ${STILL.includes(this.doing) ? 0.3 : (0.6 + 0.4 * Math.sin(time * 7 - n * 1.3)).toFixed(2)}`; }); }
+    const title = this.title.textContent;
+    this.box.classList.toggle("on", !!this.text); this.sign.classList.toggle("on", !!this.doing); if (!this.text && !this.doing && !title) { this.put = null; return; }
+    if (this.doing) { this.sign.querySelectorAll("i").forEach((bar, n) => { bar.style.scale = `1 ${STILL.includes(this.doing) ? 0.3 : (0.6 + 0.4 * Math.sin(time * 7 - n * 1.3)).toFixed(2)}`; }); }
     const wide = innerWidth, high = innerHeight, head = position(this.body.bone("head")).add(new THREE.Vector3(0, HAIR, 0)), up = head.clone().setY(head.y + 1).project(camera), near = head.project(camera);
-    const w = e ? e.offsetWidth : 0, h = e ? e.offsetHeight : 0, long = title ? this.title.offsetWidth : 0, tall = title ? this.title.offsetHeight + 5 : 0, hears = this.heard.classList.contains("on"), half = Math.max(w, long, hears ? this.heard.offsetWidth : 0) / 2;
+    const w = Math.max(this.text ? this.box.offsetWidth : 0, this.doing ? this.sign.offsetWidth : 0), low = this.text ? this.box.offsetHeight + 5 : 0, h = low + (this.doing ? this.sign.offsetHeight + 5 : 0), long = title ? this.title.offsetWidth : 0, tall = title ? this.title.offsetHeight + 5 : 0, hears = this.heard.classList.contains("on"), half = Math.max(w, long, hears ? this.heard.offsetWidth : 0) / 2;
     if (hears) this.hearing = time; // the name comes down when the box has faded
     this.room += ((time - this.hearing < 0.15 ? this.heard.offsetHeight + 5 : 0) - this.room) * gain(dt, 14);
     let x = Math.max(4 + half, Math.min(wide - half - 4, ((near.x + 1) / 2) * wide)), y = ((1 - near.y) / 2) * high - (this.text ? SAID : ABOVE); // the middle of its lower edge
@@ -151,10 +153,11 @@ export class Caption {
       const [atX, atY, was] = this.put || [], k = was === wide ? gain(dt, 2.5) : 1; if (k < 1) { x = atX + (x - atX) * k; y = atY + (y - atY) * k; }
       this.put = [x, y, wide]; y -= bubble.high * ((up.y - near.y) / 2) * high;
     }
-    this.lift += ((h && h + 5) - this.lift) * gain(dt, 12);
-    y = Math.max(1 + tall + this.room + h, y);
+    this.rise += (low - this.rise) * gain(dt, 12); this.lift += (h - this.lift) * gain(dt, 12);
+    y = Math.max(1 + tall + this.room + Math.max(0, h - 5), y);
     const put = (one, low) => { one.style.translate = `calc(${x.toFixed(1)}px - 50%) calc(${low.toFixed(1)}px - 100%)`; }; // of its own size, which offsetWidth rounds; as a transform it would shrink with the box
-    if (e) put(e, y);
+    if (this.text) put(this.box, y);
+    if (this.doing) put(this.sign, y - this.rise);
     if (title) this.title.style.transform = `translate(${x.toFixed(1)}px, ${(y - this.lift - this.room - tall + 5).toFixed(1)}px) translateX(-50%)`;
     put(this.heard, y - this.lift);
   }

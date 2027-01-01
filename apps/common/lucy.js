@@ -31,6 +31,7 @@ const LOOKS = {
   writing: ["Writing line", "#D97706"],
   voicing: ["Making voice", "#D97706"],
   speaking: ["Speaking", "#5CB8FF"],
+  yields: ["Speaking · Talk to interrupt", "#5CB8FF"],
 };
 const BREAKS = [ // what she adds when she comes to the private chat
   ["Let's take a breather.", "머리 좀 식히자.", "ちょっと息抜きしましょ。"],
@@ -86,6 +87,7 @@ function lucy(app) {
   let sound = "ready"; // what the voice program told last
   // For all that is not told by it: what is heard goes first, or she works on while she speaks.
   const settle = (next) => { state = ["speaking", "remark", "hearing", "loading"].includes(sound) ? sound : next; };
+  let yields = false; // the user may break in on what she says
   let inBoxStill = false; // what was said waits there for the user, while she listens on
   let onScreen = null;
   let onServer;
@@ -167,7 +169,7 @@ function lucy(app) {
     return "standby";
   }
 
-  const looks = (now, her) => LOOKS[now]?.map((one) => (her && one === CALM ? PRIVATE : one));
+  const looks = (now, her) => LOOKS[now === "speaking" && chat && yields ? "yields" : now]?.map((one) => (her && one === CALM ? PRIVATE : one));
 
   function avatarSync() {
     app.glance();
@@ -581,6 +583,7 @@ function lucy(app) {
   function start() {
     state = sound = "loading";
     voice = true;
+    yields = false;
     toVoice({ type: "voice_start", script: START });
     tellVoice();
   }
@@ -637,6 +640,12 @@ function lucy(app) {
       greets = false;
       if (late > 0) late--;
       else unsaid = Math.max(0, unsaid - 1);
+      avatarSync();
+      return;
+    }
+    if (message.yields !== undefined) {
+      yields = message.yields;
+      if (chat) herSync();
       avatarSync();
       return;
     }

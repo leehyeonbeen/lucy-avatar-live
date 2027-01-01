@@ -358,7 +358,7 @@ function feel() {
   }
   if (!show_ && !closeUp && buttons.over(x * window.innerWidth, y * window.innerHeight, solid, clock(), screens.around)) solid = true;
   if (caption.over(x * window.innerWidth, y * window.innerHeight)) solid = true;
-  const button = !show_ && buttons.beside(x * window.innerWidth, y * window.innerHeight); if (button !== cursor.button) { cursor.button = button; post({ type: "button", on: button }); }
+  const button = !show_ && buttons.beside(x * window.innerWidth, y * window.innerHeight); if (button !== cursor.button) { cursor.button = button; post({ type: "on_button", on: button }); }
   if (buttons.grip !== cursor.grip) { cursor.grip = buttons.grip; post({ type: "slider", on: buttons.grip }); }
   if (solid !== cursor.solid) { cursor.solid = solid; post({ type: "solid", on: solid }); }
   cursor.at = null;
