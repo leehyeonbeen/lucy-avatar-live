@@ -12,8 +12,7 @@ export class Ink {
 
   // draw: the hand, or "hold"
   update(dt, time, pose, camera) {
-    const waits = pose[pose.draw]?.heart && this.body.hands[pose.draw].begun === undefined;
-    const tip = pose.draw && !waits && this.body.bone(pose.draw + "IndexDistal");
+    const tip = pose.draw && this.body.bone(pose.draw + "IndexDistal");
     if (tip) { const p = position(tip).add(new THREE.Vector3(0, 0.012, 0.012)), last = this.points[this.points.length - 1]; if (pose.ink && last) { p.y = this.points[0].y + (p.y - this.points[0].y) * 0.12; p.z = Math.max(p.z, this.points[0].z); } if (!last || last.distanceTo(p) > 0.004) this.points.push(p); }
     if (pose.ink) this.ink = pose.ink; else if (pose.draw) this.ink = null;
     this.points = this.points.slice(-COUNT); if (!this.points.length) this.level = 0;

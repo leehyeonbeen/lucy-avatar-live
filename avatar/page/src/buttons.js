@@ -23,8 +23,8 @@ const CHOICES = { // [value, word, what it is]; columns
   fps: [[[15, "15"], [30, "30"], [60, "60"], [90, "90"], [120, "120"], [-1, "Auto (30–120)"]], 6],
   quality: [[["low", "Low"], ["medium", "Medium"], ["best", "Best"]], 3],
 };
-const BELOW = { voice: [["adaptive", "Adaptive's English", [["english", "English"], ["english-ja", "JP tone"]]], ["translate", "Translate", [[false, "Off"], [true, "On"]]]] }; // under the choices: name, title, [value, word]
-const SLIDERS = { volume: [0.5, 1, 1.6], speed: [0.8, 1, 1.2], size: [0.65, 1, 1.9] }; // at the ticks; settings() brings the sizes that fit the screen
+const BELOW = { voice: [["adaptive", "Adaptive's English", [["english", "English"], ["english-ja", "JP tone"]]], ["translate", "Translate", [[false, "Off"], [true, "On"]], "To the language of\nyour last request"]] }; // under the choices: name, title, [value, word], note
+const SLIDERS = { volume: [0.3, 1, 1.7], speed: [0.8, 1, 1.2], size: [0.65, 1, 1.9] }; // at the ticks; settings() brings the sizes that fit the screen
 const TICKS = ["Small", "Medium", "Large"], NUMBERS = { speed: ["0.8", "1.0", "1.2"] }, MARKS = [0, 0.25, 0.5, 0.75, 1], CATCH = 0.07; // of the slider's length: so near a tick, it is taken
 const SIDES = [["talk", "private", "chat", "voice", "volume", "speed"], ["fps", "quality", "size", "front", "hide"]];
 const STAYS = 0.08; // seconds away before they go: or they would blink at the gaps of her hair
@@ -33,10 +33,10 @@ const HIGH = 246, WIDE = 114; // points: a column; at least this far from her mi
 const STYLE = `#buttons { position: fixed; inset: 0; opacity: 0; transition: var(--fades), opacity 0.2s ease-out; pointer-events: none; font: 700 13px/16px Menlo, monospace; text-shadow: 0 0 3px var(--deep), 0 0 2px var(--deep); }
 #buttons.on { opacity: 1; }
 #buttons .side { position: absolute; display: flex; flex-direction: column; gap: 6px; width: 36px; height: ${HIGH}px; }
-#buttons .one { transition: --state 0.35s; position: relative; width: 36px; height: 36px; box-sizing: border-box; border: 1px solid var(--main); border-radius: 9px; background: color-mix(in srgb, var(--deep) 60%, transparent); color: var(--soft); }
+#buttons .one { transition: --state 0.35s; position: relative; width: 36px; height: 36px; box-sizing: border-box; border: 1px solid var(--main); border-radius: 9px; background: color-mix(in srgb, var(--deep) 82%, transparent); color: var(--soft); }
 #buttons .one.lit { z-index: 1; border-color: var(--hot); color: var(--hot); box-shadow: 0 0 10px var(--main); }
 #buttons svg { position: absolute; inset: 7px; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#buttons .more { position: absolute; top: 50%; transform: translateY(-50%); display: none; box-sizing: border-box; width: max-content; padding: 6px; border: 1px solid var(--main); border-radius: 9px; background: color-mix(in srgb, var(--deep) 45%, transparent); color: var(--soft); white-space: nowrap; text-align: center; }
+#buttons .more { position: absolute; top: 50%; transform: translateY(-50%); display: none; box-sizing: border-box; width: max-content; padding: 6px; border: 1px solid var(--main); border-radius: 9px; background: color-mix(in srgb, var(--deep) 82%, transparent); color: var(--soft); white-space: nowrap; text-align: center; }
 #buttons .one[data-name=voice] .more { font-size: 12px; }
 #buttons .one.on { border-color: #fff; background: var(--state); color: #fff; } #buttons .one.reads { border-color: var(--state); color: var(--state); }
 #buttons .side:first-child .more { left: 40px; } #buttons .side:last-child .more { right: 40px; }
@@ -48,6 +48,7 @@ const STYLE = `#buttons { position: fixed; inset: 0; opacity: 0; transition: var
 #buttons .grid small { display: block; font-size: 11px; line-height: 13px; }
 #buttons .grid span.now { background: color-mix(in srgb, var(--main) 70%, transparent); color: var(--deep); text-shadow: none; } #buttons .grid span.under { outline: 1px solid var(--hot); }
 #buttons .default, #buttons .more .note { margin-top: 5px; font-size: 11px; line-height: 14px; white-space: pre; } #buttons .more .note:not(:empty) { display: block; color: var(--hot); }
+#buttons .one:not(.open) .more .below { display: none; }
 #buttons .slide { position: relative; grid-template-columns: repeat(3, 54px); padding-top: 28px; }
 #buttons .rail { position: absolute; left: 27px; right: 27px; top: 15px; height: 4px; border-radius: 2px; background: linear-gradient(var(--main) 0 0) 0 / calc(var(--at) * 100%) 100% no-repeat, color-mix(in srgb, var(--main) 30%, transparent); }
 #buttons .rail i { position: absolute; top: -3px; width: 2px; height: 10px; margin-left: -1px; border-radius: 1px; background: var(--soft); }
@@ -72,7 +73,7 @@ export class Buttons {
         if (NOTES[name] || name === "hide") part("div", more, "note").textContent = NOTES[name] || ""; // for hide settings() brings it: how to show her again
         if (ABOUT[name]) part("div", more, "default").textContent = ABOUT[name];
         if (CHOICES[name]) this.grid(more, name, ...CHOICES[name]);
-        for (const [below, title, list] of BELOW[name] || []) { part("div", more, "default").textContent = title; this.grid(more, below, list, 2); }
+        for (const [below, title, list, note] of BELOW[name] || []) { part("div", more, "default").textContent = title; this.grid(more, below, list, 2); if (note) part("div", more, "note below").textContent = note; }
         if (SLIDERS[name]) this.slider(more, NUMBERS[name] || TICKS);
         if (DEFAULTS[name]) part("div", more, "default").textContent = `Default: ${DEFAULTS[name]}`;
       }
@@ -135,6 +136,7 @@ export class Buttons {
   over(x, y, her, now, colours) {
     const at = this.shown ? document.elementFromPoint(x, y) : null, under = at?.closest("#buttons .one") || this.held;
     const [a, b] = this.sides.map((side) => side.getBoundingClientRect()), [, floor, ground, tall] = this.last, near = x > a.left - EDGE && x < b.right + EDGE && y > Math.min(a.top - EDGE, floor - tall) && y < Math.max(a.bottom + EDGE, ground);
+    this.near = near;
     if (her || under || near) { this.left = null; this.show(true); } else { this.left ??= now; if (now - this.left > STAYS) this.show(false); }
     this.grip = !!at?.closest("#buttons .slide"); if (!this.shown) return false;
     if (colours !== this.scheme) { this.scheme = colours; for (const name of ["main", "soft", "deep", "hot"]) this.all.style.setProperty("--" + name, colours[name]); }
@@ -150,12 +152,12 @@ export class Buttons {
 
   show(on) { if (on === this.shown) return; this.shown = on; this.all.classList.toggle("on", on); if (on) { this.unfold(null); this.still = false; this.place(...this.last); this.send("settings", null); } }
 
-  unfold(one) { this.open?.classList.remove("open"); this.open = one; one?.classList.add("open"); if (one) this.fit(one.querySelector(".more")); }
+  unfold(one) { if (this.open) { this.open.classList.remove("open"); this.open.querySelector(".more").style.marginTop = ""; } this.open = one; one?.classList.add("open"); if (one) this.fit(one.querySelector(".more")); }
 
-  // What opens is moved until all of it is in the window.
+  // What opens is moved until all of it is in the window, and none of it under the last button of its column.
   fit(more) {
-    more.style.marginTop = ""; const { top, bottom } = more.getBoundingClientRect();
-    more.style.marginTop = `${Math.max(4 - top, Math.min(0, window.innerHeight - 4 - bottom))}px`;
+    more.style.marginTop = ""; const { top, bottom } = more.getBoundingClientRect(), floor = Math.min(window.innerHeight - 4, more.closest(".side").getBoundingClientRect().bottom);
+    more.style.marginTop = `${Math.max(4 - top, Math.min(0, floor - bottom))}px`;
   }
 
   // Returns whether a button was pressed.

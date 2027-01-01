@@ -105,7 +105,7 @@ function talkBox(app) {
   }
 
   function keep(at, text, press) {
-    if (!app.open()) {
+    if (!app.open() || !app.talks(at)) {
       typed = text;
       return;
     }

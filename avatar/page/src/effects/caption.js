@@ -68,14 +68,15 @@ export class Caption {
     this.body = body; this.text = ""; this.since = 0; this.list = []; this.voiced = 0; this.stays = LINGERS;
     document.head.append(Object.assign(document.createElement("style"), { textContent: STYLE }));
     this.box = Object.assign(document.createElement("div"), { id: "caption" }); document.body.append(this.box); this.words = document.createElement("span");
-    this.put = null; this.rise = 0; // how far the sign is over its place, for what she says
+    this.put = this.was = null; this.rise = 0; // rise: how far the sign is over its place, for what she says; was: where that place was
     this.doing = ""; this.sign = Object.assign(document.createElement("div"), { id: "voicing", innerHTML: "<div><i></i><i></i><i></i><i></i></div><span></span><b>Stop</b>" }); document.body.append(this.sign);
     this.heard = Object.assign(document.createElement("div"), { id: "hears", innerHTML: "<div><p></p></div>" }); document.body.append(this.heard); this.room = 0; this.hearing = -1; // room: what it takes over the sign
     this.title = Object.assign(document.createElement("div"), { id: "session" }); this.lift = 0; document.body.append(this.title);
   }
 
   // silent: timed as if she spoke; her voice tells each part when it comes
-  say(text, time, silent = false) { this.list = silent ? parts(text) : [text.trim()]; this.voiced = 0; this.since = time; this.silent = silent; this.stays = Math.max(2, letters(text) * PACE + LINGERS); this.show(0); }
+  // alarm: it tells of something wrong
+  say(text, time, silent = false, alarm = false) { this.alarm = alarm; this.list = silent ? parts(text) : [text.trim()]; this.voiced = 0; this.since = time; this.silent = silent; this.stays = Math.max(2, letters(text) * PACE + LINGERS); this.show(0); }
 
   named(name, icons) {
     const now = JSON.stringify([name, icons]); if (now === this.titled) return;
@@ -131,17 +132,18 @@ export class Caption {
 
   // colours: of what she works with; none: those of talk, or of the private chat if she is in it (alone); around: those of the name
   update(dt, time, speaking, level, camera, bubble, colours, around) {
-    const c = colours || (this.alone ? PALETTES.private : PALETTES.talk); if (c !== this.colours) { this.colours = c; paint(this.box, c); }
+    const c = this.alarm ? PALETTES.alarm : colours || (this.alone ? PALETTES.private : PALETTES.talk); if (c !== this.colours) { this.colours = c; paint(this.box, c); }
     if (around !== this.around) { this.around = around; paint(this.title, around); }
     if (this.silent || level > 0.05) this.voiced += dt;
     let n = 0; for (let said = 0; n < this.list.length - 1 && this.voiced > (said += letters(this.list[n])) * PACE; n++);
     if (n !== this.at && this.list.length) this.show(n);
     if (!speaking && time - this.since > this.stays) this.text = "";
+    if (!this.text) this.alarm = false;
     if (this.text) {
       const fits = `${innerWidth} ${innerHeight} ${this.text}`; if (fits !== this.fits) { this.fits = fits; this.fit(); }
     }
     const title = this.title.textContent;
-    this.box.classList.toggle("on", !!this.text); this.sign.classList.toggle("on", !!this.doing); if (!this.text && !this.doing && !title) { this.put = null; return; }
+    this.box.classList.toggle("on", !!this.text); this.sign.classList.toggle("on", !!this.doing); if (!this.text && !this.doing && !title) { this.put = this.was = null; this.rise = this.lift = this.room = 0; return; }
     if (this.doing) { this.sign.querySelectorAll("i").forEach((bar, n) => { bar.style.scale = `1 ${STILL.includes(this.doing) ? 0.3 : (0.6 + 0.4 * Math.sin(time * 7 - n * 1.3)).toFixed(2)}`; }); }
     const wide = innerWidth, high = innerHeight, head = position(this.body.bone("head")).add(new THREE.Vector3(0, HAIR, 0)), up = head.clone().setY(head.y + 1).project(camera), near = head.project(camera);
     const w = Math.max(this.text ? this.box.offsetWidth : 0, this.doing ? this.sign.offsetWidth : 0), low = this.text ? this.box.offsetHeight + 5 : 0, h = low + (this.doing ? this.sign.offsetHeight + 5 : 0), long = title ? this.title.offsetWidth : 0, tall = title ? this.title.offsetHeight + 5 : 0, hears = this.heard.classList.contains("on"), half = Math.max(w, long, hears ? this.heard.offsetWidth : 0) / 2;
@@ -149,12 +151,13 @@ export class Caption {
     this.room += ((time - this.hearing < 0.15 ? this.heard.offsetHeight + 5 : 0) - this.room) * gain(dt, 14);
     let x = Math.max(4 + half, Math.min(wide - half - 4, ((near.x + 1) / 2) * wide)), y = ((1 - near.y) / 2) * high - (this.text ? SAID : ABOVE); // the middle of its lower edge
     if (this.text) this.put = null;
-    else { // slow to follow her head, and over what she thinks
-      const [atX, atY, was] = this.put || [], k = was === wide ? gain(dt, 2.5) : 1; if (k < 1) { x = atX + (x - atX) * k; y = atY + (y - atY) * k; }
+    else { // slow to follow her head, but at once when it rises under what she thinks
+      const [atX, atY, was] = this.put || [], k = was === wide ? gain(dt, 2.5) : 1; if (k < 1) { x = atX + (x - atX) * k; y = bubble.high ? Math.min(y, atY + (y - atY) * k) : atY + (y - atY) * k; }
       this.put = [x, y, wide]; y -= bubble.high * ((up.y - near.y) / 2) * high;
     }
-    this.rise += (low - this.rise) * gain(dt, 12); this.lift += (h - this.lift) * gain(dt, 12);
     y = Math.max(1 + tall + this.room + Math.max(0, h - 5), y);
+    if (!this.text !== this.bare) { this.bare = !this.text; if (this.was != null) { this.rise += y - this.was; this.lift += y - this.was; } } // what she says comes or goes: the rest stays where it is and glides from there
+    this.was = y; this.rise += (low - this.rise) * gain(dt, 12); this.lift += (h - this.lift) * gain(dt, 12);
     const put = (one, low) => { one.style.translate = `calc(${x.toFixed(1)}px - 50%) calc(${low.toFixed(1)}px - 100%)`; }; // of its own size, which offsetWidth rounds; as a transform it would shrink with the box
     if (this.text) put(this.box, y);
     if (this.doing) put(this.sign, y - this.rise);

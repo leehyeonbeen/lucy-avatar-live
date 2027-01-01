@@ -31,16 +31,14 @@ import { Moon } from "./effects/moon.js";
 import { Pen } from "./effects/pen.js";
 import { Spinner } from "./effects/spinner.js";
 import { Lighter } from "./effects/lighter.js";
-import { Plans } from "./effects/plans.js";
 import { Screens } from "./effects/screens.js";
 import { Smoke } from "./effects/smoke.js";
-import { Swarm } from "./effects/swarm.js";
 import { Wire } from "./effects/wire.js";
-import { HAND, ALARMS, ASIDES, AWAY, BACK, CHECK, ENOUGH, FULL, FULL_FRONT, FULL_LOW, JACK_IN, MENU, PAUSE, REACTIONS, REST, RISE, STATES, TOUCH, WAITING, WORN, canFlip, flip } from "./motions.js";
+import { HAND, ALARMS, ASIDES, AWAY, atPosts, BACK, CHECK, ENOUGH, FULL, FULL_FRONT, FULL_LOW, JACK_IN, MENU, PAUSE, REACTIONS, REST, RISE, STATES, TOUCH, WAITING, WORN, canFlip, flip } from "./motions.js";
 import { facing, position, gain } from "./shared.js";
 
 const MARGIN = 0.035; // parts of her box above and below her
-const PAD = { top: 0.22, bottom: 0.03 }; // as in Overlay.swift
+const PAD = { top: 0.22, bottom: 0.03 }, TOP = PAD.top, SIGNS = 170; // as in Overlay.swift
 const CAMERA_HEIGHT = 1.2; // metres
 const HEAD_AT = 1.515; // metres
 const FACE_DOWN = 0.06; // radians
@@ -53,11 +51,11 @@ const BUSY = { speaking: 1 };
 const WHOLE = { alarm: 1, "jack in": 1 };
 const TENDER = { chest: 1, belly: 1, hips: 1 };
 // Work with a picture of its own, owed for so many seconds, as most of it is over in one. The web outlasts a great scene.
-const OWN = { web: 30, read: 8, edit: 8, agent: 8 };
+const OWN = { web: 30, agent: 8 };
 const LONG = 15, REST_TIME = 120; // seconds of a command until she is bored; until she may be again
 const HARD = 480, WORN_AGAIN = 1500; // the same for being worn out
 const AWAY_FOR = 300; // seconds
-const ASIDE = [70, 160]; // seconds
+const ASIDE = [25, 35]; // seconds
 
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
 // rate: pictures a second
@@ -75,7 +73,7 @@ const buttons = new Buttons((name, value) => post({ type: "button", name, value 
 let vrm = null, body = null, ghost = null, machine = null, paint = null, screens = null, eyes = null, cable = null, smoke = null, bubble = null, caption = null, hit = null, extras = [], tall = 1.72, last = 0, closeUp = false;
 let orbit = 0, orbitGoal = 0; // radians
 let state = "standby", wanted = "standby", since = 0, talk = 0, quietFor = 9;
-let kind = "", busy = 0, begun = 0, until = 0, nextAside = 60; // kind: what the tool does; busy: when it began
+let kind = "", busy = 0, begun = 0, until = 0, nextAside = 30, lastAside = ""; // kind: what the tool does; busy: when it began
 let lastBored = -99, wantedSince = 0, rests = false, span = 1;
 let asked = false;
 let bored = false, finish = null; // finish: what she still does after a wait
@@ -84,8 +82,9 @@ let reaction = null, clicks = [], plugged = false;
 const SOON = 300; // seconds
 let cableIn = -999;
 const UNPLUG = 4; // seconds
+let agentsOut = false, crewSent = false, crewSince = 0, crewMirror = false, crewStep = -1, crewNow = null; // agentsOut: subagents of her session are at work; crewSent: her copies are out for them
 let owed = -99, owedKind = "", shownUntil = 0, hurry = false; // owed: when work of OWN came; shownUntil: its motion has its time
-const cursor = { x: 0, y: 0, near: false, at: null, solid: null, button: false };
+const cursor = { x: 0, y: 0, near: false, at: null, solid: null, button: null, her: null }; // her: whether she is under the mouse, null if not known
 const lips = { level: 0, wide: 0, round: 0, at: -9, now: 0, w: 0, r: 0 };
 let skipped = 0;
 const clock = () => performance.now() / 1000 + skipped;
@@ -139,6 +138,10 @@ async function build(data) {
   return { vrm: copy, body: new Body(copy, character, model.scene.userData.stand, model.scene.userData.soles) };
 }
 
+// Her small copies, made one by one when she first sends them: each is a body of its own, 40 MB and 0.2 s.
+const CREW = 4, crew = [];
+let hire = () => {};
+
 async function load() {
   const data = decode(character.model);
   ({ vrm, body } = await build(data));
@@ -157,11 +160,13 @@ async function load() {
   bubble = new Bubble(scene, body);
   const wire = new Wire(scene, body), wire2 = new Wire(scene, body, true); screens.blades = [wire, wire2];
   ghost = new Ghost(scene, await build(data), vrm, screens);
-  extras = [hit = new Hit(scene), new Spinner(scene, body), new Lighter(scene, body), machine = new Machine(scene, body), new Keys(scene, body, screens), new Bar(scene, screens), new Plans(scene, screens), new Cube(scene, body, screens), new Globe(scene, body, screens), new Swarm(scene, body, screens), wire, wire2, new Moon(scene), new Ink(scene, body), new Snap(scene, body), new Gum(scene, body), new Braindance(scene, body), new Target(scene, body), new Toss(scene, body, screens), new Sweat(scene, body), new Watch(scene, body), new Duck(scene, body), new Pen(scene, body), new Bottle(scene, body), new Floor(scene, body, paint.shared), { update: (dt, time, pose) => ghost.update(dt, time, pose, { body }) }];
+  hire = async () => { hire = () => {}; while (crew.length < CREW) crew.push(new Ghost(scene, await build(decode(character.model)), vrm, screens, crew.length + 1)); };
+  extras = [hit = new Hit(scene), new Spinner(scene, body), new Lighter(scene, body), machine = new Machine(scene, body), new Keys(scene, body, screens), new Bar(scene, screens), new Cube(scene, body, screens), new Globe(scene, body, screens), wire, wire2, new Moon(scene), new Ink(scene, body), new Snap(scene, body), new Gum(scene, body), new Braindance(scene, body), new Target(scene, body), new Toss(scene, body, screens), new Sweat(scene, body), new Watch(scene, body), new Duck(scene, body), new Pen(scene, body), new Bottle(scene, body), new Floor(scene, body, paint.shared), { update: (dt, time, pose) => ghost.update(dt, time, pose, { body }) }, { update: (dt, time, pose) => { if (pose.ghosts) hire(); crew.forEach((one, n) => { if (pose.ghosts || one.group.visible) one.update(dt, time, { ...pose, ghost: pose.ghosts?.[n], deep: 0 }, { body }); }); } }];
   resize();
 }
 
 function aimCamera() {
+  PAD.top = Math.max(TOP, window.innerHeight * (1 + PAD.bottom) / Math.max(1, window.innerHeight - SIGNS) - 1 - PAD.bottom);
   const box = tall * (1 + 2 * MARGIN), distance = box / 2 / Math.tan(THREE.MathUtils.degToRad(9)), all = box * (1 + PAD.top + PAD.bottom);
   camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(all / 2 / distance));
   camera.position.set(Math.sin(orbit) * distance, CAMERA_HEIGHT, Math.cos(orbit) * distance);
@@ -202,13 +207,15 @@ function choose() {
     begin(next); tempo = 1; left = between(motion.keys[0].hold); bored = false; worn = false;
     return;
   }
-  const time = clock(), all = STATES[state], usable = all.filter((m) => m !== WORN && !character.motions?.skip?.includes(m.name) && !(m.later && time - since < 3));
+  // While her small copies are out there is no other copy, and she does not send them again.
+  const copied = (m) => agentsOut && m.keys.some((k) => k.ghost || k.ghosts) && !(m.for?.includes("agent") && !crewSent);
+  const time = clock(), all = STATES[state], usable = all.filter((m) => m !== WORN && !character.motions?.skip?.includes(m.name) && !(m.later && time - since < 3) && !copied(m));
   if (worn && state === "standby") { worn = false; return begin(WORN); }
   let list = usable, must = false;
   if (state === "coding") {
     const due = isOwed() ? owedKind : "", fits = usable.filter((m) => m.for?.includes(due || kind) && m.name !== motion?.name);
     must = !!due && fits.length > 0 && !bored; owed = bored ? owed : -99;
-    // The first motion of a tool shows what it does.
+    // The first motion of a web search, or of subagents, shows what it does.
     list = fits.length && (must || begun < busy) ? fits : usable.filter((m) => !m.for || m.for.includes(kind));
   }
   if (bored) { bored = false; finish = ending({ ...REST, ...motion.keys[motion.keys.length - 1] }); left = finish[0].hold; lastBored = time; return; }
@@ -217,24 +224,25 @@ function choose() {
   if (state === "standby") { const turn = list.filter((m) => !!m.quiet === !motion?.quiet); if (turn.length) list = turn; }
   begin(pick(list), waits, Math.random() < 0.5);
   if (must) shownUntil = begun + Math.min(span, STAY);
-  if (time > nextAside && time - since > 3 && !waits && !motion.whole && !reaction && (state === "thinking" || state === "coding")) {
-    const small = pick(ASIDES); nextAside = time + between(ASIDE); play("aside", Math.random() < 0.5 && canFlip(small) ? small.keys.map(flip) : small.keys);
+  if (time > nextAside && time - since > 3 && !waits && !must && !motion.whole && !reaction && (state === "thinking" || state === "coding")) {
+    const small = pick(ASIDES.filter((m) => m.name !== lastAside)); lastAside = small.name; nextAside = time + between(ASIDE); play("aside", Math.random() < 0.5 && canFlip(small) ? small.keys.map(flip) : small.keys);
   }
 }
 
 const isOwed = () => clock() - owed < OWN[owedKind];
-const dull = (time) => state === "coding" && wanted === "coding" && time - busy > LONG && time - lastBored > REST_TIME && !forced && !show_;
+// Not while her copies are out: the screens she sends behind her would hang in theirs.
+const dull = (time) => state === "coding" && wanted === "coding" && time - busy > LONG && time - lastBored > REST_TIME && !forced && !show_ && !agentsOut;
 
 function begin(next, waits = false, other = false) {
   const own = next.keys, keys = other && canFlip(next) ? own.map(flip) : own;
-  if (!waits) screens?.recast(!!show_);
-  until = 0; asked = false; motion = { ...next, keys: waits ? [...(bored ? [] : AWAY[Math.floor(Math.random() * AWAY.length)].map((k) => (other ? flip(k) : k))), ...(Math.random() < 0.65 && !forced ? [other ? CHECK : flip(CHECK)] : []), ...keys] : keys }; bored = waits; tempo = forced ? 1 : 0.92 + Math.random() * 0.2;
+  if (!waits) screens?.recast(!!show_, next);
+  until = 0; asked = false; motion = { ...next, keys: waits ? [...(bored ? [] : AWAY[Math.floor(Math.random() * AWAY.length)].map((k) => (other ? flip(k) : k))), ...(Math.random() < 0.65 && !forced ? CHECK.map((k) => (other ? k : flip(k))) : []), ...keys] : keys }; bored = waits; tempo = forced ? 1 : 0.92 + Math.random() * 0.2;
   span = motion.keys.reduce((sum, k) => sum + (Array.isArray(k.hold) ? (k.hold[0] + k.hold[1]) / 2 : k.hold), 0) / tempo; key = 0; left = between(motion.keys[0].hold) / tempo; begun = clock();
 }
 
 function enter() {
   finish = null;
-  if (WHOLE[reaction?.name] && (state === "speaking" || state === "listening")) reaction = null;
+  if ((WHOLE[reaction?.name] || reaction?.name === "aside") && (state === "speaking" || state === "listening")) reaction = null;
 }
 
 function ending(now) {
@@ -262,7 +270,7 @@ function statePose(dt, time) {
   }
   // Cut short, her copy would still be out.
   if (!motion || (until && time >= until)) choose();
-  if (reaction?.name === "jack in" || reaction?.name === "aside") { if (shownUntil > time) shownUntil += dt; return { ...REST, ...motion.keys[key], ...(key ? {} : { ghost: undefined }) }; }
+  if (reaction?.name === "jack in" || reaction?.name === "aside") { if (shownUntil > time) shownUntil += dt; begun += dt; return { ...REST, ...motion.keys[key], ...(key ? {} : { ghost: undefined }) }; }
   left -= dt;
   if (left <= 0) { key++; if (key < motion.keys.length) left = between(motion.keys[key].hold) / tempo; else choose(); }
   rests = state === "speaking" && quietFor > QUIET && !forced;
@@ -285,8 +293,19 @@ function reactionPose(pose, dt) {
   act.head = [act.head[0], act.head[1] - (step.away || 0) * side, act.head[2] + (step.away || 0) * side * 0.35];
   act.spine = [act.spine[0], act.spine[1] - (step.away || 0) * side * 0.35, act.spine[2] + (step.away || 0) * side * 0.12];
   if (step.near) act[side > 0 ? "left" : "right"] = step.near;
-  if (!BUSY[state] || WHOLE[reaction.name] || TENDER[reaction.name] || reaction.name === "enough") return { ...act, holo: act.holo ?? pose.holo, call: act.call ?? pose.call, view: pose.view, pick: pose.pick, front: pose.front, ghost: pose.ghost, deep: pose.deep, span: pose.span };
+  if (!BUSY[state] || WHOLE[reaction.name] || TENDER[reaction.name] || reaction.name === "enough") return { ...act, holo: act.holo ?? pose.holo, call: act.call ?? pose.call, view: pose.view, pick: pose.pick, front: pose.front, ghost: pose.ghost, ghosts: pose.ghosts, send: pose.send, deep: pose.deep, span: pose.span };
   return { ...pose, head: act.head, spine: act.spine, shrug: act.shrug, face: act.face, look: act.look, follow: act.follow, speed: act.speed, blush: act.blush };
+}
+
+// Her small copies stay at their posts until the last subagent is back, whatever she does meanwhile.
+function withCrew(pose, time) {
+  if (!agentsOut) return pose;
+  if (pose.ghosts) { crewSent = true; crewMirror = !!pose.mirror; crewStep = -1; return pose; }
+  if (!crewSent && time - crewSince < OWN.agent) return pose; // she sends them herself first
+  crewSent = true;
+  const step = Math.floor(time / 1.9);
+  if (step !== crewStep) { crewStep = step; crewNow = atPosts(step, crewMirror); }
+  return { ...pose, ghosts: crewNow, flipped: crewMirror };
 }
 
 function update(dt, time) {
@@ -303,7 +322,7 @@ function update(dt, time) {
     if (time - cableIn < SOON && !next.plug) plugged = true;
     else plugIn();
   }
-  const pose = reactionPose(next, dt);
+  const pose = withCrew(reactionPose(next, dt), time);
   if (pose.plug === "out") plugged = false; else if (pose.plug === "in" && reaction?.name === "jack in") plugged = true; else if (state === "standby" && time - since > UNPLUG && !next.plug && reaction?.name !== "jack in") plugged = false;
 
   const m = lips.now, open = Math.max(0, 1 - lips.w - lips.r);
@@ -356,9 +375,11 @@ function feel() {
     gl.readPixels(Math.round(x * gl.drawingBufferWidth) - 3, Math.round((1 - y) * gl.drawingBufferHeight) - 3, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 24) { solid = true; break; }
   }
-  if (!show_ && !closeUp && buttons.over(x * window.innerWidth, y * window.innerHeight, solid, clock(), screens.around)) solid = true;
-  if (caption.over(x * window.innerWidth, y * window.innerHeight)) solid = true;
-  const button = !show_ && buttons.beside(x * window.innerWidth, y * window.innerHeight); if (button !== cursor.button) { cursor.button = button; post({ type: "on_button", on: button }); }
+  const button = !show_ && !closeUp && buttons.over(x * window.innerWidth, y * window.innerHeight, solid, clock(), screens.around); // what a button opens too
+  cursor.her = solid;
+  // The rectangle the buttons come in is all hers: the wheel there is her size, as on her.
+  const stops = caption.over(x * window.innerWidth, y * window.innerHeight); if (button || stops || (!show_ && !closeUp && buttons.near)) solid = true;
+  if (button !== cursor.button) { cursor.button = button; post({ type: "on_button", on: button }); }
   if (buttons.grip !== cursor.grip) { cursor.grip = buttons.grip; post({ type: "slider", on: buttons.grip }); }
   if (solid !== cursor.solid) { cursor.solid = solid; post({ type: "solid", on: solid }); }
   cursor.at = null;
@@ -435,8 +456,13 @@ function talkTo(name, seconds) {
   asides.after = after;
 }
 
-function show(name, what = "") {
+// out: subagents of her session are at work, and her copies with them
+function show(name, what = "", out) {
   if (!STATES[name]) return;
+  if (out !== undefined && !!out !== agentsOut) {
+    agentsOut = !!out; crewSent = false; crewSince = clock();
+    if (agentsOut && !(isOwed() && owedKind === "web")) { owed = crewSince; owedKind = "agent"; if (state === "coding" && motion && !motion.whole && !asked) until = Math.max(crewSince, begun + Math.min(span, STAY)); }
+  }
   if (name === "coding" && what === "write" && !plugged && !show_) { name = "thinking"; what = ""; }
   asides.after = [name, what]; if (asides.until > clock() && name !== "speaking" && name !== "listening") return;
   asides.until = 0;
@@ -449,10 +475,11 @@ function show(name, what = "") {
   wanted = name;
   hurry = name === "thinking" && what === "voice";
   if (name !== "coding" && name !== "thinking") owed = shownUntil = -99;
-  if (name === "coding" && OWN[what] && !(state === "coding" && motion?.for?.includes(what)) && !(isOwed() && owedKind === "web")) { owed = now; owedKind = what; }
+  if (name === "coding" && what !== kind && what === "web" && !(state === "coding" && motion?.for?.includes(what))) { owed = now; owedKind = what; }
   if (name !== "coding" || what === kind) return;
   kind = what;
-  if (state === "coding" && motion && !motion.whole && !asked) until = Math.max(clock(), begun + Math.min(span, STAY));
+  // Only a tool with a motion of its own ends what she does early.
+  if (state === "coding" && motion && !motion.whole && !asked && (bored || OWN[what] || motion.for)) until = Math.max(clock(), begun + Math.min(span, STAY));
 }
 
 function play(name, keys, side = 1) { reaction = { name, keys, key: 0, left: between(keys[0].hold), side }; }
@@ -532,6 +559,7 @@ function remark(name) {
 function click(x, y) {
   if (caption.over(x * window.innerWidth, y * window.innerHeight)) { caption.say("", clock()); return post({ type: "voice_stop" }); }
   if (!show_ && buttons.press(x * window.innerWidth, y * window.innerHeight)) return;
+  if (cursor.her === false) return; // beside her
   const now = clock(), last = clicks[clicks.length - 1]; let [part, side, at, behind] = touched(x, y);
   if (last && reaction && now - last.at < AGAIN && /^(hand|arm|shoulder)$/.test(part) && last.part !== "hand" && Math.hypot((x - last.x) * camera.aspect, y - last.y) < 0.06) ({ part, side } = last);
   clicks = clicks.filter((c) => now - c.at < AGAIN).concat({ at: now, part, side, x, y });
@@ -578,7 +606,7 @@ window.avatar = {
   quality: (name) => { if (typeof name === "object" && name.rate) frames = name.rate; quality = { ...(typeof name === "object" ? { ...quality, ...name } : QUALITY[name] || quality), ...(frames && { rate: frames }) }; resize(); paint?.detail(quality.shadows); },
   hears: (text) => caption.hears(text),
   voicing: (text, talk, name, state, colour, icons) => { caption.voicing(text, name, state, colour, icons); buttons.talks(text, colour, talk); }, // talk: whether Talk is on
-  caption: (text, silent) => caption.say(String(text || ""), clock(), silent), // silent: without her voice
+  caption: (text, silent, name, state, colour, icons, alarm) => caption.say(String(text || ""), clock(), silent, alarm), // silent: without her voice; the four between are of voicing
   rotate: (turn) => { orbitGoal -= turn * Math.PI; },
   // wide, round: how close to "ee" and "oo"
   lip: (level, wide = 0, round = 0) => { lips.level = Math.max(0, Math.min(1, +level || 0)); lips.wide = +wide || 0; lips.round = +round || 0; lips.at = clock(); },
@@ -590,6 +618,7 @@ window.avatar = {
   slide: (x, y, done) => buttons.slide(window.innerWidth / 2 + x, y * window.innerHeight, done), // x: points from the middle, which stays when the window grows
   menu: (name) => (name === "front" ? (orbitGoal = Math.round(orbitGoal / (2 * Math.PI)) * 2 * Math.PI) : ask(name)),
   // For checking, from here on.
+  aside: (name) => play("aside", ASIDES.find((m) => m.name === name).keys),
   play: (from, name, other = false) => { forcedOther = other; bored = false; forced = name ? [...STATES[from], ...WAITING].find((m) => m.name === name) : null; finish = null; state = wanted = from; motion = null; },
   pose: (key) => { forced = { name: "pose", keys: [{ hold: 99, ...key, left: HAND[key.left] || key.left || HAND.hang, right: HAND[key.right] || key.right || HAND.hang }] }; forcedOther = false; finish = null; state = wanted = "standby"; motion = null; },
   set: (name, value) => { fixed[name] = value; },
@@ -641,7 +670,6 @@ window.avatar = {
   behind: () => { const b = screens.behind; return b ** 3 * (b * (b * 6 - 15) + 10); },
   rope: () => (cable.nodes || []).map((n) => n.p.toArray()),
   cable: () => ({ plugged, shown: cable.length > 0.04, carried: cable.carried, busy: !!reaction }),
-  plan: () => ({ view: screens.info.view, picked: screens.info.picked, at: screens.panels["option" + Math.max(0, screens.info.view)].at }),
   turn: (name) => facing(body.bone(name)).toArray(),
   where: (name) => position(body.bone(name)).toArray(),
 };

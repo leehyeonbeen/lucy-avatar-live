@@ -1,15 +1,17 @@
 """The voice behind Read and Talk. JSON commands, one per line, by "do":
 
-read (text, caption, note)   left out if a newer one comes before it is heard; one that is heard ends with its sentence
+read (text, caption, note, alarm)   alarm: it tells of something wrong: its caption says so, and no newer one pushes it away, only a stop; else left out if a newer one comes before it is heard; one that is heard ends with its sentence
                       A note waits for its turn; once it is made, no other note pushes it away
 due                   a reply is being written: a note that is not heard yet is left out
 pass                  what she had to say before is left out in the same way
-remark (text, caption)  said at once or not at all
+remark (text, caption, alarm)  said at once or not at all
 stop, talk, quiet, done
 deaf                  Talk ends, but what she says goes on
 drop                  the sentence that is being said was sent already
 turns (on)            in Talk, whether she hears nothing from the end of a sentence to the end of the answer
 speed (value)         0.8 to 1.2
+volume (value)        0.3 to 1.7
+ears (played)         whether what this Mac plays is taken out of the microphone; else it is a plain one
 models (mode)
 
 It writes status, begun, caption, hearing, said, lip, error, yields: whether the user may break in now, and broke: the user did, and she stopped.
@@ -39,6 +41,7 @@ HEX = os.environ.get("HEX_APPLICATION_SUPPORT_DIR") or os.path.expanduser("~/Lib
 SPOKEN, KEEP = os.path.join(os.environ["VOICE_HOME"], "spoken"), 10
 
 RATE, FRAME = 16000, 512  # 32 ms, as Silero VAD takes
+TEN = 160  # 10 ms, as WebRTC's echo canceller takes
 VAD = "mlx-community/silero-vad"
 START_FRAMES = 3  # 0.1 s
 END_FRAMES = 94  # 3 s
@@ -51,13 +54,15 @@ DOUBT_FRAMES = 30  # 1 s of silence, then a sound without words is over
 BREAK_FRAMES = 10  # 0.3 s of speech stop her
 COUGH_FRAMES = 12  # 0.4 s of silence, then it was no speech that stops her
 SETTLES = 2.0  # seconds she is heard until her voice is taken out of what the microphone hears
+STALLS = 3.0  # seconds without a sound from the ears, which write without a pause: then they are opened again
 
 lines = queue.Queue()  # (generation, text, caption, note or "remark", number); None ends a reply
 made = queue.Queue()  # (generation, text, samples, note, number); None ends a reply
 talking = threading.Event()
 one_talk = threading.Lock()  # off and on again must not open two microphones
+one_line = threading.Lock()  # two threads that write at once would share a line, and it would be thrown away
 PLAIN = float("-inf")
-state = {"status": "", "loading": False, "generation": 0, "player": None, "making": "", "hush": 0.0, "newest": 0, "asked": 0.0, "remark": False, "live": "", "wrong": "", "turns": False, "owed": 0.0, "turn": False, "passed": 0, "answer": 0, "playing": (False, 0), "next": 0, "due": 0, "done": 0, "heard": 0, "ears": PLAIN, "saying": "", "broke": "", "yields": False}  # making: the status while sound is made, or ""; answer: number of the newest text that is no note; playing: (note, number); next: of the note that is made; due: of the reply that comes or came last; done: of the last text that is over; hush: until when the room rings with her voice; heard: grows with each sentence and with drop; ears: seconds of her voice they have heard, PLAIN for a microphone that hears her too; saying: her text; broke: the one the user broke into
+state = {"status": "", "loading": False, "generation": 0, "player": None, "making": "", "hush": 0.0, "newest": 0, "asked": 0.0, "remark": False, "live": "", "wrong": "", "turns": False, "played": True, "owed": 0.0, "turn": False, "passed": 0, "answer": 0, "playing": (False, 0), "next": 0, "due": 0, "done": 0, "heard": 0, "ears": PLAIN, "saying": "", "broke": "", "yields": False}  # making: the status while sound is made, or ""; answer: number of the newest text that is no note; playing: (note, number); next: of the note that is made; due: of the reply that comes or came last; done: of the last text that is over; hush: until when the room rings with her voice; heard: grows with each sentence and with drop; ears: seconds of her voice they have heard, PLAIN for a microphone that hears her too; saying: her text; broke: the one the user broke into
 LATE = 1.5  # seconds
 HUSH = 0.4  # seconds
 OWED = 130  # seconds, longer than an answer may take
@@ -73,9 +78,10 @@ def yields():
     return invites() and getattr(player, "began", False)
 
 
-def tell_yields():
+def tell_yields(over=False):
+    """over: Talk ends. While she is silent nothing is told: her sign would change once more before it goes."""
     now = invites()
-    if now != state["yields"]:
+    if now != state["yields"] and (now or over or state["player"] is not None):
         state["yields"] = now
         write({"yields": now})
 
@@ -105,7 +111,9 @@ def leave():
 
 def write(message):
     try:
-        print(json.dumps(message, ensure_ascii=False), flush=True)
+        with one_line:
+            sys.stdout.write(json.dumps(message, ensure_ascii=False) + "\n")
+            sys.stdout.flush()
     except BrokenPipeError:
         leave()  # her window is gone
 
@@ -191,6 +199,14 @@ def emit_lip(level, force=False, shape=(0.0, 0.0)):
 LIP = LipStream()
 
 
+alarms = set()  # (note, number) of what tells of something wrong
+
+
+def put_caption(words):
+    """Writes the caption of what she says now."""
+    write({"caption": words, **({"alarm": True} if state["playing"] in alarms else {})})
+
+
 def trace(word):
     """Notes in spoken/player.log how a text ended."""
     try:
@@ -246,7 +262,7 @@ class SyncedPlayer:
                 _, level, shape = self.shows.popleft()
                 emit_lip(level, shape=shape)
             while self.words and self.words[0][0] - self.LEAD <= now:
-                write({"caption": self.words.popleft()[1]})
+                put_caption(self.words.popleft()[1])
             # Filled up with silence before it must be, a word would be torn.
             waits = self.queued < self.BLOCK and self.until - now > 0.1 and not self.ending
             if not self.closed and (waits or self.until - now > self.AHEAD):
@@ -304,7 +320,7 @@ class SyncedPlayer:
         with self.lock:
             soon = time.monotonic() + 0.25  # what the speaker has taken already cannot be left out
             start = next((start for start in list(self.starts) if start[0] > soon), None)
-            if start and not self.left:
+            if start and not self.left and self.stream:  # a stop closes it meanwhile
                 self.stream.leave(start[1])
                 self.until, self.left = start[0], True
                 self.queued -= 0 if self.current is None else len(self.current)
@@ -430,6 +446,7 @@ def speakable(text):
 def stop_reading():
     state["generation"] += 1
     state["remark"] = False
+    alarms.clear()
     LIP.clear()
     player = state["player"]
     if player:
@@ -448,6 +465,8 @@ def hush():
 
 def outdated(note, number):
     """Whether something newer is to be said. A note is no reason to leave out a reply."""
+    if (note, number) in alarms:
+        return False
     if note == "remark":
         return number < state["newest"]
     if number <= state["passed"]:
@@ -504,6 +523,8 @@ def make(model):
                 parts = [audio[i:i + speak.RATE // 2] for i in range(0, len(audio), speak.RATE // 2)]  # phrases() finds one rest in each
                 for piece in speak.paced(speak.worded(speak.phrases(parts, 1, lambda whole: False), text, caption, 1 / speak.tempo(text)), 1) if len(audio) else []:
                     made.put((generation, text, piece, note, number))
+            else:
+                alarms.discard((note, number))
             continue
         state["making"] = "" if note else "voicing"
         if not note and state["status"] in ("ready", "listening", "working"):
@@ -574,7 +595,7 @@ def play():
                     player.play(audio, words)
                 else:
                     if words[0]:
-                        write({"caption": words[0]})
+                        put_caption(words[0])
                     player.play(audio)
                     LIP.push(audio)
                 words = "", False
@@ -607,6 +628,7 @@ def play():
                 player.process.wait()
         if not synced:
             LIP.clear()
+        alarms.discard((note, number))
         if note != "remark":
             state["done"] = number
         if generation != state["generation"]:
@@ -803,14 +825,16 @@ def microphone():
     import sounddevice as sd
 
     read_devices()
-    report = subprocess.run(["system_profiler", "SPAudioDataType", "SPBluetoothDataType", "-json"], capture_output=True, text=True).stdout
-    report = json.loads(report or "{}")
+    try:
+        report = json.loads(subprocess.run(["system_profiler", "SPAudioDataType", "SPBluetoothDataType", "-json"], capture_output=True, text=True, timeout=10).stdout or "{}")
+    except (subprocess.TimeoutExpired, ValueError, OSError):
+        report = {}  # the microphone of macOS, in the room
     wanted, usual, chosen, own, speaker = of_hex("microphone"), {}, {}, {}, {}
     for group in report.get("SPAudioDataType", []):
-        for device in group["_items"]:
+        for device in group.get("_items", []):
             if device.get("coreaudio_default_audio_input_device"):
                 usual = device
-            if device.get("coreaudio_device_input") and device["_name"] == wanted:
+            if device.get("coreaudio_device_input") and device.get("_name") == wanted:
                 chosen = device
             if device.get("coreaudio_default_audio_output_device"):
                 speaker = device
@@ -831,9 +855,29 @@ def microphone():
     return None, where
 
 
+def cleaner():
+    """Gives what takes the played half out of the microphone half of 10 ms of both, or None without WebRTC's echo canceller."""
+    try:
+        from livekit import rtc
+
+        echo = rtc.AudioProcessingModule(echo_cancellation=True, noise_suppression=True, high_pass_filter=True)  # loads its library
+    except Exception:
+        return None
+    frame = lambda samples: rtc.AudioFrame((np.clip(samples, -1, 1) * 32767).astype(np.int16).tobytes(), RATE, 1, TEN)
+
+    def clean(data):
+        both = np.frombuffer(data, dtype=np.float32).reshape(-1, 2)
+        echo.process_reverse_stream(frame(both[:, 1]))
+        mine = frame(both[:, 0])
+        echo.process_stream(mine)
+        return np.frombuffer(mine.data, dtype=np.int16).astype(np.float32) / 32767
+
+    return clean
+
+
 @contextlib.contextmanager
-def ears(frames):
-    """Opens the microphone into frames, and gives what tells whether it is still open."""
+def ears(frames, plain):
+    """Opens the microphone into frames, and gives what tells whether it is still open, and whether it went silent. plain: without the ears."""
     import sounddevice as sd
 
     def heard(frame):
@@ -844,38 +888,56 @@ def ears(frames):
         if not muted():
             frames.put(frame)
 
-    (own, where), program, at = microphone(), None, output()
-    if own is None and where == "room" and os.access(os.environ.get("LUCY_EARS", ""), os.X_OK):
-        program = subprocess.Popen([os.environ["LUCY_EARS"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        first = program.stdout.read(FRAME * 4)
-        if len(first) < FRAME * 4:
-            trace("the ears did not open")
-            program.wait()
-            program = None
-    if not program:
+    (own, where), at, wanted = microphone(), output(), state["played"]
+    clean = wanted and not plain and own is None and where == "room" and os.access(os.environ.get("LUCY_EARS", ""), os.X_OK) and cleaner()
+    if not clean:
         state["ears"] = SETTLES if where == "earphones" else PLAIN
+        trace(f"Talk listens with a plain microphone, she is heard in {where}")
         with sd.InputStream(device=own, samplerate=RATE, channels=1, dtype="float32", blocksize=FRAME, callback=lambda data, *_: heard(data[:, 0].copy())):
-            yield lambda: output() == at
+            yield (lambda: output() == at and state["played"] == wanted), (lambda: False)
         return
 
+    program = subprocess.Popen([os.environ["LUCY_EARS"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    began = time.monotonic()
+    last = [began]  # when they wrote
+    early = []  # they ended by themselves before they had run STALLS long
+    size = TEN * 8
+
     def read():
-        while len(data := program.stdout.read(FRAME * 4)) == FRAME * 4:
-            heard(np.frombuffer(data, dtype=np.float32))
+        rest = np.zeros(0, np.float32)
+        while len(data := program.stdout.read(size)) == size:
+            last[0] = time.monotonic()
+            rest = np.concatenate([rest, clean(data)])
+            while len(rest) >= FRAME:
+                heard(rest[:FRAME])
+                rest = rest[FRAME:]
+
+    def silent():
+        return bool(early) or time.monotonic() - last[0] > STALLS
 
     state["ears"] = 0.0
+    trace("Talk listens with the ears")
     reader = threading.Thread(target=read, daemon=True)
     reader.start()
     try:
-        yield reader.is_alive
+        yield (lambda: reader.is_alive() and not silent() and state["played"] == wanted), silent
     finally:
-        program.kill()
-        program.wait()
+        if not reader.is_alive() and last[0] - began < STALLS:
+            early.append(True)
+        program.stdin.close()  # they end with their input, and take their device away
+        try:
+            program.wait(1)
+        except subprocess.TimeoutExpired:
+            program.kill()
+            program.wait()
+        reader.join(1)
 
 
 def is_hers(said, text):
     """Whether the microphone heard her after all."""
     said, text = ("".join(letter for letter in one.lower() if letter.isalnum()) for one in (said, text))
-    same = sum(block.size for block in difflib.SequenceMatcher(None, text, said, False).get_matching_blocks() if block.size > 2)
+    long = 2 if any(letter > "\u02ff" for letter in said) else 5  # three syllables in a row, or six letters: shorter ones are in any long text
+    same = sum(block.size for block in difflib.SequenceMatcher(None, text, said, False).get_matching_blocks() if block.size > long)
     return len(said) > 5 and same > 0.6 * len(said)
 
 
@@ -884,15 +946,22 @@ def talk():
 
     vad = load_model(VAD)
     frames = queue.Queue()
-    while state["player"] is not None and talking.is_set():  # opening the microphone would cut her off
-        time.sleep(0.05)
-
+    stalled = 0  # how often in a row the ears went silent
     while talking.is_set():
-        with ears(frames) as is_open:
+        if state["player"] is not None:  # opening the microphone would cut her off
+            time.sleep(0.05)
+            continue
+        with ears(frames, stalled > 1) as (is_open, silent):
             take_turns(frames, vad, is_open)
+        if state["turn"]:  # half a sentence is no message
+            state["turn"] = False
+            write({"hearing": ""})
         state["ears"] = PLAIN
         tell_yields()
-    state["turn"] = False
+        if talking.is_set():
+            stalled = stalled + 1 if silent() else 0
+            trace(f"the microphone {'went silent' if silent() else 'closed'}: it is opened again")
+    trace("Talk is over")
     if state["player"] is None:
         status(state["making"] or "ready")
 
@@ -943,7 +1012,7 @@ def main():
 
     threading.Thread(target=receive, daemon=True).start()
     model = speak.load()
-    if commands.empty():  # else "models" is among them
+    if not any(command and command["do"] == "models" for command in list(commands.queue)):  # else it loads on
         loaded()
     # Models stay on the thread that loaded them.
     threading.Thread(target=obey, args=(commands,), daemon=True).start()
@@ -955,57 +1024,70 @@ def main():
 def obey(commands):
     while True:
         command = commands.get()
-        if command is None:
+        try:
+            follow(command)
+        except Exception as error:  # the end of the input is a command too: this must go on
+            trace(f"{command} failed: {type(error).__name__}: {error}"[:200])
+
+
+def follow(command):
+    if command is None:
+        try:
             stop_reading()
+        finally:
             leave()
-        todo = command["do"]
-        if todo in ("talk", "turns"):
-            state["owed"] = 0.0
-        if todo in ("stop", "quiet"):
-            hush()
-        note = "remark" if todo == "remark" else bool(command.get("note"))
-        if todo == "remark":
-            if state["remark"]:
-                continue
-            state.update(remark=True, asked=time.monotonic())
-        if todo in ("read", "remark"):
-            if text := speakable(command["text"]):
-                caption = speakable(command.get("caption") or "")
-                state["newest"] += todo == "read"
-                if not note:
-                    state["answer"] = state["due"] = state["newest"]
-                lines.put((state["generation"], text, caption, note, state["newest"]))
-                leave_rest()
-            elif todo == "read":
-                write({"begun": True})  # nothing in it can be said
-        elif todo == "due":
-            state["due"] = state["newest"] + 1
-        elif todo == "pass":
-            state["passed"] = state["newest"]
+    todo = command["do"]
+    if todo in ("talk", "turns"):
+        state["owed"] = 0.0
+    if todo in ("stop", "quiet"):
+        hush()
+    note = "remark" if todo == "remark" else bool(command.get("note"))
+    if todo == "remark":
+        if state["remark"]:
+            return
+        state.update(remark=True, asked=time.monotonic())
+    if todo in ("read", "remark"):
+        if text := speakable(command["text"]):
+            caption = speakable(command.get("caption") or "")
+            state["newest"] += todo == "read"
+            if command.get("alarm"):
+                alarms.add((note, state["newest"]))
+            if not note:
+                state["answer"] = state["due"] = state["newest"]
+            lines.put((state["generation"], text, caption, note, state["newest"]))
             leave_rest()
-        elif todo == "drop":
-            state["heard"] += 1
-            if state["turn"] and state["live"]:
-                remember(state["live"], 0)
-        elif todo == "turns":
-            state["turns"] = bool(command["on"])
-        elif todo == "talk":
-            talking.set()
-            threading.Thread(target=run_talk, daemon=True).start()
-        elif todo in ("quiet", "deaf"):
-            talking.clear()
-        elif todo == "speed":
-            speak.SPEED = min(1.2, max(0.8, float(command["value"])))
-        elif todo == "volume":
-            speak.TURNED = min(1.6, max(0.5, float(command["value"])))
-        elif todo == "leave":
-            leave()
-        elif todo == "models":
-            lines.put(("models", command["mode"]))
-        if todo in ("read", "done", "remark"):
-            lines.put((state["generation"], None, None, note, state["newest"]))
-        if todo == "stop" and not talking.is_set():
-            status("ready")
+        elif todo == "read":
+            write({"begun": True})  # nothing in it can be said
+    elif todo == "due":
+        state["due"] = state["newest"] + 1
+    elif todo == "pass":
+        state["passed"] = state["newest"]
+        leave_rest()
+    elif todo == "drop":
+        state["heard"] += 1
+        if state["turn"] and state["live"]:
+            remember(state["live"], 0)
+    elif todo == "turns":
+        state["turns"] = bool(command["on"])
+    elif todo == "ears":
+        state["played"] = bool(command["played"])
+    elif todo == "talk":
+        talking.set()
+        threading.Thread(target=run_talk, daemon=True).start()
+    elif todo in ("quiet", "deaf"):
+        talking.clear()
+    elif todo == "speed":
+        speak.SPEED = min(1.2, max(0.8, float(command["value"])))
+    elif todo == "volume":
+        speak.TURNED = min(1.7, max(0.3, float(command["value"])))
+    elif todo == "leave":
+        leave()
+    elif todo == "models":
+        lines.put(("models", command["mode"]))
+    if todo in ("read", "done", "remark"):
+        lines.put((state["generation"], None, None, note, state["newest"]))
+    if todo == "stop" and not talking.is_set():
+        status("ready")
 
 
 def run_talk():
@@ -1018,8 +1100,12 @@ def run_talk():
             talk()
     except Exception as error:
         talking.clear()
+        trace(f"Talk failed: {type(error).__name__}: {error}"[:200])
         write({"error": f"{type(error).__name__}: {error}"[:200]})
         status("ready")
+    finally:  # or she would wait for the end of a sentence for ever
+        state["turn"], state["ears"] = False, PLAIN
+        tell_yields(True)
 
 
 if __name__ == "__main__":

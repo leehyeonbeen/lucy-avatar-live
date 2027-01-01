@@ -53,7 +53,7 @@ To speak to Lucy, open [Hex](https://anoma.ly/hex/) once, which comes with the v
 
 ## Use
 
-Type this to your agent to show or hide Lucy:
+Type this to your agent to attach Lucy to the session, and again to detach Lucy:
 
 ```
 /lucy-avatar-toggle
@@ -77,7 +77,7 @@ The rest is in the app **LucyAvatarLive**, which also tells you when there is an
 
 ## Motions
 
-180 in all, four of each here:
+183 in all, four of each here:
 
 <div align="center">
 
@@ -85,8 +85,8 @@ The rest is in the app **LucyAvatarLive**, which also tells you when there is an
 |              | Motions |                                                                      |
 | :----------: | :-----: | :------------------------------------------------------------------: |
 | **Thinking** |   17   |   ![A plan, a cube, a duck that listens, a crouch](docs/think.gif)   |
-| **Working** |   15   |   ![A breach, a double, the monowire, a deep dive](docs/work.gif)   |
-| **Waiting** |   46   |  ![A cigarette, a braindance, the moon, a lighter](docs/breaks.gif)  |
+| **Working** |   19   |   ![A breach, a double, the monowire, a deep dive](docs/work.gif)   |
+| **Waiting** |   45   |  ![A cigarette, a braindance, the moon, a lighter](docs/breaks.gif)  |
 | **Speaking** |   24   |      ![A slide, a snap, a thumbs up, who knows](docs/talk.gif)      |
 | **Touched** |   78   | ![Clicks: the wire drawn, a kick, an elbow, a smack](docs/touch.gif) |
 

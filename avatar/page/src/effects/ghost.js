@@ -1,4 +1,4 @@
-// Her copy of light.
+// Her copy of light, and the small ones she sends out for subagents.
 import * as THREE from "three";
 import { PALETTES } from "./palettes.js";
 import { Keys } from "./keys.js";
@@ -8,12 +8,14 @@ import { canvas, position, gain } from "../shared.js";
 const V3 = THREE.Vector3, Quat = THREE.Quaternion, WAIST = 1.0;
 const LAG = 0.07, FAR = 0.06; // seconds; metres at most
 const CLEAR = [0.14, 0.36]; // metres from her
+const BEHIND = 0.3, HERS = 0.45; // where the small ones leave her and come back: metres behind her. How much of the way out they stand as she does
 const QUIET = { look: [0, 0], faceDown: 0, talk: 0, voice: 0, fixed: {}, mouth: {} };
 
 export class Ghost {
-  // twin: the first one, whose shapes and pictures it uses
-  constructor(scene, { vrm, body }, twin, screens) {
-    this.vrm = vrm; this.body = body; this.screens = screens; this.level = 0; this.at = screens.copy = new V3(); this.speed = new V3(); this.goal = new V3(); this.tall = 1; this.size = 1; this.yaw = 0; this.rush = 0;
+  // twin: the first one, whose shapes and pictures it uses. small: which of the small ones, from 1, or 0. Those leave her from behind as tall as she is and come back so, standing as she does
+  constructor(scene, { vrm, body }, twin, screens, small = 0) {
+    this.vrm = vrm; this.body = body; this.screens = screens; this.level = 0; this.at = new V3(); this.speed = new V3(); this.goal = new V3(); this.tall = 1; this.size = 1; this.yaw = 0; this.rush = 0;
+    this.small = small; this.home = new V3(0, 0, small ? -BEHIND : 0); this.at.copy(this.home); if (!small) screens.copy = this.at;
     this.light = { main: { value: new THREE.Color() }, hot: { value: new THREE.Color() }, deep: { value: new THREE.Color() }, time: { value: 0 }, level: { value: 0 }, tear: { value: 0 }, own: { value: 0.42 }, heat: { value: 0.75 }, home: { value: new THREE.Matrix4() } };
     this.group = new THREE.Group(); this.group.visible = false; scene.add(this.group);
     this.keys = new Keys(scene, body, screens);
@@ -57,15 +59,22 @@ export class Ghost {
   }
 
   update(dt, time, pose, { body: real }) {
-    const home = !pose.ghost && this.last && this.at.length() > 0.16, g = pose.ghost || (home ? { ...this.last, at: [0, 0.03, -0.12], size: 1, fly: 1, left: this.last.right, face: { blink: 1 } } : null), group = this.group;
+    const away = this.at.distanceTo(this.home), home = !pose.ghost && this.last && away > 0.16, group = this.group;
+    const sent = pose.ghost, hers = this.small && (sent || home) ? { ...pose, wire: 0 } : null, near = this.small && sent && away < HERS * this.home.distanceTo(new V3(...sent.at));
+    const g = near ? { ...hers, at: sent.at, size: sent.size, fly: sent.fly, yaw: sent.yaw } : sent || (home ? (this.small ? { ...hers, at: this.home.toArray(), size: 1, fly: 1 } : { ...this.last, at: [0, 0.03, -0.12], size: 1, fly: 1, left: this.last.right, face: { blink: 1 } }) : null);
     if (pose.ghost) this.last = pose.ghost; else if (!home) this.last = null;
     this.level += ((g ? g.level ?? 0.9 : 0) - this.level) * gain(dt, g ? 3.5 : 5);
     group.visible = this.stream.visible = this.level > 0.015;
-    if (!group.visible) { this.out = false; this.at.set(0, 0, 0); this.speed.set(0, 0, 0); this.goal.set(0, 0, 0); this.size = this.tall = 1; this.yaw = 0; this.keys.update(dt, time, {}, null, { on: false }); return; }
-    if (!this.out) for (let n = 0; n < 8; n++) this.body.update({ ...pose, wire: 0, heart: 0 }, 0.12, time, QUIET);
+    if (!group.visible) { this.out = false; this.at.copy(this.home); this.speed.set(0, 0, 0); this.goal.copy(this.home); this.size = this.tall = 1; this.yaw = 0; this.keys.update(dt, time, {}, null, { on: false }); return; }
+    if (!this.out) for (let n = 0; n < 8; n++) this.body.update({ ...pose, wire: 0 }, 0.12, time, QUIET);
     this.out = true;
-    const act = { ...REST, ...(g || {}) }, [x, y, z] = g?.at || [0, 0, 0], w = 2 * Math.PI * (g?.fly || 0.55), steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps;
-    for (let n = 0; n < steps; n++) { this.goal.lerp(new V3(x, y, z), gain(h, w * 1.3)); this.speed.addScaledVector(this.goal.clone().sub(this.at), w * w * h).multiplyScalar(Math.exp(-2 * 0.85 * w * h)); this.at.addScaledVector(this.speed, h); }
+    const act = { ...REST, ...(g || {}) }, [x, y, z] = g?.at || this.home.toArray(), w = 2 * Math.PI * (g?.fly || 0.55), steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps;
+    const afloat = this.small && sent && !near, wave = (rate, shift) => Math.sin((time * 0.8 + this.small * 2.1) * rate + shift), more = (now, by) => now.map((v, i) => v + (by[i] || 0));
+    if (afloat) { // neither her legs nor her back are ever still
+      act.leftFoot = more(act.leftFoot, [0.07 * wave(1, 0), 0, 0.13 * wave(0.7, 1), 0.2 * wave(0.7, 1)]); act.rightFoot = more(act.rightFoot, [0.07 * wave(0.8, 2), 0, 0.13 * wave(0.6, 3), 0.2 * wave(0.6, 3)]);
+      act.spine = more(act.spine, [0.07 * wave(0.5, 0), 0.1 * wave(0.37, 1), 0.06 * wave(0.61, 2)]); act.turn = more(act.turn, [0.05 * wave(0.43, 3), 0.08 * wave(0.29, 0), 0]);
+    }
+    for (let n = 0; n < steps; n++) { this.goal.lerp(new V3(x, y + (afloat ? 0.02 * wave(1.1, 0) : 0), z), gain(h, w * 1.3)); this.speed.addScaledVector(this.goal.clone().sub(this.at), w * w * h).multiplyScalar(Math.exp(-2 * 0.85 * w * h)); this.at.addScaledVector(this.speed, h); }
     this.tall += ((g?.size ?? 1) - this.tall) * gain(dt, 4); this.size += (this.tall - this.size) * gain(dt, 4); this.yaw += ((g?.yaw || 0) + this.speed.x * 0.45 - this.yaw) * gain(dt, 6);
     const pace = this.speed.length(); this.rush += (Math.max(0, pace - 0.25) - this.rush) * gain(dt, 8);
 
@@ -75,14 +84,14 @@ export class Ghost {
       const { at } = act[side], foot = act[side + "Foot"];
       act[side] = { ...act[side], at: [at[0] + late.x * out, at[1] + late.y, at[2] + late.z] }; act[side + "Foot"] = [foot[0], foot[1] + late.x * out, foot[2] + late.z, ...foot.slice(3)];
     }
-    this.body.update(act, dt, time + 0.7, QUIET);
-    const turn = new Quat().setFromEuler(new THREE.Euler(Math.min(0.5, Math.hypot(this.speed.x, this.speed.z) * 0.28), this.yaw, -this.speed.x * 0.42, "YXZ")), waist = new V3(0, WAIST, 0);
+    this.body.update(act, dt, time + 0.7 + 1.7 * this.small, QUIET);
+    const turn = new Quat().setFromEuler(new THREE.Euler(this.small ? 0 : Math.min(0.5, Math.hypot(this.speed.x, this.speed.z) * 0.28), this.yaw, -this.speed.x * 0.42, "YXZ")), waist = new V3(0, WAIST, 0);
     group.quaternion.copy(turn); group.scale.setScalar(this.size);
     group.position.copy(this.at).add(waist.clone().multiplyScalar(this.size)).sub(waist.applyQuaternion(turn).multiplyScalar(this.size)); group.updateMatrixWorld(true);
     this.vrm.update(dt);
 
     if (pose.ghost) this.deep = !!pose.deep;
-    const c = home ? this.tint : (this.tint = this.deep ? PALETTES.dive : this.screens.colours), light = this.light, seen = this.level * THREE.MathUtils.smoothstep(this.at.length(), CLEAR[0], CLEAR[1]);
+    const c = home ? this.tint : (this.tint = this.deep ? PALETTES.dive : this.screens.colours), light = this.light, seen = this.level * THREE.MathUtils.smoothstep(this.at.distanceTo(this.home), CLEAR[0], CLEAR[1]);
     light.own.value = this.deep ? 0.1 : 0.42; light.heat.value = this.deep ? 0.3 : 0.75;
     light.main.value.set(c.main); light.hot.value.set(c.hot); light.deep.value.set(c.deep); light.time.value = time; light.level.value = seen * (0.95 + 0.05 * Math.sin(time * 31));
     light.home.value.copy(group.matrixWorld).invert(); light.tear.value = Math.min(0.3, this.rush * 0.14 + (Math.sin(time * 1.7) * Math.sin(time * 4.3) > 0.86 ? 0.16 : 0) + (1 - Math.min(1, seen * 1.3)) * 0.4 + (g?.torn || 0));

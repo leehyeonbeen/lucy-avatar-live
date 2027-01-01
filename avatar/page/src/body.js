@@ -18,13 +18,6 @@ const mirror = (v, side) => new V3(side === "left" ? v[0] : -v[0], v[1], v[2]);
 function spring(hz, damping, start) { return { x: [...start], v: start.map(() => 0), goal: [...start], hz, damping }; }
 
 
-const heart = (a, [one, two, lean, larger]) => {
-  const p = new V3(16 * Math.sin(a) ** 3, 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a), 0);
-  p.multiplyScalar(1 + 0.05 * Math.sin(2.3 * a + one) + 0.028 * Math.sin(5.7 * a + two));
-  p.x *= p.x > 0 ? 1 + larger : 1 - larger; p.y += larger * 7 * Math.sin(a);
-  return p.applyAxisAngle(new V3(0, 0, 1), lean).multiplyScalar(0.007);
-};
-const byHand = () => [Math.random() * 6.28, Math.random() * 6.28, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.16];
 
 function follow(s, goal, dt, speed = 1) {
   const w = 2 * Math.PI * s.hz * speed, steps = Math.max(1, Math.ceil(dt / 0.006)), h = dt / steps;
@@ -260,7 +253,7 @@ export class Body {
   }
 
   goAlong(dt, pose) {
-    const [l, r] = ["left", "right"].map((side) => (this.hands[side].at?.v || [0, 0, 0]).map((v) => Math.max(-1.2, Math.min(1.2, v)))), much = pose.wire || pose.heart ? 0.3 : 1;
+    const [l, r] = ["left", "right"].map((side) => (this.hands[side].at?.v || [0, 0, 0]).map((v) => Math.max(-1.2, Math.min(1.2, v)))), much = pose.wire ? 0.3 : 1;
     return follow(this.along, [-0.025 * (l[1] + r[1]), 0.07 * (r[2] - l[2]) + 0.045 * (l[0] + r[0]), 0.055 * (l[1] - r[1]), 0.1 * l[1], 0.1 * r[1]].map((x) => x * much), dt);
   }
 
@@ -310,7 +303,6 @@ export class Body {
     const goal = position(this.bone(from)).add((p.hold ? ((m) => new V3(side === "left" ? -m[0] : m[0], m[1], m[2]))(p.hold === "bottle" ? onLips : mouth) : mirror(p.at, side)).applyQuaternion(around));
     if (p.work) goal.add(new V3(Math.sin(time * 1.9 + phase) * 0.018, Math.sin(time * 3.1 + phase * 2) * 0.012, Math.sin(time * 2.3 + phase) * 0.01).multiplyScalar(p.work));
     if (p.path) goal.add(new V3(Math.sin(time * p.path[2]) * p.path[0], Math.cos(time * p.path[2]) * p.path[1], 0));
-    if (p.heart) goal.add(heart(0, h.own ??= byHand())); else h.begun = h.asked = h.heart = h.own = undefined;
     if (p.wave) goal.x += Math.sin(time * 8.5) * 0.04 * p.wave;
     goal.y += live.talk * live.voice * 0.018 + Math.sin(time * 1.65 + phase) * 0.0025;
     if (p.taps) goal.copy(this.wrist().at).add(mirror(p.at, side));
@@ -336,20 +328,11 @@ export class Body {
       else if (to.y > 0.36 && now.y < 0.12) goal.copy(new V3(0.23 * out, 0.24, 0.2).applyQuaternion(body));
     }
     if (!h.at) { h.at = spring(1.3, 0.8, goal.toArray()); h.slow.copy(body); h.turn.copy(body); }
-    // Directly: the spring cuts the lobes short.
-    if (p.heart) {
-      const tip = position(this.bone(side + "IndexDistal")), wrist = position(this.bone(side + "Hand")); h.asked ??= time;
-      if (h.begun === undefined && (Math.hypot(...h.at.v) < 0.05 || time - h.asked > 0.6)) { h.begun = time; h.heart = tip.clone().sub(heart(0, h.own)); }
-      if (h.begun !== undefined) {
-        const to = h.heart.clone().add(heart(Math.min(1.07, (time - h.begun) / p.heart) * 2 * Math.PI, h.own)).sub(tip.sub(wrist)).sub(base).toArray();
-        h.at.v = to.map((x, i) => (x - h.at.x[i]) / Math.max(dt, 0.001)); h.at.x = to; h.at.goal = [...to]; goal.fromArray(to);
-      }
-    }
     const upper = this.bone(side + "UpperArm"), lower = this.bone(side + "LowerArm"), hand = this.bone(side + "Hand");
     for (const node of [upper, lower, hand]) node.quaternion.identity();
     upper.updateWorldMatrix(true, true);
     const top = position(upper), elbow = position(lower), a = top.distanceTo(elbow), b = elbow.distanceTo(position(hand));
-    const at = new V3(...(h.begun !== undefined ? h.at.x : follow(h.at, goal.toArray(), dt, speed))).add(base);
+    const at = new V3(...follow(h.at, goal.toArray(), dt, speed)).add(base);
     const reach = at.clone().sub(top), near = p.hold || p.stay ? 0.12 : 0.2, least = h.least = (h.least ?? near) + Math.max(-dt * 0.3, Math.min(dt * 0.12, near - (h.least ?? near))) * speed;
     if (reach.length() < least) at.copy(top).add(reach.add(mirror([0.03, 0, 0.11], side).applyQuaternion(body).multiplyScalar(1 - reach.length() / least)).setLength(least));
     const left = last.distanceTo(new V3(...h.at.x)), apart = p.hold || p.stay ? smooth(0.06, 0.14, left) : 1; h.apart ??= apart;

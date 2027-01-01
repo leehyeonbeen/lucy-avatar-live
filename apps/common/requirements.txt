@@ -1,4 +1,5 @@
-# Made of mlx-audio, sounddevice and soundfile, with the versions the voice was tried with.
+# Made of mlx-audio, sounddevice, soundfile and livekit (for its echo canceller), with the versions the voice was tried with.
+aiofiles==25.1.0
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
@@ -16,18 +17,20 @@ huggingface-hub==2.8.0
 idna==3.22
 jinja2==3.1.6
 kernels==0.19.3
+livekit==1.4.0
 markdown-it-py==4.4.0
 markupsafe==3.0.4
 mdurl==0.1.2
 miniaudio==1.73
-mlx==0.33.0
 mlx-audio==0.6.13
 mlx-metal==0.33.0
+mlx==0.33.0
 numpy==2.5.5
 packaging==26.4
+protobuf==7.37.1
 pycparser==3.12
-pydantic==2.14.4
 pydantic-core==2.50.5
+pydantic==2.14.4
 pygments==2.21.1
 pyyaml==6.0.5
 regex==2026.12.25
@@ -45,6 +48,7 @@ tqdm==4.70.2
 transformers==5.27.1
 truststore==0.10.5
 typer==0.30.1
+types-protobuf==7.37.0.20261227
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 urllib3==2.8.1

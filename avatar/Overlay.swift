@@ -1,17 +1,17 @@
 // The avatar's window, in LucyAvatarLive.app. For the checks: avatar-overlay X Y WIDTH PAGE_DIR
 // For the plugins: avatar-overlay X Y WIDTH PAGE_DIR one   carries their lines to the app and back
 // JSON lines in:
-//   app (name: of the program she stands beside, as macOS has it; hide: how to show her again; models: whose models it has), front (the user is at this session; here: and wants her in this app; talk: Talk goes along, if it is on where she was)
-//   show (clip, kind), alarm, lip (level, wide, round), caption (text, silent), voicing (text, or ""; state, colour: of it; talk; name: of the session; icons: before it, [{ paths: [[d, colour]], line }]), hide, show_window, show_order (on), eval (js)
+//   app (name: of the program she stands beside, as macOS has it; hide: how to show her again; call: from the one without an app, how she is called to one; models: whose models it has; session: its own, if it has a program for each), front (here: the command was typed here, or typed again where she is: false; session, server: in which session), session (id, server: the one she is with, as it changes by itself; kept for after a Reload)
+//   show (clip, kind), alarm, lip (level, wide, round), caption (text, silent, alarm: it tells of something wrong), voicing (text, or ""; state, colour: of it; talk; name: of the session; icons: before it, [{ paths: [[d, colour]], line }]), hide and show_window (for the checks), show_order (on), eval (js)
 //   voice_start (script: starts her voice, if it does not run yet), voice (say: a command of voice.py)
-//   wrong (text): an error, for the window of the app
+//   wrong (text): an error, for the window of the app; fell (text): why the model chosen gave way to the usual one, or "" when it answers again
 //   chat (id, text or error, voiced), chat_about (title), chat_voice (talk, text, colour, there), chat_hearing, chat_heard
 //   hearing (text): what the user has said so far, over her head
 //   language (value: Korean, Japanese or English, of the last reply); goes out again to all apps
 //   session_model (model: "providerID/id"), write (id, prompt): to the model chosen, which is one of another app
 // and out:
-//   ready, visibility, error, character (id, name, personality), remark (english, korean, japanese), session_model (asks for it), model (app, model, variant), written (id, text, error), voice_speed, voice_volume, voice_models, voice_stop
-//   chat (id, text, history), chat_open (open: she is in the private chat, with or without its window, and in no session; still: she was there before this app came; ended: Talk is over there, so she goes back without a word), chat_voice (what), talk, arrived (she came here by herself, and says so), front (on; called: the user wanted her in this app, she did not only come by herself)
+//   ready, visibility, error, character (id, name, personality), remark (english, korean, japanese; must: it waits for its turn; shown: what her bubble says, if not the same; alarm: it tells of something wrong), session_model (asks for it), model (app, model, variant), written (id, text, error), voice_speed, voice_volume, voice_models, voice_stop
+//   chat (id, text, history), chat_open (open: she is in the private chat, where Talk is on, and in no session; still: she was there before this app came; ended: Talk is over there, so she goes back without a word), talk, arrived (she came here from another app, and says so), front (on; called: the user wanted her in this app, she did not only come by herself; session, server: where she was, as far as known)
 //   voice (told: by voice.py), voice_over (it ended, or another app has it; wrong: why, if it ended by itself)
 import AppKit
 import AVFoundation
@@ -54,11 +54,13 @@ func carry() -> Never {
 }
 
 final class Windows {
-    struct One { var input = Data(); let began = Date(); var last: [String: [String: Any]] = [:]; var name = "", hide = "", models = "", program: pid_t = 0 }
+    struct One { var input = Data(); let began = Date(); var last: [String: [String: Any]] = [:]; var name = "", hide = "", call = "", models = "", session = "", program: pid_t = 0 }
     var all: [Int32: One] = alone ? [:] : [0: One()] // 0: standard input, for the checks
     var called = true
+    var session = (id: "", server: "") // of her app, the one she is with: the app tells it, and is told after a Reload
     // Only the user takes her to an app. But at a Reload or an install the one she was with is back in a moment.
     var away: (app: String, until: Date)?
+    var last: (app: String, session: String, server: String)? // where she was before she was with none: Talk takes her back
     private var program: pid_t = 0 // of that app
     var hasQuit: Bool { program > 0 && kill(program, 0) != 0 }
     var awaited: String? { away.flatMap { Date() < $0.until && !hasQuit ? $0.app : nil } }
@@ -66,7 +68,7 @@ final class Windows {
         didSet {
             guard front != oldValue else { return }
             send(["type": "front", "on": false], to: oldValue)
-            send(["type": "front", "on": true, "called": called], to: front)
+            send(["type": "front", "on": true, "called": called, "session": session.id, "server": session.server], to: front)
         }
     }
     var onLine: (Int32, [String: Any]) -> Void = { _, _ in }
@@ -125,8 +127,10 @@ final class Windows {
         if line != 0 { waiting.removeAll { if $0.handle == UInt(line) { $0.cancel(); return true }; return false }; close(line) }
         let hers = front == line
         if hers {
+            if !gone.name.isEmpty { last = (was, session.id, session.server) }
             let same = all.filter { app($0.key) == was }, others = gone.name.isEmpty ? [:] : all.filter { !$0.value.name.isEmpty }
             if same.isEmpty, !gone.name.isEmpty { (called, away, program) = (false, (was, Date() + 10), gone.program) }
+            session = ("", "") // last has it: the app she goes to now is not told it
             front = (same.isEmpty ? others : same).min { $0.value.began < $1.value.began }?.key ?? 0
         }
         onLeave(line, hers ? was : nil)
@@ -142,7 +146,7 @@ final class Windows {
 
     func app(_ line: Int32) -> String { all[line].map { "\($0.name)|\($0.models)" } ?? "" }
 
-    // She stays with her app, and there goes from session to session, as in the tabs of a terminal.
+    // Of her app: they share her voice.
     func isHers(_ line: Int32) -> Bool {
         guard let one = all[line], let hers = all[front] else { return false }
         return one.name == hers.name && one.models == hers.models
@@ -219,7 +223,11 @@ final class Voice {
         new.terminationHandler = { [weak self] _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { if self?.program === new { self?.over() } } } // its last words come first
         (program, input, rest, status, talking) = (new, into.fileHandleForWriting, Data(), "loading", false)
         do { try new.run() } catch { over() }
+        tellEars()
     }
+
+    // echo: what this Mac plays is taken out of the microphone, see Ears.swift.
+    func tellEars() { write(["do": "ears", "played": UserDefaults.standard.object(forKey: "echo") as? Bool ?? true]) }
 
     private func over() {
         let all = users, last = String(decoding: said, as: UTF8.self).split(separator: "\n").last { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -316,20 +324,21 @@ let herVoice = Voice()
 
 func emit(_ message: [String: Any]) {
     let type = message["type"] as? String ?? ""
-    windows.send(message, only: ["chat", "chat_voice", "remark", "talk", "session_model"].contains(type))
+    windows.send(message, only: ["chat", "remark", "talk", "session_model", "voice_stop"].contains(type))
 }
 
 // Larger than her box, so raised hands and screens are not cut off.
 let boxAspect: CGFloat = 320.0 / 928.0
 let narrowest: CGFloat = 135
 let padSide: CGFloat = 0.85, padTop: CGFloat = 0.22, padBottom: CGFloat = 0.03
+let signsTop: CGFloat = 170 // points: the name, the sign and what she says are as high over a small Lucy
 
 func windowFrame(box: NSRect) -> NSRect {
-    NSRect(x: box.minX - box.width * padSide, y: box.minY - box.height * padBottom, width: box.width * (1 + 2 * padSide), height: box.height * (1 + padTop + padBottom))
+    NSRect(x: box.minX - box.width * padSide, y: box.minY - box.height * padBottom, width: box.width * (1 + 2 * padSide), height: box.height * (1 + padBottom) + max(box.height * padTop, signsTop))
 }
 
 func box(window f: NSRect) -> NSRect {
-    let w = f.width / (1 + 2 * padSide), h = f.height / (1 + padTop + padBottom)
+    let w = f.width / (1 + 2 * padSide), h = min(f.height / (1 + padTop + padBottom), (f.height - signsTop) / (1 + padBottom))
     return NSRect(x: f.minX + w * padSide, y: f.minY + h * padBottom, width: w, height: h)
 }
 
@@ -417,7 +426,7 @@ final class AvatarView: WKWebView {
         if sliding { sliding = false; onSlide?(place, true); return }
         guard pressed else { return }
         pressed = false
-        if resizing { onSized?() } else if moved { onMoved?() } else { onClick?(place) }
+        if resizing { onSized?() } else if moved { onMoved?() } else if !onButton || button { onClick?(place) } // let go beside the button: it is not meant
         resizing = false
     }
 
@@ -529,9 +538,8 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
     func open(beside box: NSRect, page: URL) {
         if panel == nil { build(beside: box, page: page) }
         if !isOpen { fill() } // it was not told what was said meanwhile
-        (isOpen, alone) = (true, false)
+        isOpen = true
         changed()
-        NSApp.activate(ignoringOtherApps: true)
         panel?.makeKeyAndOrderFront(nil)
         web?.evaluateJavaScript("document.getElementById('box').focus()", completionHandler: nil)
     }
@@ -539,7 +547,7 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
     private func build(beside box: NSRect, page: URL) {
         let size = NSSize(width: 330, height: 440), screen = (NSScreen.screens.first { $0.frame.intersects(box) } ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
         let left = box.minX - size.width - 30, place = NSPoint(x: left > screen.minX ? left : min(box.maxX + 30, screen.maxX - size.width), y: max(screen.minY, min(box.midY - size.height / 2, screen.maxY - size.height)))
-        let made = NSPanel(contentRect: NSRect(origin: place, size: size), styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        let made = NSPanel(contentRect: NSRect(origin: place, size: size), styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false) // it takes the keys without the app: the window of the app stays where it is
         made.titleVisibility = .hidden
         made.titlebarAppearsTransparent = true
         made.level = .floating
@@ -574,10 +582,11 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
         view.loadFileURL(page.deletingLastPathComponent().appendingPathComponent("chat.html"), allowingReadAccessTo: page.deletingLastPathComponent())
     }
 
-    // She is in the private chat while its window is open or Talk is on there, else in the app she is attached to.
-    var isPrivate: Bool { isOpen || alone }
+    // She is in the private chat while Talk is on there, else in the app she is attached to. Its window only shows what was said.
+    var isPrivate: Bool { alone }
     private(set) var isOpen = false
-    private(set) var alone = false // Talk without the window
+    private(set) var alone = false
+    var onTalk: (() -> Void)? // Talk in its window
     var keeps = false // while Talk is on its way to another app
     private var was = false
     var onChange: (() -> Void)?
@@ -593,14 +602,13 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
 
     // Before Talk is turned on. If it does not come on, she goes back.
     func begin() {
-        guard !isOpen, voiced.3 else { return }
+        guard voiced.3 else { return }
         alone = true
         changed()
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in if let self, alone, !voiced.0, !keeps { alone = false; changed(ended: true) } }
     }
 
     func leave() {
-        panel?.close()
         alone = false
         changed()
     }
@@ -608,7 +616,7 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
     private func act(_ state: String, _ seconds: Double) { if isPrivate { onState?(state, seconds) } }
 
     func windowWillClose(_ notification: Notification) {
-        (isOpen, alone) = (false, voiced.0)
+        isOpen = false
         changed()
     }
 
@@ -633,7 +641,7 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
         case "typing": act("listening", 7)
         case "say":
             if let text = body["text"] as? String { ask(text) }
-        case "voice": emit(["type": "chat_voice", "what": body["what"] as? String ?? ""])
+        case "voice": onTalk?()
         case "new":
             try? FileManager.default.trashItem(at: file, resultingItemURL: nil)
             talk = []
@@ -739,6 +747,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
             self?.tellChat()
             NotificationCenter.default.post(name: .lucyChanged, object: nil)
         }
+        chat.onTalk = { [weak self] in self?.set("private", nil) }
         chat.onState = { [weak self] state, seconds in self?.call("talkTo('\(state)',\(seconds))") }
         window = FreeWindow(contentRect: windowFrame(box: place), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isOpaque = false
@@ -796,7 +805,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
                 talk = Talk(alone: herVoice.privately)
                 if herVoice.privately { chat.begin() }
             }
-            herVoice.left = nil
+            if herVoice.left == line { herVoice.left = nil } // another window of that app may go first
             follow()
             if app != nil { settle(left: true) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.goOn() } // the other windows of an app that quits go at the same time
@@ -851,7 +860,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
     }
     private var speed: Double { min(1.2, max(0.8, UserDefaults.standard.object(forKey: "speed") as? Double ?? 1)) } // one for all voices
 
-    private let volumes = [0.5, 1, 1.6] // as in buttons.js
+    private let volumes = [0.3, 1, 1.7] // as in buttons.js
     private var volume: Double { min(volumes[2], max(volumes[0], UserDefaults.standard.object(forKey: "voiceVolume") as? Double ?? 1)) }
     private var sizes: [Double] { [0.65, 1, 1.9].map { Double(web.limited(usual * $0) / usual) } }
 
@@ -932,20 +941,26 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         case "app":
             windows.all[line]?.name = message["name"] as? String ?? ""
             windows.all[line]?.hide = message["hide"] as? String ?? ""
+            windows.all[line]?.call = message["call"] as? String ?? ""
             windows.all[line]?.models = message["models"] as? String ?? ""
             windows.send(model, to: line)
             if chat.isPrivate { windows.send(["type": "chat_open", "open": true, "still": true], to: line) }
             let isApp = windows.all[line]?.name != ""
-            if isApp ? windows.app(line) == windows.awaited && !windows.isHers(line) : !attached {
+            let told = message["session"] as? String ?? ""
+            windows.all[line]?.session = told
+            let kept = windows.last.flatMap { $0.app == windows.app(line) ? $0 : nil }
+            let same = told.isEmpty || (kept?.session ?? "").isEmpty || told == kept?.session // an app with a program for each session
+            if isApp ? windows.app(line) == windows.awaited && same && !windows.isHers(line) : !attached {
                 if herVoice.talks(windows.front) { talk = Talk(alone: chat.isPrivate) }
                 windows.called = isApp
-                if isApp { windows.away = nil }
+                if isApp { (windows.away, windows.session) = (nil, (kept?.session ?? "", kept?.server ?? "")) }
                 windows.front = line
                 herVoice.moved()
                 settle(left: false)
             }
             if line == windows.front { follow() }
-            if attached, wrong == noApp { wrong = "" }
+            if attached, wrong == asked { wrong = "" }
+        case "session": if line == windows.front { windows.session = (message["id"] as? String ?? "", message["server"] as? String ?? "") }
         case "voice_start": herVoice.start(message["script"] as? String ?? "", for: line)
         case "voice": herVoice.say(message["say"] as? [String: Any] ?? [:], from: line)
         case "language": // of the last reply in any app, for a session that has none yet
@@ -960,21 +975,9 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
                 emit(voices)
                 tellSettings()
             }
-        case "front":
-            guard message["here"] as? Bool == true || windows.isHers(line) else { return }
-            if message["here"] as? Bool == true {
-                windows.called = true
-                windows.away = nil
-                place = windows.app(line) // called, she says it anyway
-                if wrong == noApp { wrong = "" }
-                chat.leave()
-            }
-            let called = message["here"] as? Bool == true, along = message["talk"] as? Bool == true && windows.isHers(line)
-            if called || along, line != windows.front, herVoice.talks(windows.front) { talk = Talk(alone: chat.alone) }
-            windows.front = line
-            follow()
-            herVoice.moved()
-            goOn()
+        case "front": // only the command sends it
+            if message["here"] as? Bool == true { come(to: line, session: (message["session"] as? String ?? "", message["server"] as? String ?? "")) }
+            else if line == windows.front, attached { part() }
         case let type? where ["show", "voicing", "chat_voice", "chat_about"].contains(type):
             windows.all[line]?.last[type] = message
             if ["voicing", "chat_voice"].contains(type) { NotificationCenter.default.post(name: .lucyChanged, object: nil) }
@@ -987,9 +990,14 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         case "wrong":
             guard line == windows.front else { return }
             let text = message["text"] as? String ?? ""
+            let new = text != wrong // else an error of her voice would be said for ever
             wrong = text
             DispatchQueue.main.asyncAfter(deadline: .now() + 120) { [weak self] in if self?.wrong == text { self?.wrong = "" } }
-            if windows.all[line]?.name == "" { handle(["type": "caption", "text": text, "silent": true]) } // an app shows it itself
+            if windows.all[line]?.name == "", new { _ = say(["Something went wrong.", "문제가 생겼어.", "問題が起きたわ。"], shown: [text, text, text], alarm: true) } // an app shows it itself
+        case "fell":
+            guard line == windows.front else { return }
+            fell = message["text"] as? String ?? ""
+            NotificationCenter.default.post(name: .lucyChanged, object: nil)
         default: handle(message)
         }
     }
@@ -999,7 +1007,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         switch message["type"] as? String {
         case "show":
             let clip = message["clip"] as? String ?? "", kind = message["kind"] as? String ?? ""
-            if (clip + kind).allSatisfy({ $0.isLetter }) { call("show('\(clip)','\(kind)')") }
+            if (clip + kind).allSatisfy({ $0.isLetter }) { call("show('\(clip)','\(kind)',\(message["agents"] as? Bool == true))") }
         case "alarm": call("alarm()")
         case "chat":
             if message["text"] is String { wrong = "" }
@@ -1014,7 +1022,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         case "lip": call("lip(\(number("level")),\(number("wide")),\(number("round")))")
         case "show_order": call("show_(\(message["on"] as? Bool ?? false))")
         case "caption", "voicing": // the second: silent, talk; the rest: only voicing
-            if let data = try? JSONSerialization.data(withJSONObject: [message["text"] as? String ?? "", (message["silent"] ?? message["talk"]) as? Bool ?? false, message["name"] as? String ?? "", message["state"] as? String ?? "", message["colour"] as? String ?? "", message["icons"] as? [[String: Any]] ?? []]), let list = String(data: data, encoding: .utf8) { call("\(message["type"] as? String ?? "")(...\(list))") }
+            if let data = try? JSONSerialization.data(withJSONObject: [message["text"] as? String ?? "", (message["silent"] ?? message["talk"]) as? Bool ?? false, message["name"] as? String ?? "", message["state"] as? String ?? "", message["colour"] as? String ?? "", message["icons"] as? [[String: Any]] ?? [], message["alarm"] as? Bool ?? false]), let list = String(data: data, encoding: .utf8) { call("\(message["type"] as? String ?? "")(...\(list))") }
         case "hearing":
             if let data = try? JSONSerialization.data(withJSONObject: [message["text"] as? String ?? ""]) { call("hears(...\(String(decoding: data, as: UTF8.self)))") }
         case "show_window": setVisible(true)
@@ -1102,10 +1110,14 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         }
     }
 
-    // In a bubble without her voice, in the language of the last reply. Returns whether anybody could see it.
-    func show(english: String, korean: String, japanese: String) -> Bool {
-        guard !hidden, inSight else { return false }
-        handle(["type": "caption", "text": ["Korean": korean, "Japanese": japanese][UserDefaults.standard.string(forKey: "language") ?? ""] ?? english, "silent": true])
+    // What she tells the user herself. spoken, shown: in English, Korean and Japanese; shown: what her bubble says, if not the same.
+    // With no program that could say it, it is a bubble without her voice. seen: only if she is in sight. Returns whether it was told.
+    // alarm: it tells of something wrong, in a red bubble.
+    func say(_ spoken: [String], shown: [String]? = nil, seen: Bool = false, alarm: Bool = false) -> Bool {
+        guard !hidden, !seen || inSight else { return false }
+        let at = ["Korean": 1, "Japanese": 2][UserDefaults.standard.string(forKey: "language") ?? ""] ?? 0
+        if windows.all[windows.front] == nil { handle(["type": "caption", "text": (shown ?? spoken)[at], "silent": true, "alarm": alarm]) }
+        else { emit(["type": "remark", "must": true, "english": spoken[0], "korean": spoken[1], "japanese": spoken[2], "shown": shown?[at] ?? "", "alarm": alarm]) }
         return true
     }
 
@@ -1119,6 +1131,34 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
     // Only the user ends Talk: when she goes to another app, or one starts again, it goes on there.
     private struct Talk { var alone: Bool } // alone: the user wanted it private
     private var talk: Talk? { didSet { chat.keeps = talk?.alone ?? false } }
+
+    // The user takes her to an app, with the command there or with Talk.
+    private func come(to line: Int32, session: (id: String, server: String)) {
+        let same = windows.isHers(line) // from session to session of one app she says nothing
+        windows.called = true
+        windows.away = nil
+        windows.session = session
+        if !same { place = windows.app(line) } // else settle() may still have to say where she went by herself
+        if wrong == asked { wrong = "" }
+        chat.leave()
+        if line != windows.front, herVoice.talks(windows.front) { talk = Talk(alone: false) }
+        windows.front = line
+        follow()
+        herVoice.moved()
+        goOn()
+        if !same { windows.send(["type": "arrived"], to: line) }
+    }
+
+    // The command typed where she is: she is with no session, and Talk goes on in private.
+    private func part() {
+        if herVoice.talks(windows.front) { talk = Talk(alone: false) }
+        (windows.called, windows.away, windows.session, windows.last) = (false, nil, ("", ""), nil)
+        windows.front = windows.all.first { $0.value.name.isEmpty }?.key ?? 0
+        follow()
+        herVoice.moved()
+        settle(left: false)
+        goOn()
+    }
 
     private func goOn() {
         guard talk != nil, let one = windows.all[windows.front], one.last["chat_voice"]?["there"] as? Bool == true else { return }
@@ -1147,14 +1187,17 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
 
     // Also over an install, which starts this app again. Quit by the user, it begins anew.
     func keepTalk() {
-        if attached { UserDefaults.standard.set(["app": windows.app(windows.front), "at": Date()], forKey: "with") }
+        if attached { UserDefaults.standard.set(["app": windows.app(windows.front), "session": windows.session.id, "server": windows.session.server, "at": Date()], forKey: "with") }
         guard let now = herVoice.talks(windows.front) ? Talk(alone: chat.isPrivate) : talk else { return }
         UserDefaults.standard.set(["alone": now.alone, "at": Date()], forKey: "talk")
     }
 
     private func takeTalk() {
         let kept = UserDefaults.standard
-        if let with = kept.dictionary(forKey: "with"), let app = with["app"] as? String, let at = with["at"] as? Date, Date().timeIntervalSince(at) < 60 { windows.away = (app, Date() + 10) }
+        if let with = kept.dictionary(forKey: "with"), let app = with["app"] as? String, let at = with["at"] as? Date, Date().timeIntervalSince(at) < 60 {
+            windows.away = (app, Date() + 10)
+            windows.last = (app, with["session"] as? String ?? "", with["server"] as? String ?? "")
+        }
         kept.removeObject(forKey: "with")
         if let was = kept.dictionary(forKey: "talk"), let at = was["at"] as? Date, Date().timeIntervalSince(at) < 60 {
             talk = Talk(alone: was["alone"] as? Bool ?? true)
@@ -1163,14 +1206,22 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         kept.removeObject(forKey: "talk")
     }
 
-    private let noApp = "Lucy is not with an app. Type /lucy-avatar-toggle in one."
+    private var noApp: String { windows.all.values.first { !$0.call.isEmpty }?.call ?? "I'm not in any session right now." }
+    private var asked = "" // noApp as it was shown
     private(set) var wrong = "" // until Talk is pressed again or an answer comes
+    private(set) var fell = "" // why the model chosen gave way to the usual one
+
+    // The model chosen is asked again at once.
+    func retryModel() {
+        fell = ""
+        tellModel()
+    }
 
     // model: as Writer.key, or "" for the session's
     func chooseModel(_ model: String, _ effort: String) {
         UserDefaults.standard.set(model, forKey: "model")
         UserDefaults.standard.set(effort, forKey: "effort")
-        tellModel()
+        retryModel()
         NotificationCenter.default.post(name: .lucyChanged, object: nil)
     }
 
@@ -1190,27 +1241,44 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
 
     @objc private func ask(_ item: NSMenuItem) { if let name = item.representedObject as? String { call("menu('\(name)')") } }
 
+    // Whether she may use the microphone. If macOS has not asked the user yet, it does now, and again runs after the answer.
+    private func mayListen(_ again: @escaping () -> Void) -> Bool {
+        let allowed = AVCaptureDevice.authorizationStatus(for: .audio)
+        if allowed == .notDetermined { // asked here: what listens would not wait for the answer
+            AVCaptureDevice.requestAccess(for: .audio) { _ in DispatchQueue.main.async(execute: again) }
+            return false
+        }
+        if [.denied, .restricted].contains(allowed) {
+            wrong = "macOS does not let Lucy use the microphone: System Settings > Privacy & Security > Microphone"
+            _ = say(["I cannot use the microphone.", "마이크를 쓸 수 없어.", "マイクが使えないわ。"], alarm: true)
+            return false
+        }
+        return true
+    }
+
     // From the buttons beside her, see buttons.js.
     private func set(_ name: String, _ value: Any?) {
         let kept = UserDefaults.standard, number = (value as? NSNumber)?.doubleValue ?? 0, word = value as? String ?? ""
         switch name {
         case "talk" where !attached:
-            wrong = noApp
+            if let last = windows.last, let line = windows.all.first(where: { windows.app($0.key) == last.app && [last.session, ""].contains($0.value.session) })?.key {
+                guard mayListen({ [weak self] in self?.set(name, value) }) else { return }
+                talk = Talk(alone: false)
+                come(to: line, session: (last.session, last.server))
+                return
+            }
+            (asked, wrong) = (noApp, noApp)
             DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
-                guard let self, wrong == noApp else { return }
+                guard let self, wrong == asked else { return }
                 wrong = ""
                 NotificationCenter.default.post(name: .lucyChanged, object: nil)
             }
-            handle(["type": "caption", "text": noApp, "silent": true])
+            _ = say(["I'm not in any session right now. Attach me to one with the toggle command.", "지금은 어느 세션에도 없어. 토글 명령어로 세션에 붙여 줘.", "今はどのセッションにもいないわ。トグルコマンドでセッションにつないで。"], shown: [asked, asked, asked], alarm: true)
             NotificationCenter.default.post(name: .lucyChanged, object: nil)
             return
         case "talk", "private": // with the app, or with her alone; pressed for the other, it goes over there
             (wrong, talk) = ("", nil)
-            if !talking, [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .audio)) {
-                wrong = "macOS does not let Lucy use the microphone: System Settings > Privacy & Security > Microphone"
-                handle(["type": "caption", "text": "I cannot use the microphone.", "silent": true])
-                return
-            }
+            if !talking, !mayListen({ [weak self] in self?.set(name, value) }) { return }
             let on = talking, alone = name == "private", ends = on && alone == inChat
             if !ends { if alone { chat.begin() } else { chat.leave() } }
             if ends || !on { emit(["type": "talk"]) }

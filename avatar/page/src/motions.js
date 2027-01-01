@@ -394,13 +394,6 @@ const STANDBY = [
     { ...LEFT_LEG, hold: [2, 2.6], watch: 1, left: WRIST_UP, right: TAP, look: [0, 0], head: [0.03, 0, 0.11], follow: 1, face: { blink: 0.42 } },
     { ...LEFT_LEG, hold: 1.2, left: HAND.hip, right: HAND.hangLoose, look: [0, 0], head: [0.02, 0, 0.08], follow: 1, face: { blink: 0.3 } },
   ] },
-  { name: "draw a heart", keys: [
-    { ...LEFT_LEG, hold: 0.9, right: move(INKING, [0, 0.04, 0]), left: HAND.hip, look: [-0.25, 0.05], head: [0.02, 0, 0.05] },
-    { ...LEFT_LEG, draw: "right", hold: 3.3, speed: 1.35, right: { ...INKING, heart: 2.8 }, left: HAND.hip, look: [-0.3, 0.05], head: [0.03, 0, 0.07] },
-    { ...RIGHT_LEG, draw: "hold", hold: [1.5, 2], right: HAND.offerIn, left: HAND.hip, look: [-0.25, 0.1], head: [0, 0, 0.12] },
-    { ...RIGHT_LEG, draw: "hold", hold: 1, right: { ...HAND.offerIn, at: [0.13, 0.05, 0.27] }, left: HAND.hip, look: [0, 0], head: [0.03, 0, 0.08], face: { blink: 0.3 } },
-    { ...RIGHT_LEG, hold: 1, right: HAND.hangLoose, left: HAND.hip },
-  ] },
   { name: "smoke", keys: [
     { ...LEFT_LEG, hold: 0.9, right: HAND.smokeRest, left: HAND.foldUnder, cigarette: 1 },
     ...[0, 1].flatMap(() => [
@@ -448,24 +441,23 @@ const CHIN = { ...PONDER, right: HAND.chin, left: { ...HAND.foldUnder, at: [-0.0
 const FOLDED = { ...PONDER, left: HAND.foldUnder, right: HAND.fold };
 // side: the hand she uses. order: what she looks at first. pick: what she takes. doubt: the other one.
 function choose() {
-  const pick = 1 + Math.floor(Math.random() * 3), side = pick === 1 ? "right" : pick === 3 ? "left" : Math.random() < 0.5 ? "right" : "left", doubt = pick === 2 ? (side === "right" ? 1 : 3) : 2;
+  const pick = Math.random() < 0.5 ? 1 : 3, side = pick === 1 ? "right" : "left", doubt = pick === 1 ? 0 : 4;
   const order = [0, 1, 2, 3, 4].map((n) => [Math.random(), n]).sort((a, b) => a[0] - b[0]).slice(0, 3 + Math.round(Math.random())).map(([, n]) => n);
   const other = side === "right" ? "left" : "right", lean = side === "right" ? 1 : -1;
-  const see = (view) => ({ holo: "menu", view, look: [[-0.66, -0.02], [-0.36, -0.18], [0, -0.26], [0.36, -0.18], [0.66, -0.02]][view] });
-  const finger = (view, back) => move(HAND.poke, view === 2 ? [-0.2, back ? -0.1 : -0.045, 0.005 - back] : [0, back ? 0 : 0.045, -back]);
+  const see = (view) => ({ holo: "menu", view, look: [[-0.5, 0.08], [-0.48, -0.26], [0, -0.55], [0.48, -0.26], [0.5, 0.08]][view] });
+  const finger = (view, back) => move(HAND.poke, view % 4 ? [0.045, -0.02, -0.06 - back] : [0.055, 0.25, -0.07 - back]);
   const chin = { ...PONDER, [side]: HAND.chin, [other]: { ...HAND.foldUnder, at: [-0.035, -0.07, 0.15] } }, point = { ...PONDER, [other]: HAND.hip };
   return [
     { ...PONDER, ...see(2), hold: 1.1, left: HAND.offer, right: HAND.offer, head: [0.02, 0, 0] },
-    ...order.map((view, n) => ({ ...chin, ...see(view), ...(n < 2 ? LEFT_LEG : RIGHT_LEG), hold: [0.75, 1.15], head: [0.03, 0, (view - 2) * -0.05], ...(n === order.length - 1 ? { face: NARROW } : {}) })),
+    ...order.map((view, n) => ({ ...chin, ...see(view), ...(n < 2 ? LEFT_LEG : RIGHT_LEG), hold: [0.9, 1.3], head: [0.03, 0, (view - 2) * -0.05], ...(n === order.length - 1 ? { face: NARROW } : {}) })),
     { ...point, ...see(pick), hold: 0.85, [side]: finger(pick, 0.07), head: [0.04, 0, 0.05 * lean] },
-    { ...point, ...see(doubt), hold: 0.8, [side]: finger(doubt, 0.07), head: [0.04, 0, -0.07 * lean], face: NARROW },
+    { ...point, ...see(doubt), hold: 0.8, [side]: finger(doubt, 0.07), head: [0.02, 0, -0.07 * lean], face: NARROW },
     { ...point, ...see(pick), hold: 0.75, [side]: finger(pick, 0.06), head: [0.04, 0, 0.04 * lean] },
     { ...point, ...see(pick), hold: 0.3, [side]: finger(pick, 0), head: [0.06, 0, 0.04 * lean], speed: 1.5 },
     { ...point, ...see(pick), pick: 1, hold: 0.45, [side]: finger(pick, 0), head: [0.06, 0, 0.04 * lean] },
-    { ...point, ...see(pick), pick: 1, hold: 1.1, [side]: finger(pick, 0.05), look: [(pick - 2) * 0.2, -0.05], head: [0.07, 0, -0.04 * lean] },
-    { ...point, ...see(pick), pick: side, hold: 0.55, [side]: { ...move(HAND.offerIn, [0.05, 0.05, -0.02]), curl: 0.8 }, look: [(pick - 2) * 0.12, -0.2], head: [0.06, 0, 0] },
-    { ...point, ...see(pick), pick: side, hold: 0.75, [side]: HAND.temple, look: [0, -0.1], head: [0.05, 0, -0.06 * lean], face: { blink: 1 } },
-    { ...point, hold: 1.5, [side]: HAND.temple, look: [0, 0.05], head: [-0.02, 0, -0.05 * lean] },
+    { ...point, ...see(pick), pick: 1, hold: 0.9, [side]: finger(pick, 0.06), head: [0.07, 0, -0.04 * lean] },
+    { ...point, ...see(pick), pick: 1, hold: 0.5, [side]: HAND.hangLoose, head: [0.12, 0, 0], speed: 1.2 },
+    { ...point, ...see(pick), pick: 1, hold: 0.9, [side]: HAND.hangLoose, head: [0.02, 0, 0.03 * lean] },
     { ...PONDER, hold: 0.9, [side]: HAND.hangLoose, [other]: HAND.hip, look: [0, 0], head: [0, 0, 0.02 * lean] },
   ];
 }
@@ -630,14 +622,45 @@ const DOUBLE = [
   { ...TEAM, ...LEFT_LEG, hold: [2, 2.8], left: HAND.low, right: move(HERS, [0.03, 0.04, 0]), look: [0.05, -0.15], ghost: { ...TYPES, at: [0.24, 0.55, -0.4] } },
   { ...TEAM, hold: 1.2, left: HAND.low, right: HAND.offerIn, look: [0, 0.05], ghost: { ...SOUL, at: [0, 0.03, -0.12], size: 1, level: 0.7, left: HAND.hangLoose, right: HAND.hangLoose, fly: 0.6, face: { blink: 1 } } },
 ];
+// Her small copies for subagents, behind her and turned a little inwards. Each has its own place, size and work, and its screen of LAYOUTS.crew before its hands.
+const POSTS = [
+  { at: [-0.25, 1.32, -0.4], size: 0.27, yaw: 0.21, turn: [0.16, 0, 0] },
+  { at: [0.27, 1.05, -0.36], size: 0.38, yaw: -0.23, turn: [0.02, 0, -0.05], leftFoot: [0.18, -0.02, -0.12, 0.1, 0, 0.12], rightFoot: [0.04, -0.03, 0.03, 0, 0, 0.1] },
+  { at: [-0.29, 0.55, -0.38], size: 0.33, yaw: 0.24, turn: [0.12, 0, 0.04], leftFoot: [0.12, -0.02, 0.06, 0, 0, 0.1], rightFoot: [0.06, -0.03, -0.12, 0.1, 0, 0.12] },
+  { at: [0.28, 0.6, -0.42], size: 0.28, yaw: -0.23, turn: [0.08, 0, 0.1], leftFoot: [0.1, 0, 0.1, 0, 0, 0.1], rightFoot: [0.13, -0.02, -0.15, 0.2, 0, 0.15] },
+];
+const TAPS = { left: HAND.type, right: move(HAND.touch, [-0.02, 0.03, 0.02]), look: [0.1, 0.05], head: [0.02, 0, -0.04] };
+const APART = move(HAND.touch, [0.06, 0.15, 0]), CLOSE = move(HAND.pinch, [-0.03, 0.15, 0.01]);
+// What each does at its screen: types, types from a page, pulls a drawing apart and notes what it saw, swipes and types.
+const ACTS = [
+  [TYPES, TYPES, TAPS, { ...TYPES, head: [0.08, 0, -0.03], spine: [0.05, 0, 0] }],
+  [{ ...TYPES, look: [0, -0.05], head: [0.02, 0, 0.03] }, TYPES, { ...TYPES, look: [0.1, -0.1], head: [0.03, 0, -0.04] }, TAPS],
+  [{ left: CLOSE, right: CLOSE, look: [0, 0], head: [0.04, 0, 0] }, { left: APART, right: APART, look: [0, 0.05], head: [0.02, 0, 0.03], speed: 0.8 }, { left: HAND.low, right: { ...HAND.poke, at: [0.1, 0.16, 0.25] }, look: [-0.1, 0], head: [0.04, 0, -0.04] }, { left: HAND.type, right: HAND.type, look: [0, -0.25], head: [0.07, 0, 0] }],
+  [{ left: HAND.low, right: move(HAND.touch, [0.02, 0.1, -0.03]), look: [-0.2, 0] }, { left: HAND.low, right: move(HAND.touch, [-0.07, 0.11, -0.02]), look: [0.15, 0], spine: [0, 0.03, -0.06], speed: 1.2 }, { left: HAND.type, right: HAND.type, look: [0, -0.25], head: [0.06, 0, 0] }],
+];
+// out: how many have left, one after the other.
+const copies = (step, out = 4) => POSTS.map((post, i) => i < out && { ...SOUL, ...ACTS[i][(step + i) % ACTS[i].length], ...post, fly: [0.62, 0.5, 0.56, 0.46][i] });
+const CREW = { ...JACK, holo: "crew", send: 2 };
+const TOSS = [move(HAND.offer, [0.06, 0.1, 0.02]), move(HAND.offer, [0.02, 0.02, 0])];
 const WIND = { ...HAND.whipUp, at: [0.3, 0.34, 0.11], elbow: [1, -0.25, 0.2] };
 const LASH = { ...JACK, holo: "wall", wire: 1, sway: 0.4 }, WHIP = { ...HAND.whipDown, at: [0.03, -0.01, 0.33], elbow: [1, 0, 0.3] };
 const BUILD = { ...JACK, holo: "edit", cube: "build" }, PICK = move(HAND.pinch, [-0.012, 0.012, 0.006]), CLOSED = { curl: [0.5, 0.55, 0.75, 0.82], thumb: 0.95 };
 const PIECES = [["right", [0.24, 0.12, 0.17], 0.4], ["left", [0.22, -0.04, 0.2], 0.3], ["right", [0.17, 0.2, 0.2], 0.25], ["left", [0.26, 0.1, 0.13], 0.45], ["right", [0.21, -0.07, 0.17], 0.3], ["left", [0.14, 0.2, 0.22], 0.2]]; // hand, where the pieces are, how far she looks aside
 const OVERARM = { from: "chest", at: [0.18, 0.185, 0.085], elbow: [0.5, -1, 0.55], fingers: [0.05, 0.8, -0.55], palm: [-0.12, -0.55, -0.8], curl: 0.14, thumb: 0.2 };
 const SHEET = { from: "chest", at: [0.1, 0.0, 0.225], elbow: [0.6, -1, -0.2], fingers: [-0.3, 0.6, 0.8], palm: [-1, 0, 0.1], curl: 0.3 };
+const NEAR = { ...HAND.trace, at: [0.148, 0.25, 0.176] }, LEAF = { ...HAND.trace, at: [0.167, 0.23, 0.2] }, ROW = (up) => ({ ...HAND.trace, at: [0.166, up, 0.238] }), SPOT = (out, up) => ({ ...HAND.trace, at: [0.148 + 0.79 * out, up, 0.176 - 0.62 * out] }); // a finger on the screen pulled near, on the page, on a row of both, on a place of the screen pulled near
+const PULL_NEAR = [
+  { ...JACK, holo: "desk", hold: [1.2, 1.8], left: HAND.type, right: HAND.type, look: [0.28, 0.02], head: [0.03, 0, -0.04], spine: [0.03, 0.05, 0] },
+  { ...JACK, holo: "desk", hold: 0.45, speed: 1.3, left: { ...HAND.touch, at: [0.18, 0.09, 0.22], curl: 0.1 }, right: HAND.type, look: [0.4, 0.08], head: [0, 0, -0.05], spine: [0.02, 0.09, 0] },
+  { ...JACK, ...LEFT_LEG, holo: "deskStudy", hold: 0.8, speed: 0.9, left: { ...HAND.touch, at: [0.15, 0.08, 0.17], curl: 0.5 }, right: HAND.low, look: [0.3, 0.1], head: [0.02, 0, -0.04] },
+];
+const PUT_BACK = [
+  { ...JACK, holo: "desk", hold: 0.6, speed: 1.2, left: { ...HAND.touch, at: [0.18, 0.09, 0.22], curl: 0.1 }, right: HAND.type, look: [0.35, 0.05], head: [0.02, 0, -0.03] },
+  { ...JACK, holo: "desk", hold: [1.2, 1.8], left: HAND.type, right: HAND.type, look: [-0.1, -0.15], head: [0.05, 0, 0.02] },
+];
+const NEARER = { ...JACK, ...LEFT_LEG, holo: "deskStudy", right: HAND.chin, spine: [0.05, -0.03, -0.1], face: NARROW };
 const WORKING = [
-  { name: "type", for: ["shell", "write"], keys: [
+  { name: "type", keys: [
     { ...JACK, holo: "desk", hold: [1.8, 2.8], left: HAND.type, right: HAND.type, look: [-0.22, -0.12], head: [0.05, 0, 0.03], spine: [0.03, 0, 0] },
     { ...JACK, holo: "desk", hold: [1.2, 2], left: HAND.type, right: move(HAND.type, [0, 0.03, 0.01]), look: [0.25, 0.04], head: [0.02, 0, -0.04], spine: [0.03, 0.05, 0] },
     { ...JACK, holo: "desk", hold: 0.6, left: HAND.type, right: move(HAND.touch, [-0.02, 0.03, 0.02]), look: [-0.25, 0.08], head: [0.02, 0, 0.04] },
@@ -647,6 +670,21 @@ const WORKING = [
     { ...JACK, ...LEFT_LEG, holo: "deskLog", hold: [1.3, 1.8], left: HAND.foldUnder, right: HAND.chin, look: [0.3, 0.1], head: [0.02, 0, -0.07], face: NARROW },
     { ...JACK, ...RIGHT_LEG, holo: "deskMatrix", hold: [1.3, 1.8], left: HAND.hip, right: move(HAND.touch, [0.03, 0.06, 0]), look: [-0.3, 0.1], head: [0.02, 0, 0.06] },
     { ...JACK, holo: "desk", hold: 0.7, left: HAND.type, right: HAND.type, look: [0, -0.2], head: [0.05, 0, 0] },
+  ] },
+  { name: "study one", lines: "log", keys: [
+    ...PULL_NEAR,
+    { ...NEARER, hold: 0.7, left: NEAR, look: [0.32, 0.16], head: [0.03, 0, -0.06] },
+    { ...NEARER, hold: 2.2, speed: 0.38, left: move(NEAR, [0.005, -0.18, 0.005]), look: [0.32, -0.1], head: [0.07, 0, -0.06], spine: [0.07, -0.03, -0.1] },
+    { ...NEARER, hold: [0.9, 1.4], left: move(NEAR, [0, -0.09, 0]), look: [0.32, 0], head: [0.05, 0, -0.1], spine: [0.06, -0.03, -0.1] },
+    ...PUT_BACK,
+  ] },
+  { name: "study a drawing", drawing: "log", keys: [
+    ...PULL_NEAR,
+    { ...NEARER, hold: 0.9, left: SPOT(-0.065, 0.3), look: [0.24, 0.18], head: [0.02, 0, -0.04] },
+    { ...NEARER, hold: 1, speed: 0.75, left: SPOT(0.005, 0.17), look: [0.32, 0], head: [0.06, 0, -0.07], spine: [0.07, -0.03, -0.1] },
+    { ...NEARER, hold: 1, speed: 0.75, left: SPOT(0.07, 0.27), look: [0.4, 0.14], head: [0.03, 0, -0.1] },
+    { ...NEARER, hold: [0.9, 1.4], left: HAND.low, look: [0.32, 0.08], head: [0.04, 0, -0.1], spine: [0.06, -0.03, -0.1] },
+    ...PUT_BACK,
   ] },
   { name: "swipe", keys: [
     { ...JACK, ...LEFT_LEG, holo: "wall", hold: 0.8, right: move(HAND.touch, [0.02, -0.02, -0.03]), left: HAND.low, look: [-0.35, 0.08] },
@@ -666,14 +704,32 @@ const WORKING = [
     { ...JACK, ...LEFT_LEG, holo: "orbit", hold: [1.6, 2.6], right: HAND.port, left: { ...HAND.offer, work: 0.6 }, look: [0.35, 0.05], head: [0, 0, 0.1] },
     { ...JACK, ...LEFT_LEG, holo: "orbit", hold: [1.6, 2.6], right: HAND.port, left: move(HAND.touch, [0.02, -0.03, 0]), look: [-0.2, 0.1], head: [-0.02, 0, 0.09] },
   ] },
-  { name: "scan", for: ["read"], keys: [
+  { name: "scan", keys: [
     { ...JACK, ...LEFT_LEG, holo: "read", hold: 0.9, right: HAND.trace, left: HAND.low, look: [-0.32, 0.16], head: [0, 0, 0.05] },
     { ...JACK, ...LEFT_LEG, holo: "read", hold: 2.4, speed: 0.38, right: move(HAND.trace, [0.01, -0.21, 0.01]), left: HAND.low, look: [-0.32, -0.16], head: [0.05, 0, 0.05] },
     { ...JACK, ...LEFT_LEG, holo: "read", hold: 0.6, speed: 1.2, right: move(HAND.touch, [-0.07, 0, 0.02]), left: HAND.low, look: [-0.1, 0.05] },
     { ...JACK, ...RIGHT_LEG, holo: "read", hold: 0.7, right: HAND.trace, left: HAND.hip, look: [-0.32, 0.16], head: [0, 0, -0.06] },
     { ...JACK, ...RIGHT_LEG, holo: "read", hold: 2.4, speed: 0.38, right: move(HAND.trace, [0.01, -0.21, 0.01]), left: HAND.hip, look: [-0.32, -0.14], head: [0.04, 0, -0.06] },
   ] },
-  { name: "assemble", for: ["edit"], keys: [
+  { name: "leaf through", keys: [
+    { ...JACK, ...RIGHT_LEG, holo: "readNear", hold: 0.8, right: LEAF, left: HAND.hip, look: [-0.32, 0.16], head: [0, 0, -0.05] },
+    { ...JACK, ...RIGHT_LEG, holo: "readNear", hold: 1.9, speed: 0.42, right: move(LEAF, [0.005, -0.2, 0.005]), left: HAND.hip, look: [-0.32, -0.06], head: [0.04, 0, -0.05] },
+    { ...JACK, ...RIGHT_LEG, holo: "readNear", hold: 0.55, speed: 1.1, right: LEAF, left: HAND.hip, look: [-0.32, 0.12], head: [0.02, 0, -0.05] },
+    { ...JACK, ...RIGHT_LEG, holo: "readNear", hold: 0.6, right: LEAF, left: HAND.chin, look: [-0.32, 0.16], head: [0.02, 0, -0.06], face: NARROW },
+    { ...JACK, ...RIGHT_LEG, holo: "readNear", hold: 2.2, speed: 0.35, right: move(LEAF, [0.005, -0.12, 0.003]), left: HAND.chin, look: [-0.32, 0], head: [0.06, 0, -0.07], face: NARROW },
+    { ...JACK, ...RIGHT_LEG, holo: "readNear", hold: [1, 1.5], right: HAND.low, left: HAND.chin, look: [-0.3, 0.05], head: [0.03, 0, -0.09], face: NARROW },
+  ] },
+  { name: "compare two", keys: [
+    { ...JACK, holo: "editPair", hold: 0.8, left: HAND.low, right: HAND.low, look: [-0.33, 0.12], head: [0.02, 0, 0.04] },
+    ...[0.23, 0.08].flatMap((up, n) => [
+      { ...JACK, holo: "editPair", hold: 1.05, speed: 0.7, right: ROW(up), left: n ? ROW(0.17) : HAND.low, look: [-0.28, up - 0.1], head: [0.02 + n * 0.03, 0, 0.03], ...(n ? { face: NARROW } : {}) },
+      { ...JACK, holo: "editPair", hold: 0.95, speed: 0.7, right: ROW(up - 0.06), left: ROW(up), look: [0.28, up - 0.1], head: [0.02 + n * 0.03, 0, -0.02], ...(n ? { face: NARROW } : {}) },
+    ]),
+    { ...JACK, holo: "editPair", hold: 0.5, left: HAND.low, right: ROW(0.08), look: [-0.33, -0.02], head: [0.06, 0, 0.06], face: NARROW },
+    { ...JACK, ...LEFT_LEG, holo: "editPair", hold: 0.35, speed: 1.5, left: HAND.hip, right: { ...HAND.poke, at: [0.166, 0.08, 0.25] }, look: [-0.3, -0.02], head: [0.05, 0, 0.05] },
+    { ...JACK, ...LEFT_LEG, holo: "editPair", hold: [1.1, 1.6], left: HAND.hip, right: move(HAND.touch, [0.02, 0, 0]), look: [-0.2, 0.05], head: [0.02, 0, 0.08] },
+  ] },
+  { name: "assemble", keys: [
     { ...BUILD, snap: 0, hold: 0.7, left: PICK, right: PICK, look: [0, -0.28], head: [0.06, 0, 0] },
     ...PIECES.flatMap(([side, at, look], n) => {
       const other = side === "left" ? "right" : "left", way = side === "left" ? 1 : -1, there = { from: "chest", at, elbow: [0.6, -1, -0.2], fingers: [0.15, at[1] > 0.05 ? 0.75 : 0.25, 0.75], palm: [-0.4, -0.4, 0.8] };
@@ -701,20 +757,28 @@ const WORKING = [
     { ...JACK, ...LEFT_LEG, holo: "web", globe: 1, hold: [1.2, 1.8], left: HAND.globe, right: { ...HAND.trace, at: [0.055, 0.06, 0.235] }, look: [-0.05, -0.15], head: [0.08, 0, 0.07] },
     { ...JACK, ...LEFT_LEG, holo: "web", globe: 1, hold: [1, 1.6], left: HAND.globe, right: HAND.low, look: [-0.35, 0.1], head: [0, 0, 0.03] },
   ] },
-  { name: "dispatch", for: ["agent"], keys: [
+  { name: "dispatch", keys: [
     { ...JACK, holo: "agents", hold: 0.7, left: HAND.pinch, right: HAND.pinch, look: [0, -0.2], head: [0.05, 0, 0] },
-    ...[1, 2, 3, 4].flatMap((n) => {
-      const hand = n % 2 ? "right" : "left", other = n % 2 ? "left" : "right", x = n % 2 ? -1 : 1;
+    ...[1, 2, 3, 4, 5, 6].flatMap((n) => {
+      const hand = n % 2 ? "right" : "left", other = n % 2 ? "left" : "right", x = n % 2 ? -1 : 1, row = (n - 1) >> 1;
       return [
-        { ...JACK, holo: "agents", send: n, hold: 0.45, speed: 1.5, [hand]: move(HAND.offer, [0.05, n > 2 ? -0.02 : 0.1, 0.02]), [other]: HAND.pinch, look: [0.35 * x, n > 2 ? -0.1 : 0.2], spine: [0, 0.09 * x, 0] },
+        { ...JACK, holo: "agents", send: n, hold: 0.45, speed: 1.5, [hand]: move(HAND.offer, [0.05, [0.1, 0.04, -0.02][row], 0.02]), [other]: HAND.pinch, look: [0.35 * x, [0.2, 0.05, -0.1][row]], spine: [0, 0.09 * x, 0] },
         { ...JACK, holo: "agents", send: n, hold: 0.4, left: HAND.pinch, right: HAND.pinch, look: [0, -0.15], head: [0.04, 0, 0] },
       ];
     }),
-    { ...JACK, ...LEFT_LEG, holo: "agents", send: 4, hold: [2.4, 3.4], left: HAND.foldUnder, right: HAND.fold, look: [-0.3, 0.12], head: [0, 0, 0.08] },
-    { ...JACK, ...LEFT_LEG, holo: "agents", send: 4, hold: [2, 3], left: HAND.foldUnder, right: HAND.fold, look: [0.35, 0.05], head: [0.02, 0, 0.03] },
+    { ...JACK, ...LEFT_LEG, holo: "agents", send: 6, hold: [2.4, 3.4], left: HAND.foldUnder, right: HAND.fold, look: [-0.3, 0.12], head: [0, 0, 0.08] },
+    { ...JACK, ...LEFT_LEG, holo: "agents", send: 6, hold: [2, 3], left: HAND.foldUnder, right: HAND.fold, look: [0.35, 0.05], head: [0.02, 0, 0.03] },
   ] },
-  { name: "work with her double", for: ["agent"], keys: DOUBLE },
-  { name: "a double for once", whole: 1, keys: DOUBLE },
+  { name: "send her copies", for: ["agent"], keys: [
+    { ...CREW, hold: 0.6, left: HAND.pinch, right: HAND.pinch, look: [0, -0.2], head: [0.05, 0, 0] },
+    { ...CREW, ghosts: copies(0, 1), hold: 0.45, speed: 1.6, left: TOSS[1], right: TOSS[0], spine: [-0.03, 0.06, 0], look: [-0.4, 0.4], head: [-0.06, 0, 0.04] },
+    { ...CREW, ghosts: copies(0, 2), hold: 0.55, speed: 1.5, left: TOSS[0], right: TOSS[1], spine: [-0.02, -0.07, 0], look: [0.4, 0.15], head: [-0.01, 0, -0.04] },
+    { ...CREW, ghosts: copies(0, 3), hold: 0.5, speed: 1.5, left: TOSS[1], right: TOSS[0], spine: [0.03, 0.06, 0], look: [-0.4, -0.25], head: [0.05, 0, 0.04] },
+    { ...CREW, ghosts: copies(0), hold: 0.8, speed: 1.4, left: TOSS[0], right: HAND.low, spine: [0.04, -0.06, 0], look: [0.35, -0.35], head: [0.09, 0, -0.04] },
+    { ...CREW, ...LEFT_LEG, ghosts: copies(1), hold: [1.6, 2.2], left: HAND.foldUnder, right: HAND.fold, look: [-0.45, 0.3], head: [-0.03, 0, 0.08] },
+    { ...CREW, hold: 1.2, exhale: 1, left: HAND.foldUnder, right: HAND.fold, look: [-0.3, 0.15], head: [0.04, 0, 0.05] },
+  ] },
+  { name: "work with her double", whole: 1, keys: DOUBLE },
   { name: "monowire", whole: 1, keys: [
     { ...LASH, wire2: 1, ...RIGHT_LEG, hold: 1.0, speed: 0.9, right: { ...HAND.sweep, at: [0.23, -0.12, 0.12] }, left: { ...HAND.sweep, at: [0.21, -0.14, 0.1] }, spine: [0.02, 0.05, 0.1], look: [-0.15, -0.25], head: [0.07, 0, -0.03], face: { blink: 0.4, angry: 0.1 } },
     { ...LASH, wire2: 1, ...RIGHT_LEG, cut: 3, hold: 0.6, speed: 1.1, hips: [-0.02, 0.006, -0.01], turn: [0, -0.1, -0.02], right: WIND, left: HAND.aside, spine: [-0.1, -0.4, 0.06], shrug: [0, 0.06], look: [0.25, 0.05], head: [0, 0.1, 0.02], face: { angry: 0.3, blink: 0.15 } },
@@ -767,7 +831,7 @@ const WORKING = [
     { ...JACK, ...LEFT_LEG, holo: "desk", toss: 3, hold: 0.75, left: HAND.type, right: OVERARM, look: [0.15, -0.2], head: [0.05, 0, 0.03] },
     { ...JACK, holo: "desk", hold: [1.2, 1.8], left: HAND.type, right: HAND.type, look: [0, -0.18], head: [0.05, 0, 0] },
   ] },
-  { name: "breach", for: ["shell"], keys: [
+  { name: "breach", keys: [
     { ...JACK, holo: "breach", hold: [1.8, 2.8], right: HAND.temple, left: HAND.touch, spine: [0.07, 0, 0], look: [-0.15, -0.12], head: [0.1, 0, 0.05] },
     { ...JACK, holo: "breach", hold: [1.4, 2.2], right: HAND.temple, left: move(HAND.touch, [-0.05, 0.02, 0.02]), spine: [0.08, 0.05, 0], look: [0.2, -0.05], head: [0.1, 0, 0.02] },
     { ...JACK, holo: "breach", hold: 0.9, right: HAND.guard, left: move(HAND.touch, [0.05, 0.02, 0]), spine: [0, 0, 0], look: [0, 0.05], head: [0, 0, 0] },
@@ -829,37 +893,42 @@ const BORED = [
   ] },
 ];
 
-const PASTIMES = ["flick her lighter", "fidget spinner", "drink water", "gaze at the moon", "glitch", "stretch", "side stretch", "shoulder stretch", "smoke", "squat and smoke", "play with her hair", "legs crossed", "blow a bubble", "it is late", "neck", "roll shoulders", "chest stretch"];
+const PASTIMES = ["flick her lighter", "fidget spinner", "drink water", "gaze at the moon", "glitch", "stretch", "side stretch", "shoulder stretch", "smoke", "squat and smoke", "play with her hair", "legs crossed", "blow a bubble", "it is late", "neck", "roll shoulders", "chest stretch", "toe taps", "ankle", "rock on heels", "twist", "hands behind", "legs crossed, arms folded", "look at hand", "look around", "look far", "over the shoulder"];
 export const WAITING = [...BORED, ...STANDBY.filter((m) => PASTIMES.includes(m.name))];
 // Small things that come over her.
-const SMALL = ["sneeze", "glitch", "tuck hair"];
+const SMALL = ["sneeze", "glitch", "tuck hair", "blow a bubble", "roll shoulders", "neck"];
 export const ASIDES = STANDBY.filter((m) => SMALL.includes(m.name));
+// She sends the screens behind her: the hand crosses, sweeps them away and falls, and her head goes after them. left: what the other hand does.
+const sweep = (left, stance = {}) => [
+  { ...stance, front: 1, hold: 0.5, left, right: move(HAND.across, [0.05, 0, 0]), spine: [0.05, 0.2, 0.03], look: [0.35, -0.1], head: [0.06, 0.1, -0.06], follow: 0, face: { blink: 0.4 } },
+  { ...stance, hold: 0.24, speed: 2.6, left, right: { ...HAND.sweep, at: [0.29, 0.03, 0.04], curl: 0.2 }, turn: [0, -0.1, 0], spine: [0, -0.28, -0.04], look: [-0.7, 0.05], head: [0, -0.22, 0.06], follow: 0, face: { blink: 0.2 } },
+  { ...stance, hold: 0.55, speed: 0.8, left, right: { ...HAND.aside, at: [0.27, 0.13, -0.12] }, turn: [0, -0.16, 0.02], spine: [-0.02, -0.32, -0.06], shrug: [0.04, -0.03], look: [-0.95, 0.12], head: [-0.03, -0.3, 0.08], follow: 0 },
+  { ...stance, hold: 0.7, speed: 0.7, exhale: 1, left, right: HAND.hangLoose, turn: [0, -0.04, 0], spine: [0.03, -0.1, 0.03], shrug: [-0.05, -0.05], look: [-0.3, -0.05], head: [0.05, -0.1, 0.04], follow: 0, face: { blink: 0.6 } },
+];
 const RACK = [
   { front: 1, hold: 0.6, left: { ...HAND.explain, at: [0.17, 0.14, 0.17] }, right: { ...HAND.explain, at: [0.17, 0.14, 0.17] }, look: [0, -0.15], head: [0.03, 0, 0], follow: 0 },
   { ...RACKED, front: 1, hold: 1.5, spine: [0.26, 0, 0], head: [0.28, 0, 0.03], face: { blink: 1 } },
   ...[1, -1, 1].map((way) => ({ ...RACKED, front: 1, hold: 0.4, spine: [0.25, 0.04 * way, 0], head: [0.26, 0.17 * way, 0.05 * way], face: { blink: 1, ee: 0.15 } })),
-  { front: 1, hold: 0.55, left: HAND.clutch, right: move(HAND.across, [0.05, 0, 0]), spine: [0.08, 0.2, 0], look: [0.3, -0.1], head: [0.1, 0, -0.06], follow: 0, face: { blink: 0.4 } },
-  { hold: 0.26, speed: 3, left: HAND.clutch, right: HAND.sweep, turn: [0, -0.1, 0], spine: [0.02, -0.3, 0], look: [-0.6, 0], head: [0.04, 0, 0.05], follow: 0, face: { blink: 0.2 } },
-  { hold: 0.9, speed: 0.55, left: HAND.clutch, right: move(HAND.sweep, [0.03, -0.04, -0.03]), turn: [0, -0.13, 0], spine: [0.02, -0.37, 0], look: [-0.8, 0], head: [0.04, 0, 0.05], follow: 0, face: { blink: 0.2 } },
+  ...sweep(HAND.clutch).slice(0, 3),
   { hold: 1.3, exhale: 1, left: { ...HAND.explain, at: [0.2, 0.06, 0.16] }, right: HAND.aside, spine: [0.09, -0.05, 0], shrug: [-0.07, -0.07], look: [0, -0.1], head: [0.12, 0, 0.07], follow: 0, speed: 0.85, face: { blink: 0.7, ou: 0.45 } },
 ];
 const GIVE_UP = [
   { front: 1, hold: 0.9, left: HAND.low, right: HAND.low, spine: [-0.04, 0, 0], shrug: [0.07, 0.07], look: [0, -0.15], head: [-0.03, 0, 0], follow: 0, face: { blink: 0.5 } },
   { front: 1, hold: 1.5, speed: 0.7, exhale: 1, left: HAND.hip, right: HAND.low, spine: [0.1, 0, 0.03], shrug: [-0.08, -0.08], look: [0, -0.35], head: [0.16, 0, 0.06], follow: 0, face: { blink: 0.9, ou: 0.45 } },
-  { front: 1, hold: 0.5, left: HAND.hip, right: move(HAND.across, [0.05, 0, 0]), spine: [0.06, 0.2, 0], look: [0.3, -0.1], head: [0.08, 0, -0.04], follow: 0, face: { blink: 0.4 } },
-  { hold: 0.26, speed: 3, left: HAND.hip, right: HAND.sweep, turn: [0, -0.1, 0], spine: [0.02, -0.3, 0], look: [-0.6, 0], head: [0.04, 0, 0.05], follow: 0, face: { blink: 0.2 } },
-  { hold: 0.9, speed: 0.55, left: HAND.hip, right: move(HAND.sweep, [0.03, -0.04, -0.03]), turn: [0, -0.13, 0], spine: [0.02, -0.37, 0], look: [-0.8, 0], head: [0.04, 0, 0.05], follow: 0, face: { blink: 0.2 } },
-  { hold: 0.9, left: HAND.hip, right: HAND.hangLoose, look: [0, -0.05], head: [0.04, 0, 0.05], follow: 0, face: { blink: 0.5 } },
+  ...sweep(HAND.hip),
+  { hold: 0.7, left: HAND.hip, right: HAND.hangLoose, look: [0, -0.05], head: [0.04, 0, 0.05], follow: 0, face: { blink: 0.5 } },
 ];
 const WAVE_OFF = [
   { front: 1, ...LEFT_LEG, hold: 1.4, left: HAND.foldUnder, right: HAND.fold, look: [0, -0.2], head: [0.04, 0, 0.08], follow: 0, face: { blink: 0.4 } },
-  { front: 1, ...LEFT_LEG, hold: 0.45, left: HAND.foldUnder, right: move(HAND.across, [0.05, 0, 0]), look: [0.25, -0.1], follow: 0 },
-  { hold: 0.26, speed: 3, left: HAND.foldUnder, right: HAND.sweep, turn: [0, -0.1, 0], spine: [0.02, -0.3, 0], look: [-0.6, 0], head: [0.04, 0, 0.05], follow: 0, face: { blink: 0.2 } },
-  { hold: 0.9, speed: 0.55, left: HAND.foldUnder, right: move(HAND.sweep, [0.03, -0.04, -0.03]), turn: [0, -0.13, 0], spine: [0.02, -0.37, 0], look: [-0.8, 0], head: [0.04, 0, 0.05], follow: 0, face: { blink: 0.2 } },
+  ...sweep(HAND.foldUnder, LEFT_LEG).slice(0, 3),
   { ...LEFT_LEG, hold: 0.8, left: HAND.foldUnder, right: HAND.fold, look: [-0.2, 0.1], head: [0, 0, 0.06], follow: 0 },
 ];
 export const AWAY = [RACK, GIVE_UP, WAVE_OFF];
-export const CHECK = { ...LEFT_LEG, hold: 1.7, turn: [0, 0.34, 0.05], spine: [-0.03, 0.42, -0.06], look: [1.25, 0.2], head: [-0.04, 0.12, -0.05], left: HAND.hip, right: HAND.hangLoose, follow: 0 };
+// A look over her shoulder at what hangs behind her: up, then down.
+export const CHECK = [
+  { ...LEFT_LEG, hold: 1, speed: 0.8, turn: [0, 0.22, 0.03], spine: [-0.03, 0.3, -0.05], shrug: [0.04, -0.02], look: [1, 0.3], head: [-0.07, 0.42, -0.08], left: HAND.hip, right: HAND.hangLoose, follow: 0 },
+  { ...LEFT_LEG, hold: 0.9, speed: 0.6, turn: [0, 0.2, 0.03], spine: [0.02, 0.27, -0.04], look: [0.95, -0.15], head: [0.06, 0.36, -0.03], left: HAND.hip, right: HAND.hangLoose, follow: 0, face: { blink: 0.25 } },
+];
 const DONE = { follow: 0, dream: 0, moon: 0, jiggle: "", exhale: 0 };
 export const FULL = { ...DONE, hold: 1.15, turn: [0, -0.3, 0], spine: [-0.03, -0.38, 0], look: [-1.2, 0.2], head: [-0.04, -0.1, 0] };
 export const FULL_LOW = { ...DONE, hold: 1.2, look: [0.1, 0.6], head: [-0.12, 0, 0.04] };
@@ -1004,14 +1073,18 @@ const SPEAKING = [
 export const PAUSE = { ...REST, left: HAND.clasp, right: move(HAND.clasp, [0, 0.02, 0.012]), head: [0.01, 0, 0.04] };
 
 // Left and right exchanged.
-const SIDED = ["plug", "target", "view", "deep", "send"];
+const SIDED = ["plug", "target", "view", "deep"];
 export const canFlip = (m) => !m.oneSided && !m.keys.some((k) => SIDED.some((name) => k[name]));
 export function flip(key) {
   const k = { ...REST, ...key }, other = { left: "right", right: "left" }, turn = ([a, b, c]) => [a, -b, -c], side = (v) => other[v] || v;
   return { ...k, mirror: !k.mirror, hips: [-k.hips[0], k.hips[1], k.hips[2]], turn: turn(k.turn), spine: turn(k.spine), head: turn(k.head), look: [-k.look[0], k.look[1]], shrug: [k.shrug[1], k.shrug[0]],
     left: k.right, right: k.left, leftFoot: k.rightFoot, rightFoot: k.leftFoot, jiggle: side(k.jiggle), draw: side(k.draw), crack: side(k.crack), grab: side(k.grab), duck: side(k.duck), pen: side(k.pen), spinner: side(k.spinner), lighter: side(k.lighter), moon: k.moon && -k.moon, slide: k.slide && -k.slide,
-    ghost: k.ghost && { ...flip({ ...k.ghost, mirror: true }), at: [-k.ghost.at[0], k.ghost.at[1], k.ghost.at[2]] } };
+    ghost: k.ghost && { ...flip({ ...k.ghost, mirror: true }), at: [-k.ghost.at[0], k.ghost.at[1], k.ghost.at[2]] },
+    ghosts: k.ghosts && k.ghosts.map((g) => g && ({ ...flip({ ...g, mirror: true }), at: [-g.at[0], g.at[1], g.at[2]], yaw: -g.yaw })) };
 }
+
+// Her small copies at their posts, see withCrew() in main.js. mirrored: she sent them the other way round.
+export const atPosts = (step, mirrored) => (mirrored ? flip({ ghosts: copies(step) }).ghosts : copies(step));
 
 for (const m of STANDBY) m.keys = m.keys.flatMap((k) => (typeof k === "string" ? STANDBY.find((o) => o.name === k).keys : [k]));
 export const WORN = STANDBY.find((m) => m.name === "worn out");
@@ -1465,7 +1538,7 @@ export const ENOUGH = [
 ];
 
 // [title, [[label, what to ask for], ...]]
-const BREAKS = ["flick her lighter", "fidget spinner","blow a bubble", "a braindance", "worn out", "it is late", "glitch", "draw a heart", "drink water", "smoke", "squat and smoke", "gaze at the moon", "phone call", "sneeze"];
+const BREAKS = ["flick her lighter", "fidget spinner","blow a bubble", "a braindance", "worn out", "it is late", "glitch", "drink water", "smoke", "squat and smoke", "gaze at the moon", "phone call", "sneeze"];
 const LABELS = { cube: "turn the cube", chin: "chin in hand", scratch: "scratch head", scan: "read a page", assemble: "put it together", globe: "turn the globe", dispatch: "send out windows", type: "type fast", expand: "open a large screen", "jacked in": "work with the cable in", neck: "rub neck", ankle: "turn ankle", twist: "twist back", tilt: "tilt head", nails: "look at nails", "squat and smoke": "crouch and smoke", stand: "just stand", "legs crossed, arms folded": "legs crossed and arms folded",
   "rest with a hand on her hip": "rest with a hand on the hip", "play with her hair": "play with hair", "flick her lighter": "flick the lighter", "go through her notes": "go through notes", "hands on her hips": "hands on hips", "rub her forehead": "rub forehead", "count on her fingers": "count on fingers", "bite her nails": "bite nails", "work with her double": "work with a double",
   "snap her fingers": "snap fingers", "a thumb over her shoulder": "a thumb over the shoulder", "her nails meanwhile": "nails meanwhile", "a hand to her forehead": "a hand to the forehead" };

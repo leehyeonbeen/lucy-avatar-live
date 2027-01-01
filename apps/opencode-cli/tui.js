@@ -46,7 +46,7 @@ function setup(context) {
         return { text, error: "No answer" };
       } catch (err) { return { text: "", error: reason(err), asleep: /not found/i.test(reason(err)) }; }
     } });
-    return firstWords((pick.model ? [pick.model, own] : [own]).map(on), own, pick.variant);
+    return firstWords([on(pick.model || own)], own, pick.variant);
   }
 
   // ---- The box ---------------------------------------------------------------
@@ -97,7 +97,7 @@ function setup(context) {
     folder: import.meta.dirname,
     name: terminal(),
     called: { english: "OpenCode CLI", korean: "오픈코드 CLI", japanese: "オープンコードのCLI" },
-    hide: "Type /lucy-avatar-toggle\nto show Lucy again",
+    hide: "Open LucyAvatarLive\nto show Lucy again",
     family: "opencode",
     icons: [LOGO, TERMINAL],
     spawn: start,
@@ -117,7 +117,6 @@ function setup(context) {
     if (type === "session.inbox.enqueued" && told.item.type === "user") {
       last = told.sessionID;
       delivery = told.item.delivery || delivery;
-      if (last === onScreen) lucy.toFront();
       // Others send to sessions too; what was sent from here is no longer in the box.
       if (box.hers(told.item.payload.text) || ((last === onScreen || !onScreen) && prompt() && !prompt().plainText.trim())) box.submitted();
     }
@@ -129,25 +128,20 @@ function setup(context) {
     if (route.type === "plugin" || id === onScreen) return;
     onScreen = id;
     lucy.goTo(id);
-    if (id && id === last) lucy.toFront();
   }
 
   keymap.layer(() => ({
     mode: "global",
     commands: [
-      { id: "lucy.avatar", title: "Lucy Avatar: Toggle avatar", group: "Lucy Avatar", palette: true, slash: { name: "lucy-avatar-toggle" }, run: () => lucy.toggle() },
+      { id: "lucy.avatar", title: "Lucy Avatar: Toggle avatar", group: "Lucy Avatar", palette: true, slash: { name: "lucy-avatar-toggle" }, run: () => { look(); lucy.toggle(); } },
     ],
   }));
 
-  const entered = () => lucy.toFront();
-
   lucy.begin();
   look();
-  renderer.on("focus", entered);
   const looking = setInterval(look, LOOK);
   return () => {
     clearInterval(looking);
-    renderer.off("focus", entered);
     deaf();
     lucy.end();
   };

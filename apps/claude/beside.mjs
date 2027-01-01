@@ -34,8 +34,7 @@ const ask = (message) => new Promise((resolve, reject) => {
 
 // The name given by /rename or by Claude Code itself; else that of the folder. No call of a mod tells it.
 const sessions = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude"), "sessions");
-function title(at) {
-  if (at && away && at.id === away.id) return away.name;
+function title() {
   try {
     const { sessionId, name, nameSource } = JSON.parse(fs.readFileSync(path.join(sessions, `${process.ppid}.json`), "utf8"));
     if (sessionId === now.id && name && nameSource !== "derived") return name;
@@ -51,7 +50,7 @@ const RECORDS = path.join(os.homedir(), "Library/Application Support/Claude/clau
 let read = 0; // bytes of the log
 let mine; // the app's id of this session
 let focused; // the app's id of the session; null: a new one
-let away = null; // { id, name } of the session on screen, if it is not running
+let away = false; // another session is on screen
 let paused = false; // Talk, while away
 
 function readLog() {
@@ -72,37 +71,26 @@ function record(id) {
   } catch { return {}; } // one of the terminal, or not written yet
 }
 
-function runs(id) {
-  return !!id && fs.readdirSync(sessions).some((file) => {
-    try {
-      const one = JSON.parse(fs.readFileSync(path.join(sessions, file), "utf8"));
-      return one.sessionId === id && process.kill(one.pid || parseInt(file), 0);
-    } catch { return false; }
-  });
-}
-
 let settled; // what follow() has done last
 function follow() {
   try { readLog(); } catch { return; }
   if (focused === undefined || !now.id || settled === `${focused} ${now.id}`) return;
-  const { cliSessionId, title: name } = focused ? record(focused) : { title: "New session" };
+  const { cliSessionId } = focused ? record(focused) : {};
   if (cliSessionId === now.id) mine = focused;
   if (mine !== undefined && focused === mine) {
-    away = null;
-    lucy.goTo(now.id);
-    lucy.toFront();
+    away = false;
     if (paused && lucy.isHere()) lucy.toggleTalk(now.id);
     paused = false;
   } else if (!cliSessionId && /^local_(?!cli_)/.test(focused)) {
     return; // it is about to run
-  } else if (!runs(cliSessionId)) {
+  } else {
+    // She stays with this session, but its box is not there: Talk rests.
     if (lucy.talksTo(now.id)) {
       lucy.toggleTalk(now.id);
       paused = true;
     }
-    away = { id: focused || "none", name: name || "Claude" };
-    lucy.goTo(away.id);
-  } // else the mod in it tells
+    away = true;
+  }
   settled = `${focused} ${now.id}`;
 }
 
@@ -127,9 +115,9 @@ const lucy = common.lucy({
   folder: path.dirname(fileURLToPath(import.meta.url)),
   name: desktop ? "Claude" : terminal(),
   called: desktop ? { english: "Claude", korean: "클로드", japanese: "クロード" } : { english: "Claude Code CLI", korean: "클로드 코드 CLI", japanese: "クロードコードのCLI" },
-  hide: "Type /lucy-avatar-toggle\nto show Lucy again",
+  hide: "Open LucyAvatarLive\nto show Lucy again",
   family: "claude",
-  oneWindow: desktop,
+  oneSession: true,
   icons: desktop ? [LOGO] : [LOGO, TERMINAL],
   spawn: start,
   run: (work) => void Promise.resolve().then(work).catch((err) => console.error("Lucy Avatar", err)),
@@ -138,7 +126,7 @@ const lucy = common.lucy({
   position: () => ({ x: -1e5, y: -1e5 }), // off every screen: she looks for a place herself
   active: async (at) => at.id === now.id && running,
   jobs: async (at) => at.id !== now.id ? [] : ask({ do: "agents" }).then((list) => list.map((id) => ({ id, agent: true })).concat([...jobs].map((id) => ({ id })))),
-  session: async (at) => ({ title: title(at), model: await model() }),
+  session: async (at) => ({ title: title(), model: await model() }),
   title,
   messages: async (at, most) => at.id !== now.id ? [] : ask({ do: "messages", most }).then((list) => list.reverse()),
   own: model,
@@ -163,12 +151,10 @@ const hears = {
     lucy.renamed(); // its name is written a moment later
   },
   toggle: () => lucy.toggle(),
-  entered: () => lucy.toFront(),
   box: (told) => { text = told.text; },
   state: ({ status }) => { asks = status === "waiting"; },
   sent: ({ mine }) => {
     text = "";
-    lucy.toFront();
     lucy.moveOn(now.id);
     if (!mine) box.submitted();
   },

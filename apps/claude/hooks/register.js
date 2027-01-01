@@ -1,12 +1,10 @@
 // Lucy in Claude Code. A mod has no Node and no setTimeout, so all she does is in beside.mjs, which runs next to it:
 // this tells it what happens and does what it asks. Both write one JSON object per line.
 // https://code.claude.com/docs/en/plugins/mods/api
-const FOCUS = { plugin: "engine", key: "focus" };
 
 let beside = null;
 let begun = false;
 let over = false; // beside.mjs has ended, or did not start
-let focus = "";
 
 function tell($, message) {
   if (beside) void $.process.send({ token: beside, text: JSON.stringify(message) + "\n" }).catch(() => {});
@@ -74,7 +72,7 @@ async function submit($, text) {
 
 export function register(on) {
   on("session.start", async ($, e, next) => {
-    await $.command.register({ name: "lucy-avatar-toggle", description: "Show or hide Lucy", immediate: true });
+    await $.command.register({ name: "lucy-avatar-toggle", description: "Attach Lucy to this session, or detach her", immediate: true });
     return next(e);
   });
 
@@ -94,11 +92,6 @@ export function register(on) {
 
   on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
     if (!begun) void begin($, e.surface);
-    const { value } = await $.state.get(FOCUS);
-    if (value !== focus) {
-      focus = value;
-      if (value === "focused") tell($, { on: "entered" });
-    }
     return next(e);
   });
 

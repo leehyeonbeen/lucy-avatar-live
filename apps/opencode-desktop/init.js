@@ -47,7 +47,7 @@ module.exports = plugin.defineWindow((ctx) => {
       const res = await Server.RequestAsync("POST", to + GENERATE, { prompt, ...(use ? { model: use } : {}) }, { ...where, timeout: 120 }), out = part(res);
       return { text: (out && out.text) || "", error: res.error || `The server answered ${res.status}`, asleep: res.status === 404 };
     } });
-    return firstWords([...(pick.model ? [on("", pick.model), on("local:", pick.model)] : []), on("", own)], own, pick.variant);
+    return firstWords(pick.model ? [on("", pick.model), on("local:", pick.model)] : [on("", own)], own, pick.variant);
   }
 
   async function messages(at, most) {
@@ -170,7 +170,7 @@ module.exports = plugin.defineWindow((ctx) => {
     folder: "${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode}/plugins/opencode-lucy-avatar",
     name: "OpenCode",
     called: { english: "OpenCode", korean: "오픈코드", japanese: "オープンコード" },
-    hide: "Type /lucy-avatar-toggle\nto show Lucy again",
+    hide: "Open LucyAvatarLive\nto show Lucy again",
     family: "opencode",
     icons: [LOGO],
     spawn: (script, heard, ended) => {

@@ -14,6 +14,7 @@ const lucy = common.lucy({
   name: "", // no app
   alone: true,
   hide: "Open LucyAvatarLive\nto show Lucy again",
+  call: "I'm not in any session right now. Type /lucy-avatar-toggle to attach me to one.",
   family: them[0].app,
   icons: [],
   called: {},
@@ -30,8 +31,8 @@ const lucy = common.lucy({
   own: async () => null,
   words: async (prompt, at, pick) => {
     const errors = [];
-    for (const way of them) {
-      const got = await way.words(prompt, pick);
+    for (const way of pick.model ? them.filter((one) => one.app === pick.app) : them) {
+      const got = await way.words(prompt, { ...pick, only: !!pick.model });
       if (got.text.trim()) return got;
       errors.push(got.error);
     }

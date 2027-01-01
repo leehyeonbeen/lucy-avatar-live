@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { canvas, gain } from "../shared.js";
 import { PALETTES } from "./palettes.js";
 
+const WIDE = 78; // points of the window, whatever her size
+
 export class Bubble {
   constructor(scene, body) {
     this.body = body; this.size = 0; this.speed = 0; this.face = 0; this.picture = null; this.high = 0; // metres it takes over her head
@@ -43,13 +45,14 @@ export class Bubble {
     if (picture?.complete && picture.naturalWidth) this.picture = picture; else picture = null;
     this.face += ((picture ? 1 : 0) - this.face) * gain(dt, this.size < 0.1 ? 90 : 6);
     this.speed += (((on ? 1 : 0) - this.size) * 260 - this.speed * 22) * dt; this.size += this.speed * dt;
-    this.sprite.visible = this.size > 0.03; this.high = Math.max(0, this.size) * 0.14 * (1 + 0.6 * this.face);
+    this.sprite.visible = this.size > 0.03; this.high = 0;
     if (!this.sprite.visible) return;
     this.draw(time);
     const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
     this.body.bone("head").getWorldPosition(this.sprite.position).addScaledVector(right, 0.085);
     this.sprite.position.y += 0.225 + Math.sin(time * 1.7) * 0.006;
-    const size = this.size * (1 + 0.6 * this.face);
-    this.sprite.scale.set(0.222 * size, 0.172 * size, 1);
+    const point = (2 * camera.position.distanceTo(this.sprite.position) * Math.tan((camera.getEffectiveFOV() * Math.PI) / 360)) / window.innerHeight; // metres
+    const wide = this.size * (1 + 0.6 * this.face) * WIDE * point;
+    this.sprite.scale.set(wide, wide * (256 / 330), 1); this.high = Math.max(0, wide) * 0.78;
   }
 }

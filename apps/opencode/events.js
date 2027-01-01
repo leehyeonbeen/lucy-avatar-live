@@ -44,7 +44,7 @@ function tuned(model, list, variant) {
   return { id: model.id, providerID: model.providerID, ...(effort ? { variant: effort.id } : {}) };
 }
 
-// Asks the model picked, else the session's own, and returns { text, error }.
+// Asks each way in turn and returns { text, error } of the first that answers.
 // ways: [{ model, list, ask }], best first; list(): the models there; ask(model): { text, error, asleep }
 async function firstWords(ways, own, variant) {
   let got = { text: "", error: "No answer" };

@@ -72,7 +72,7 @@ final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func tellOfUpdate() {
         let kept = UserDefaults.standard, told = kept.integer(forKey: "told")
         guard let count = Int(installer.behind) else { return }
-        if count < told || (count > told && overlay.show(english: "A new version is here. Open LucyAvatarLive to update.", korean: "새 버전이 나왔어. LucyAvatarLive에서 업데이트해.", japanese: "新しいバージョンが出たわ。LucyAvatarLiveで更新して。")) { kept.set(count, forKey: "told") }
+        if count < told || (count > told && overlay.say(["A new version is here. Open Lucy Avatar Live to update.", "새 버전이 나왔어. 루시 아바타 라이브에서 업데이트해.", "新しいバージョンが出たわ。ルーシーアバターライブで更新して。"], shown: ["A new version is here. Open LucyAvatarLive to update.", "새 버전이 나왔어. LucyAvatarLive에서 업데이트해.", "新しいバージョンが出たわ。LucyAvatarLiveで更新して。"], seen: true)) { kept.set(count, forKey: "told") }
     }
 
     private func renew() {
@@ -135,7 +135,10 @@ final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 openChat: { [overlay] in
                     if overlay.hidden { overlay.setVisible(true) }
                     overlay.press("chat")
-                }, choose: { [overlay] in overlay.chooseModel($0, $1) }, check: { [overlay, connection] in connection.check(overlay.writer, again: true, anew: true) })))
+                }, choose: { [overlay] in overlay.chooseModel($0, $1) }, check: { [overlay, connection] in
+                    overlay.retryModel()
+                    connection.check(overlay.writer, again: true, anew: true)
+                }, fell: { [overlay] in overlay.fell })))
             page.sizingOptions = [.minSize, .maxSize] // as high as what is in it, as nothing scrolls
             new.contentView = page
             new.isReleasedWhenClosed = false
@@ -245,7 +248,7 @@ extension Notification.Name { static let pluginsChanged = Notification.Name("plu
 // What the window shows of her and can do.
 struct Lucy {
     var hidden = { false }, talking = { false }, inChat = { false }, chatOpen = { false }, writer = { Writer() }, connection = { Connection.Now() }, wrong = { "" }
-    var toggle = {}, talk = {}, privately = {}, openChat = {}, choose: (String, String) -> Void = { _, _ in }, check = {}
+    var toggle = {}, talk = {}, privately = {}, openChat = {}, choose: (String, String) -> Void = { _, _ in }, check = {}, fell = { "" } // fell: why the model chosen gave way to the usual one
 }
 
 // One line of `install.sh --list`.
@@ -297,6 +300,14 @@ final class Installer: ObservableObject {
         get { SMAppService.mainApp.status == .enabled }
         set {
             do { if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { wrong = error.localizedDescription }
+            objectWillChange.send()
+        }
+    }
+    var echo: Bool {
+        get { UserDefaults.standard.object(forKey: "echo") as? Bool ?? true }
+        set {
+            UserDefaults.standard.set(newValue, forKey: "echo")
+            herVoice.tellEars()
             objectWillChange.send()
         }
     }
@@ -429,6 +440,12 @@ struct SettingsView: View {
                     card("General") {
                         HStack { Text("Open at login"); Spacer(); Toggle("", isOn: $installer.login).toggleStyle(.switch).controlSize(.small).labelsHidden() }.padding(.vertical, 6)
                         Divider()
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) { Text("Echo cancellation"); Text("Removes this Mac's audio from the microphone during Talk.").font(.callout).foregroundStyle(.secondary) }
+                            Spacer()
+                            Toggle("", isOn: $installer.echo).toggleStyle(.switch).controlSize(.small).labelsHidden().disabled(!FileManager.default.isExecutableFile(atPath: pageFolder + "/ears"))
+                        }.padding(.vertical, 6)
+                        Divider()
                         update.padding(.vertical, 6)
                     }
                 }
@@ -439,7 +456,7 @@ struct SettingsView: View {
                     parts("voice", "Voice and Talk")
                     parts("avatar", "Avatar")
                     card("") {
-                        line("Reinstall dependencies", "Downloads the voice again.", good: false, id: "reinstall") { Button("Reinstall…") { reinstall() } }.padding(.vertical, 8)
+                        line("Reinstall dependencies", "Freshly reinstalls everything under Voice and Talk above, except Hex.", good: false, id: "reinstall") { Button("Reinstall…") { reinstall() } }.padding(.vertical, 8)
                     }
                 }
             }
@@ -456,7 +473,7 @@ struct SettingsView: View {
 
     private var banner: some View {
         VStack(spacing: 6) {
-            Text("To attach Lucy to an app, type there").font(.title3)
+            Text("To attach Lucy to a session, type there").font(.title3)
             HStack(spacing: 10) {
                 Text("/lucy-avatar-toggle").font(.system(size: 34, weight: .bold, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.5).textSelection(.enabled)
                 Button {
@@ -464,7 +481,7 @@ struct SettingsView: View {
                     NSPasteboard.general.setString("/lucy-avatar-toggle", forType: .string)
                 } label: { Image(systemName: "doc.on.doc") }.help("Copy")
             }
-            Text("Type it again to hide Lucy.").font(.callout).foregroundStyle(.secondary)
+            Text("Type it again to detach Lucy.").font(.callout).foregroundStyle(.secondary)
             HStack(spacing: 12) {
                 big(lucy.hidden() ? "Show Lucy" : "Hide Lucy", "", lucy.hidden() ? "eye" : "eye.slash", lucy.hidden() ? Self.teal : Self.grey, lucy.toggle)
                 big(withApp ? "Talk on" : "Talk off", attached ?? "Not with an app", withApp ? "mic.fill" : "mic.slash.fill", withApp ? Self.teal : Self.grey, app: attached == nil ? nil : windows.all[windows.front], lucy.talk)
@@ -493,6 +510,7 @@ struct SettingsView: View {
     @ViewBuilder private var writer: some View {
         let now = lucy.writer(), link = lucy.connection(), its = now.models.filter { $0["app"] == now.app }, ofSession = now.chosen.isEmpty
         let ofProvider = its.filter { $0["providerID"] == now.provider }
+        let fell = lucy.fell(), good = fell.isEmpty ? link.good : false
         VStack(spacing: 4) {
             pick("App", ofSession ? "" : now.app, [("", now.usual)] + unique(now.models, "app", "appName")) { app in
                 lucy.choose(now.models.first { $0["app"] == app }.map(Writer.key) ?? "", "")
@@ -509,8 +527,11 @@ struct SettingsView: View {
                 Text("Connection")
                 Spacer()
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Circle().fill(link.good.map { $0 ? Color.green : .red } ?? .gray).frame(width: 8, height: 8)
-                    Text(link.text).foregroundStyle(link.good.map { $0 ? Color.green : .red } ?? .secondary).lineLimit(4).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                    Circle().fill(good.map { $0 ? Color.green : .red } ?? .gray).frame(width: 8, height: 8)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(fell.isEmpty ? link.text : fell).foregroundStyle(good.map { $0 ? Color.green : .red } ?? .secondary).lineLimit(4).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                        if !ofSession, good == false { Text("Falls back to \(now.usual)").font(.caption).foregroundStyle(.secondary) }
+                    }
                     Spacer(minLength: 4)
                     Button("Check", action: lucy.check).controlSize(.small).disabled(link.good == nil).help("Asks the model for one line: how long its answer takes")
                 }.padding(.leading, 12).frame(width: 230, alignment: .leading).frame(minHeight: 24)
@@ -574,7 +595,7 @@ struct SettingsView: View {
     private func reinstall() {
         let ask = NSAlert()
         ask.messageText = "Reinstall dependencies?"
-        ask.informativeText = "This downloads about 5.5 GB. Lucy has no voice until it is done."
+        ask.informativeText = "Everything under Voice and Talk, except Hex, is downloaded again: about 5.5 GB. Lucy has no voice until it is done."
         ask.addButton(withTitle: "Reinstall")
         ask.addButton(withTitle: "Cancel")
         if ask.runModal() == .alertFirstButtonReturn { installer.change("reinstall", ["--reinstall"]) }

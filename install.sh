@@ -15,7 +15,7 @@
 #   --update       gets the newest from GitHub and installs it, for what is installed now
 #   --model        makes characters/lucy/lucy.vrm again, see avatar/README.md
 #   --config DIR   the folder with OpenCode's settings, if it is not the usual one
-set -euo pipefail
+set -Eeuo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 ID=opencode-lucy-avatar
@@ -58,7 +58,8 @@ part() { printf '        %-16s%-41s%s%s%s\n' "$1" "$2" "$dim" "$3" "$plain"; } #
 line() { printf '%s%s%s  %s  %s\n' "$dim" "$(date +%T)" "$plain" "$1" "$2"; }
 ok() { line "${green}✓${plain}" "$1"; }
 fail() { printf '\n%s✗ %s%s\n' "$red" "$1" "$plain" >&2; [ $# -eq 1 ] || printf '  %s\n' "${@:2}" >&2; exit 1; }
-trap 'fail "The installer stopped at line $LINENO: $BASH_COMMAND" "All it did is in $LOG"' ERR
+# Not in $(...) and the like: what fails there is often meant to.
+trap '[ "$BASH_SUBSHELL" -gt 0 ] || fail "The installer stopped at line $LINENO: $BASH_COMMAND" "All it did is in $LOG"' ERR
 
 # Runs a command, with all it says in the log.
 work() { # WHAT COMMAND...
@@ -86,7 +87,7 @@ counted() { # FOLDER MB COMMAND...
     before=$(du -sm "$folder" | cut -f1)
     "$@" &
     job=$!
-    trap 'kill "$job" 2>/dev/null; exit 130' INT
+    trap 'pkill -P "$job" 2>/dev/null; kill "$job" 2>/dev/null; exit 130' INT # its children first: they would go on without it
     while kill -0 "$job" 2>/dev/null; do
         sleep 1
         now=$(($(du -sm "$folder" | cut -f1) - before))
@@ -109,7 +110,7 @@ while [ $# -gt 0 ]; do
         --build | --model | --list | --parts | --only-voice | --reinstall | --alone | --models | --words | --behind | --update) only=$1 ;;
         --add | --remove) [ $# -ge 2 ] || fail "$1 needs an app, such as desktop"; only=$1; apps=$2; shift ;;
         --apps) [ $# -ge 2 ] || fail "--apps needs a list, such as desktop,claude"; apps=$2; shift ;;
-        --config) [ $# -ge 2 ] || fail "--config needs a folder"; config=$2; shift ;;
+        --config) [ $# -ge 2 ] && [ -d "$2" ] || fail "--config needs a folder that is there"; config=$2; shift ;;
         -h | --help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) fail "There is no option $1" "./install.sh --help lists them" ;;
     esac
@@ -150,7 +151,7 @@ build_avatar() {
     fi
     rm -f "$BUILD"/characters/*.js
     work "Build the 3D model and motions" within "$page" node build.mjs "$BUILD"
-    node -p "require('$page/node_modules/three/package.json').version" > "$BUILD/three-version"
+    node -p 'require(process.argv[1]).version' "$page/node_modules/three/package.json" > "$BUILD/three-version"
     work "Build the plugin for OpenCode (CLI)" within "$HERE" "$page/node_modules/.bin/esbuild" "$HERE/apps/opencode-cli/tui.js" --bundle --format=esm --platform=node --target=esnext '--external:@opencode/*' '--external:@opentui/*' --external:solid-js --log-level=warning --outfile="$BUILD/tui.js"
     copy_alone
     # OpenCode refuses a plugin with a file over 2 MiB.
@@ -158,9 +159,18 @@ build_avatar() {
         work "Build $APP" swiftc -O "$HERE/avatar/Overlay.swift" "$HERE"/app/*.swift -o "$BUILD/avatar-overlay.new"
         mv "$BUILD/avatar-overlay.new" "$BUILD/avatar-overlay"
     fi
-    if [ ! -x "$BUILD/ears" ] || [ "$HERE/avatar/Ears.swift" -nt "$BUILD/ears" ]; then
-        work "Build the microphone for Talk" swiftc -O "$HERE/avatar/Ears.swift" -o "$BUILD/ears.new"
-        mv "$BUILD/ears.new" "$BUILD/ears"
+    # Talk needs macOS 15, and older ones cannot build this.
+    if older 15 "$(sw_vers -productVersion)"; then rm -f "$BUILD/ears"
+    elif [ ! -x "$BUILD/ears" ] || [ "$HERE/avatar/Ears.swift" -nt "$BUILD/ears" ]; then
+        # Without it Talk listens with the plain microphone, so this may fail.
+        echo "== $(date +%T) Build the microphone for Talk" >> "$LOG"
+        if swiftc -O "$HERE/avatar/Ears.swift" -o "$BUILD/ears.new" >> "$LOG" 2>&1 < /dev/null; then
+            mv "$BUILD/ears.new" "$BUILD/ears"
+            ok "Build the microphone for Talk"
+        else
+            rm -f "$BUILD/ears" "$BUILD/ears.new"
+            line "-" "The microphone for Talk was not built: Lucy cannot be interrupted while speaking. Why is in $LOG"
+        fi
     fi
     make_app
 }
@@ -193,6 +203,7 @@ make_app() {
     of_terminal > "$inside/terminal.sh"
     from_github > "$inside/commit"
     find "$inside" \( -name .DS_Store -o -name __pycache__ \) -prune -exec rm -rf {} +
+    xattr -cr "$new" # what the Finder adds to a download would be refused
     # Known by its name alone, or macOS would ask for the microphone again after each build.
     codesign --force --sign - -r="designated => identifier \"$(plutil -extract CFBundleIdentifier raw "$new/Contents/Info.plist")\"" "$new" >> "$LOG" 2>&1
     rm -rf "${THE_APP:?}"
@@ -399,7 +410,7 @@ list() {
 }
 one_part() { # KIND NAME WHAT PATH [WHAT IS MEASURED] [NOTE] [STATE]
     local size="" state=""
-    if [ -n "$4" ] && [ -e "$4" ]; then size=$(du -shL "${5:-$4}" | cut -f1 | sed -E 's/ //g; s/([KMG])$/ \1B/') state=${7:-installed}; fi
+    if [ -n "$4" ] && [ -e "$4" ]; then size=$(du -shL "${5:-$4}" 2>/dev/null | cut -f1 | sed -E 's/ //g; s/([KMG])$/ \1B/' || true) state=${7:-installed}; fi
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$size" "$4" "$state" "${6:-}"
 }
 parts() {
@@ -583,6 +594,7 @@ copy_claude() {
     ok "Added to Claude Code$dim  ${CLAUDE/#$HOME/~}$plain"
 }
 
+[ "$(id -u)" != 0 ] || fail "Run it without sudo" "As root it would leave files that you cannot change later."
 mkdir -p "$LOCAL"
 [ -z "$INSIDE" ] || case "$only" in "" | --build | --model) fail "The app cannot build itself" "Run ./install.sh in the folder you downloaded" ;; esac
 ASKS='^--(list|parts|alone|models|words|behind)$' # these change nothing
@@ -618,12 +630,13 @@ look
 done
 
 if [ "$only" = --add ] || [ "$only" = --remove ]; then
-    chosen=()
+    chosen=() at=""
     for i in "${!APPS[@]}"; do
         chosen[$i]=""
         if installed "$i"; then chosen[$i]=yes; fi
         [ "${APPS[$i]}" != "$apps" ] || at=$i
     done
+    [ -n "$at" ] || fail "$only does not know $apps" "It takes one of: ${APPS[*]}"
     if [ "$only" = --remove ]; then
         chosen[$at]=""
         take_out
@@ -661,6 +674,15 @@ step "3D avatar"
 about "Builds the 3D model, motions and window on this Mac." ""
 build_avatar
 
+# Before the voice: if that fails, all else is in place.
+step "Add to your apps"
+does="allow Lucy Avatar"
+! installed 0 || does="press Reload"
+about "Puts a small plugin into each app you chose." ""
+take_out
+[ -z "${chosen[0]}${chosen[1]}" ] || copy_opencode
+[ -z "${chosen[2]}${chosen[3]}" ] || copy_claude
+
 step "Voice (optional)"
 why=$(no_voice)
 [ "$voice" = no ] || [ -n "$why" ] || about_voice
@@ -668,7 +690,7 @@ if [ "$voice" = ask ]; then
     if [ -d "$VOICE/.venv" ]; then
         voice=yes
     elif [ -z "$why" ] && [ -t 0 ]; then
-        read -r -p "        Add the voice? [y/N] " answer
+        read -r -p "        Add the voice? [y/N] " answer || answer=""
         case "$answer" in [yY]*) voice=yes ;; *) voice=no ;; esac
         echo
     else
@@ -680,14 +702,6 @@ elif [ -d "$VOICE/.venv" ]; then about "It is installed already and stays as it 
 elif [ -n "$why" ]; then about "Left out. $why" "All else works without it."
 else about "Left out. To add it later: open $APP > Status."; fi
 
-step "Add to your apps"
-does="allow Lucy Avatar"
-! installed 0 || does="press Reload"
-about "Puts a small plugin into each app you chose." ""
-take_out
-[ -z "${chosen[0]}${chosen[1]}" ] || copy_opencode
-[ -z "${chosen[2]}${chosen[3]}" ] || copy_claude
-
 echo
 echo "$bold${green}Done.$plain Now:"
 now=0
@@ -696,8 +710,8 @@ next() { now=$((now + 1)); printf '  %s. %s\n' "$now" "$1"; }
 [ -z "${chosen[2]}" ] || next "Claude (Mac app): start a new session in the Code tab."
 [ -z "${chosen[1]}${chosen[3]}" ] || next "CLI: start it again, if it is running."
 [ "$voice" != yes ] || next "To speak to Lucy: open the app Hex once and choose a speech model."
-next "Type ${bold}/lucy-avatar-toggle$plain there to show or hide Lucy."
+next "Type ${bold}/lucy-avatar-toggle$plain there to attach Lucy to a session, and again to detach Lucy."
 echo
 echo "All settings are in the app $bold$APP$plain, which opens now."
 show() { if [ -t 1 ]; then open "$THE_APP"; else open -g "$THE_APP" --args --quiet; fi; }
-show 2>/dev/null || { sleep 3; show; } # it refuses while the one before is leaving
+show 2>/dev/null || { sleep 3; show; } || true # it refuses while the one before is leaving, and where there is no screen

@@ -1,8 +1,6 @@
 // Screens in the air around her.
 import * as THREE from "three";
-import { Turntable } from "./turntable.js";
 import { PALETTES } from "./palettes.js";
-import { PLANS } from "./plans.js";
 import { canvas, facing, position, gain } from "../shared.js";
 
 const BYTES = ["1C", "BD", "55", "E9", "7A", "FF"];
@@ -20,6 +18,7 @@ const LAYOUTS = {
   desk: { matrix: [-37, 0.25, 0.37, 0.27, 0.3], log: [41, 0.18, 0.37, 0.2, 0.24], strip: [0, 0.455, 0.33, 0.3, 0.075] },
   deskLog: { matrix: [-37, 0.25, 0.37, 0.27, 0.3], log: [35, 0.25, 0.31, 0.24, 0.29], strip: [0, 0.455, 0.33, 0.3, 0.075] },
   deskMatrix: { matrix: [-34, 0.27, 0.32, 0.28, 0.32], log: [41, 0.18, 0.37, 0.2, 0.24], strip: [0, 0.455, 0.33, 0.3, 0.075] },
+  deskStudy: { matrix: [-46, 0.28, 0.38, 0.2, 0.22], log: [38, 0.23, 0.32, 0.29, 0.37], strip: [0, 0.455, 0.33, 0.3, 0.075] },
   wall: { matrix: [-37, 0.24, 0.39, 0.27, 0.28], log: [37, 0.24, 0.39, 0.25, 0.28], strip: [0, 0.455, 0.33, 0.3, 0.08] },
   small: { matrix: [0, 0.1, 0.36, 0.13, 0.155], log: [58, 0.32, 0.36, 0.12, 0.14], strip: [-54, 0.36, 0.36, 0.15, 0.04] },
   wide: { matrix: [0, 0.2, 0.39, 0.44, 0.34], net: [68, 0.36, 0.39, 0.18, 0.16], strip: [0, -0.05, 0.39, 0.34, 0.08] },
@@ -39,11 +38,16 @@ const LAYOUTS = {
   aroundPair: { nodes: [-47, -0.14, 0.34, 0.08, 0.2], term: [-19, -0.27, 0.34, 0.21, 0.2], todo: [47, -0.14, 0.34, 0.08, 0.2], trend: [19, -0.27, 0.34, 0.2, 0.2], memo: [-47, -0.38, 0.34, 0.07, 0.2], status: [47, -0.38, 0.34, 0.09, 0.2] },
   call: { call: [36, 0.08, 0.42, 0.155, 0.194], voice: [36, -0.056, 0.42, 0.155, 0.055] },
   read: { doc: [-33, 0.17, 0.39, 0.31, 0.42], log: [50, 0.3, 0.39, 0.2, 0.24], strip: [47, 0.08, 0.39, 0.24, 0.062] },
+  readNear: { doc: [-38, 0.19, 0.35, 0.32, 0.45], log: [52, 0.3, 0.39, 0.18, 0.22], strip: [47, 0.08, 0.39, 0.24, 0.062] },
+  editPair: { diff: [-35, 0.23, 0.38, 0.27, 0.32], doc: [34, 0.23, 0.38, 0.25, 0.32], strip: [0, 0.455, 0.33, 0.28, 0.07] },
   edit: { diff: [-46, 0.24, 0.39, 0.29, 0.32], doc: [48, 0.24, 0.39, 0.22, 0.3], strip: [0, 0.455, 0.33, 0.28, 0.07] },
   web: { tabs: [-48, 0.24, 0.39, 0.27, 0.27], log: [50, 0.26, 0.39, 0.22, 0.26], strip: [0, 0.455, 0.33, 0.28, 0.07] },
-  agents: { matrix: [0, -0.02, 0.4, 0.2, 0.2], strip: [0, 0.455, 0.33, 0.28, 0.07] },
+  agents: { matrix: [0, 0.13, 0.4, 0.2, 0.2], strip: [0, 0.455, 0.33, 0.28, 0.07], agent1: [-46, 0.49, 0.35, 0.19, 0.112], agent2: [43, 0.5, 0.35, 0.19, 0.112], agent3: [-56, 0.345, 0.345, 0.19, 0.112], agent4: [53, 0.34, 0.345, 0.19, 0.112], agent5: [-60, 0.2, 0.34, 0.19, 0.112], agent6: [57, 0.18, 0.34, 0.19, 0.112] },
+  // Behind her, before the hands of each small copy, what it works at, and over two of them how far they are. See POSTS in motions.js: the same bearing from 0.8 m before her, a hand's reach nearer.
+  crew: { matrix: [0, 0.06, 0.4, 0.2, 0.2], strip: [0, 0.455, 0.33, 0.28, 0.07] },
   dive: { matrix: [13.5, 0.15, 1.1, 0.15, 0.19, 0, 0.03], doc: [-17, -0.27, 1.1, 0.13, 0.15, 0, 0.12], log: [-15, 0.39, 1.16, 0.15, 0.19, 0, -0.05], map: [-14, -0.1, 1.1, 0.15, 0.15, 0, 0.06], net: [13, 0.42, 1.16, 0.16, 0.14, 0, -0.04], code: [4, 0.6, 1.1, 0.13, 0.11, 0, 0.1], tail: [-17, 0.16, 1.1, 0.13, 0.11, 0, -0.08], diff: [14, -0.15, 1.1, 0.13, 0.15, 0, 0.09], tabs: [-5, 0.64, 1.1, 0.14, 0.13, 0, 0.13], strip: [-13, 0.04, 1.1, 0.18, 0.05, 0, -0.06], vitals: [0, 0.03, 0.34, 0.2, 0.13] },
   slide: { slide: [-42, 0.2, 0.42, 0.31, 0.207] },
+  menu: { option0: [-42, 0.37, 0.39, 0.2, 0.25], option1: [-41, 0.08, 0.39, 0.2, 0.25], option2: [0, -0.15, 0.4, 0.2, 0.25], option3: [41, 0.08, 0.39, 0.2, 0.25], option4: [42, 0.37, 0.39, 0.2, 0.25] },
   team: { matrix: [0, -0.07, 0.39, 0.44, 0.2], strip: [0, 0.075, 0.39, 0.3, 0.05], tabs: [60, -0.14, 0.39, 0.18, 0.16], doc: [12.5, 0.2, 1.1, 0.15, 0.2, 0, 0.03], net: [14.5, 0.5, 1.1, 0.16, 0.14, 0, -0.05], diff: [21, 0.02, 1.1, 0.14, 0.15, 0, 0.09], code: [3, 0.67, 1.1, 0.14, 0.12, 0, 0.1], log: [-12.5, 0.44, 1.1, 0.15, 0.19, 0, -0.05], map: [-15, 0.06, 1.1, 0.15, 0.15, 0, 0.06], tail: [-21.5, 0.21, 1.1, 0.14, 0.12, 0, -0.08] },
   denied: { warning: [0, 0.0, 0.42, 0.3, 0.122] },
   danger: { matrix: [13.5, 0.15, 1.1, 0.15, 0.19, 0, 0.03], doc: [-17, -0.27, 1.1, 0.13, 0.15, 0, 0.12], log: [-15, 0.39, 1.16, 0.15, 0.19, 0, -0.05], map: [-14, -0.1, 1.1, 0.15, 0.15, 0, 0.06], net: [13, 0.42, 1.16, 0.16, 0.14, 0, -0.04], code: [4, 0.6, 1.1, 0.13, 0.11, 0, 0.1], tail: [-17, 0.16, 1.1, 0.13, 0.11, 0, -0.08], diff: [14, -0.15, 1.1, 0.13, 0.15, 0, 0.09], tabs: [-5, 0.64, 1.1, 0.14, 0.13, 0, 0.13], strip: [-13, 0.04, 1.1, 0.18, 0.05, 0, -0.06], vitals: [0, 0.03, 0.34, 0.2, 0.13], warning: [0, 0.7, 1.1, 0.32, 0.13] },
@@ -54,19 +58,24 @@ const LAYOUTS = {
   alarm: { warning: [0, -0.05, 0.42, 0.34, 0.15], matrix: [-44, 0.27, 0.39, 0.27, 0.3], log: [44, 0.27, 0.39, 0.24, 0.3], strip: [0, 0.455, 0.33, 0.3, 0.08] },
 };
 
-const BAR = [-138, -0.1, 0.4, -0.27, 0.157], rest = (from) => ({ ...Object.fromEntries(Object.entries(LAYOUTS[from]).map(([name, [degrees, ...more]]) => [name, [degrees + 180, ...more]])), waiting: BAR });
+// Nearer, the copy's arms come through.
+// CREW: which small copy each screen belongs to: it is there while that one is out, whatever her own screens show. THEIRS: where, as in LAYOUTS.
+const CREW = { code: 0, agent1: 0, doc: 1, net: 2, agent2: 2, diff: 3 };
+const THEIRS = { code: [-168.2, 0.512, 1.146, -0.09, 0.062], agent1: [-168.2, 0.66, 1.226, -0.13, 0.077], doc: [166.9, 0.45, 1.082, -0.11, 0.12], net: [-166.2, -0.171, 1.119, -0.12, 0.1], agent2: [-166.2, -0.012, 1.215, -0.12, 0.071], diff: [167.1, -0.194, 1.169, -0.1, 0.071] };
+const ARRIVES = 0.9; // seconds a small copy takes to its place: its screens come on then
+const BEHIND = { team: ["doc", "log", "map", "net", "code", "tail", "diff"] };
+// Behind her: her own screens as they hang, and the bar. One whose middle would be in the bar hangs over it.
+const BAR = [-138, -0.1, 0.4, -0.27, 0.157], inBar = (degrees, up, h) => Math.abs(Math.abs(degrees) - 180 - BAR[0]) < 24 && Math.abs(up - BAR[1]) < (h + BAR[4]) / 2;
+const rest = (from) => ({ ...Object.fromEntries(Object.entries(LAYOUTS[from]).filter(([name]) => !BEHIND[from]?.includes(name)).map(([name, [degrees, up, radius, w, h, ...more]]) => [name, [degrees + 180, inBar(degrees, up, h) ? BAR[1] + (BAR[4] + h) / 2 + 0.02 : up, radius, w, h, ...more]])), waiting: BAR });
 LAYOUTS.wait = rest("desk");
 // Metres to the side at most.
 const SIDE = 0.325;
-// Nearer, the copy's arms come through.
-const BEHIND = { team: ["doc", "log", "map", "net", "code", "tail", "diff"] }, BEFORE = { ...Object.fromEntries(["dive", "danger", "fled", "burst", "after"].map((name) => [name, ["vitals"]])) };
+const BEFORE = { ...Object.fromEntries(["dive", "danger", "fled", "burst", "after"].map((name) => [name, ["vitals"]])) };
 const FAR = /^(dive|danger|fled|burst|after)$/;
 for (const layout of [...Object.entries(LAYOUTS)].filter(([name]) => !/^(call|wait|around)/.test(name) && !FAR.test(name)).map(([, l]) => l)) for (const place of Object.values(layout)) {
   const [degrees, , r, w] = place, half = (w / 2 / r) * (180 / Math.PI), most = r > SIDE ? (Math.asin(SIDE / r) * 180) / Math.PI : 90;
   if (Math.abs(degrees) + half > most && Math.abs(degrees) < 180 - most) place[0] = Math.sign(degrees) * Math.max(0, most - Math.min(half, most));
 }
-// Placed by turntable.js.
-LAYOUTS.menu = Object.fromEntries([0, 1, 2, 3, 4].map((n) => ["option" + n, [0, 0, 1, 0.115, 0.146]]));
 
 function frame(g, w, h, c, title, time) {
   g.clearRect(0, 0, w, h);
@@ -86,7 +95,9 @@ function pane(g, w, h, c) {
 }
 
 const CAST = { log: ["log", "tail", "map", "radar", "net", "code", "diff"], matrix: ["matrix", "map", "radar", "net", "diff"], term: ["term", "nodes", "trend"], nodes: ["nodes", "trend"], trend: ["trend", "nodes"], todo: ["todo", "memo"] };
-const AS_IS = /^(read|edit|alarm|denied|team|dive|danger|fled|burst|after|call|wait|menu|slide|around)/;
+const READ_DOWN = /^(log|tail|code|diff)$/; // those she reads from the top down. The others are drawings
+const AS_IS = /^(read|edit|alarm|denied|team|crew|dive|danger|fled|burst|after|call|wait|menu|slide|around)/;
+const KEPT = /^(read|readNear|edit|editPair|team)$/; // of those, the ones that go behind her for a wait
 
 const rnd = (n) => { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math.floor(s); };
 function typed(g, x, y, wide, lines, time, c, px = 13) {
@@ -479,12 +490,12 @@ DRAW.waiting = (g, w, h, c, time, info) => {
   g.font = "800 62px Menlo, monospace"; g.textAlign = "right"; g.fillText(Math.round(info.progress * 100) + "%", w - 26, h - 158);
 };
 DRAW.code = (g, w, h, c, time) => {
-  glass(g, w, h, c, "main.rs");
+  frame(g, w, h, c, "main.rs", time);
   g.font = "600 17px Menlo, monospace"; const first = Math.floor(time * 0.7), now = 5;
   for (let i = 0; i < 9; i++) { if (i === now) { g.globalAlpha = 0.25; g.fillStyle = c.hot; g.fillRect(10, 62 + i * 31, w - 20, 26); } g.globalAlpha = i === now ? 1 : 0.7; g.fillStyle = i === now ? "#ffffff" : c.soft; g.fillText(CODE[(first + i) % CODE.length], 16, 76 + i * 31); }
 };
 DRAW.tail = (g, w, h, c, time) => {
-  glass(g, w, h, c, "tail -f log"); g.font = "700 22px Menlo, monospace"; const first = Math.floor(time * 0.8);
+  frame(g, w, h, c, "tail -f log", time); g.font = "700 22px Menlo, monospace"; const first = Math.floor(time * 0.8);
   for (let i = 0; i < 8; i++) { g.globalAlpha = 0.4 + i * 0.08; g.fillStyle = i === 7 ? c.hot : c.soft; g.fillText(LOG[(first + i) % LOG.length].slice(0, 17), 20, 78 + i * 35); }
 };
 const SLIDES = [
@@ -555,31 +566,171 @@ DRAW.slide = (g, w, h, c, time, info) => {
   typed(g, 16, h - 20, w - 32, SLIDES[kind](g, w, h, c, time, u, grow), time, c, 14);
 };
 const OPTIONS = [0, 1, 2, 3, 4];
+// lit: from 0 to 1
+const slab = (g, c, x, y, w, h, lit, text) => {
+  g.globalAlpha = 0.28; g.fillStyle = c.main; g.fillRect(x, y, w, h); g.globalAlpha = 0.95 * lit; g.fillStyle = c.hot; g.fillRect(x, y, w, h); g.globalAlpha = 1; g.strokeStyle = c.soft; g.lineWidth = 2; g.strokeRect(x, y, w, h);
+  if (text) { g.fillStyle = lit > 0.5 ? c.deep : c.hot; g.font = "700 13px Menlo, monospace"; g.textAlign = "center"; g.fillText(text, x + w / 2, y + h / 2 + 1); }
+};
+const trail = (g, c, points, lit) => {
+  const line = () => { g.beginPath(); points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+  g.globalAlpha = 0.5; g.strokeStyle = c.soft; g.lineWidth = 2; line(); g.globalAlpha = lit; g.strokeStyle = c.hot; g.lineWidth = 3; line(); g.globalAlpha = 1;
+};
+const knot = (g, c, x, y, r, lit) => { g.globalAlpha = 1; g.fillStyle = c.deep; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.strokeStyle = c.soft; g.lineWidth = 2.5; g.stroke(); g.globalAlpha = lit; g.fillStyle = c.hot; g.fill(); g.globalAlpha = 1; };
+// [title, steps, its drawing in a box W by H]. on(i): how far step i is lit, as they come on one after another; at: how many have begun.
+const PLANS = [
+  ["step by step", 5, (g, c, W, H, on) => { for (let i = 0; i < 5; i++) { const x = (i * W) / 5, y = H - 36 - i * 34, wide = W / 5 - 8; if (i) trail(g, c, [[x - W / 5 + wide / 2, y + 34], [x - W / 5 + wide / 2, y + 18], [x, y + 18]], on(i)); slab(g, c, x, y, wide, 36, on(i), String(i + 1)); } }],
+  ["in parallel", 5, (g, c, W, H, on) => {
+    for (let i = 0; i < 4; i++) { const x = (W * (i + 0.5)) / 4, part = on(1 + i * 0.25, 2.5), tall = H - 84; trail(g, c, [[W / 2, 26], [x, 42]], on(0.5)); trail(g, c, [[x, H - 42], [W / 2, H - 26]], on(4.2)); slab(g, c, x - 15, 42, 30, tall, 0); g.globalAlpha = 0.9; g.fillStyle = c.hot; g.fillRect(x - 15, 42 + tall * (1 - part), 30, tall * part); g.globalAlpha = 1; }
+    slab(g, c, W / 2 - 44, 0, 88, 26, on(0), "split"); slab(g, c, W / 2 - 44, H - 26, 88, 26, on(4.4), "join");
+  }],
+  ["map it first", 7, (g, c, W, H, on) => {
+    const dots = [[0.5, 0.5], [0.1, 0.22], [0.9, 0.2], [0.18, 0.86], [0.84, 0.84], [0.5, 0.07], [0.52, 0.95]].map(([x, y]) => [x * W, y * H]);
+    for (const [a, b] of [[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [1, 5], [2, 4], [3, 6]]) trail(g, c, [dots[a], dots[b]], Math.min(on(a), on(b)));
+    dots.forEach(([x, y], i) => knot(g, c, x, y, i ? 11 : 16, on(i)));
+  }],
+  ["layer by layer", 4, (g, c, W, H, on) => { ["data", "core", "api", "ui"].forEach((name, i) => { const y = H - 38 - i * 45; if (i) trail(g, c, [[W / 2, y + 45], [W / 2, y + 36]], on(i)); slab(g, c, i * 20, y, W - i * 40, 36, on(i), name); }); }],
+  ["rebuild", 9, (g, c, W, H, on) => {
+    g.setLineDash([7, 5]); slab(g, c, 0, H / 2 - 48, 96, 96, 0, ""); trail(g, c, [[8, H / 2 - 40], [88, H / 2 + 40]], 0); trail(g, c, [[88, H / 2 - 40], [8, H / 2 + 40]], 0); g.setLineDash([]);
+    trail(g, c, [[108, H / 2], [150, H / 2]], 1); trail(g, c, [[140, H / 2 - 9], [150, H / 2], [140, H / 2 + 9]], 1);
+    for (let k = 0; k < 9; k++) slab(g, c, W - 138 + (k % 3) * 47, H / 2 - 69 + Math.floor(k / 3) * 47, 41, 41, on(k));
+  }],
+  ["iterate", 8, (g, c, W, H, on, at) => {
+    g.globalAlpha = 0.5; g.strokeStyle = c.soft; g.lineWidth = 2; g.beginPath(); g.arc(W / 2, H / 2, 68, 0, 7); g.stroke();
+    g.globalAlpha = on(0); g.strokeStyle = c.hot; g.lineWidth = 4; g.beginPath(); g.arc(W / 2, H / 2, 68, -Math.PI / 2, -Math.PI / 2 + (Math.max(0.001, Math.min(7, at)) * Math.PI) / 4); g.stroke(); g.globalAlpha = 1;
+    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4 - Math.PI / 2; knot(g, c, W / 2 + Math.cos(a) * 68, H / 2 + Math.sin(a) * 68, 10, on(i)); }
+    g.globalAlpha = Math.sin(Math.PI * (at % 1)) ** 0.5; g.fillStyle = c.hot; g.font = "700 20px Menlo, monospace"; g.textAlign = "center"; g.fillText(["test", "fix"][Math.floor(at) % 2], W / 2, H / 2 + 1); g.globalAlpha = 1;
+  }],
+  ["split it up", 7, (g, c, W, H, on) => {
+    const at2 = [0.25, 0.75].map((x) => [x * W, H / 2]), at3 = [0.1, 0.37, 0.63, 0.9].map((x) => [x * W, H - 15]);
+    at2.forEach(([x, y], i) => trail(g, c, [[W / 2, 28], [x, y - 14]], on(i + 1))); at3.forEach(([x, y], i) => trail(g, c, [[at2[i >> 1][0], H / 2 + 14], [x, y - 13]], on(i + 3)));
+    slab(g, c, W / 2 - 38, 0, 76, 28, on(0), "task"); at2.forEach(([x, y], i) => slab(g, c, x - 34, y - 14, 68, 28, on(i + 1), "part " + (i + 1))); at3.forEach(([x, y], i) => slab(g, c, x - 24, y - 13, 48, 26, on(i + 3), "1.1 1.2 2.1 2.2".split(" ")[i]));
+  }],
+  ["bottom up", 10, (g, c, W, H, on) => { for (let row = 0, k = 0; row < 4; row++) for (let i = 0; i < 4 - row; i++, k++) slab(g, c, (W - ((4 - row) * 70 - 8)) / 2 + i * 70, H - 38 - row * 44, 62, 36, on(k)); }],
+  ["two tracks", 5, (g, c, W, H, on) => {
+    const x = (i) => 18 + (i * (W - 36)) / 4, up = H * 0.3, down = H * 0.74;
+    trail(g, c, [[x(0), up], [x(4), up]], 0); trail(g, c, [[x(0), down], [x(4), down]], 0); g.setLineDash([5, 5]); for (let i = 0; i < 4; i++) trail(g, c, [[x(i), up], [x(i + 1), down]], on(i + 1)); g.setLineDash([]);
+    for (let i = 0; i < 5; i++) { knot(g, c, x(i), up, 11, on(i)); knot(g, c, x(i), down, 11, on(i + 0.5)); }
+    g.fillStyle = c.soft; g.font = "700 13px Menlo, monospace"; g.textAlign = "left"; g.fillText("build", x(0) - 10, up - 26); g.fillText("verify", x(0) - 10, down + 28);
+  }],
+  ["merge", 5, (g, c, W, H, on) => {
+    [0.14, 0.5, 0.86].forEach((y, i) => { trail(g, c, [[8, y * H], [W * 0.5, y * H], [W * 0.7, H / 2]], on(2)); knot(g, c, W * 0.1, y * H, 10, on(0)); knot(g, c, W * 0.34, y * H, 10, on(1)); });
+    trail(g, c, [[W * 0.7, H / 2], [W - 8, H / 2]], on(4)); knot(g, c, W * 0.7, H / 2, 15, on(3)); knot(g, c, W * 0.93, H / 2, 10, on(4));
+  }],
+];
 for (const n of OPTIONS) {
   DRAW["option" + n] = (g, w, h, c, time, info) => {
-    const seen = info.view === n, picked = seen ? info.picked : 0, green = "#5ff09a";
-    g.clearRect(0, 0, w, h); g.textBaseline = "middle"; g.globalAlpha = seen ? 0.36 : 0.5; g.fillStyle = c.deep; g.fillRect(0, 0, w, h);
-    const light = g.createRadialGradient(w / 2, 96, 0, w / 2, 96, 120); light.addColorStop(0, c.main); light.addColorStop(1, "transparent"); g.globalAlpha = seen ? 0.4 : 0.16; g.fillStyle = light; g.fillRect(0, 0, w, h);
-    g.globalAlpha = 1; g.fillStyle = g.strokeStyle = picked ? green : c.main; g.lineWidth = seen ? 9 : 4; g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, w - g.lineWidth, h - g.lineWidth);
-    g.fillRect(0, h - 50, w, 50); g.fillStyle = c.deep; g.font = "800 23px Menlo, monospace"; g.textAlign = "center"; g.fillText("PLAN " + "ABCDE"[n], w / 2, h - 34); g.font = "700 17px Menlo, monospace"; g.fillText(PLANS[info.plans[n]]?.title || "", w / 2, h - 13);
+    const seen = info.view === n, picked = seen ? info.picked : 0, green = "#5ff09a", plan = info.plans[n], [title, steps, drawing] = PLANS[plan], rate = (k) => 0.2 + 0.75 * Math.abs(Math.sin(plan * 2.7 + k * 1.9 + 0.6));
+    frame(g, w, h, c, "PLAN " + "ABCDE"[n], time);
+    if (picked) { g.fillStyle = green; g.fillRect(0, 0, w, 34); g.fillStyle = "#10301f"; g.fillText("PLAN " + "ABCDE"[n], 12, 18); }
+    g.textAlign = "right"; g.font = "700 14px Menlo, monospace"; g.fillStyle = picked ? "#10301f" : c.hot; g.fillText("fit " + Math.round(rate(3) * 100) + "%", w - 12, 18);
+    g.strokeStyle = picked ? green : seen ? c.hot : c.soft; g.lineWidth = seen ? 6 : 3; g.strokeRect(seen ? 3 : 1.5, seen ? 3 : 1.5, w - (seen ? 6 : 3), h - (seen ? 6 : 3));
+    g.textAlign = "center"; g.font = "700 23px Menlo, monospace"; g.fillStyle = seen ? c.hot : c.soft; g.fillText(title, w / 2, 62);
+    const at = (time * 1.2 + n * 1.3) % (steps + 3), ease = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); }, out = 1 - ease(at - steps - 2);
+    g.save(); g.translate(16, 92); drawing(g, c, w - 32, 178, (i, long = 1) => ease((at - i) / long) * out, at); g.restore();
+    ["effort", "risk", "gain"].forEach((name, k) => {
+      const y = 302 + k * 27, part = rate(k);
+      g.globalAlpha = 1; g.textAlign = "left"; g.font = "700 14px Menlo, monospace"; g.fillStyle = c.soft; g.fillText(name, 16, y); g.textAlign = "right"; g.fillStyle = c.hot; g.fillText(Math.round(part * 100) + "%", w - 16, y);
+      g.globalAlpha = 0.3; g.fillStyle = c.main; g.fillRect(84, y - 6, w - 148, 12); g.globalAlpha = 0.95; g.fillStyle = k === 1 && part > 0.6 ? "#ff6a5a" : c.hot; g.fillRect(84, y - 6, (w - 148) * part, 12);
+    });
+    g.globalAlpha = 0.5; g.strokeStyle = c.soft; g.lineWidth = 1; g.beginPath(); g.moveTo(12, h - 42); g.lineTo(w - 12, h - 42); g.stroke();
+    g.globalAlpha = 1; g.textAlign = "center"; g.font = "700 13px Menlo, monospace"; g.fillStyle = c.soft; g.fillText(`${steps} steps  ${2 + ((plan * 3) % 7)} files  ~${5 + ((plan * 7) % 26)} min`, w / 2, h - 22);
     if (!picked) return;
     const ring = Math.min(1, picked / 0.45), mark = Math.min(1, Math.max(0, (picked - 0.12) / 0.25));
-    g.globalAlpha = 1 - ring; g.strokeStyle = "#ffffff"; g.lineWidth = 10; g.beginPath(); g.arc(w / 2, 160, 16 + 120 * ring, 0, 7); g.stroke();
-    g.globalAlpha = mark; g.fillStyle = green; g.beginPath(); g.arc(w / 2, 96, 30 + 24 * mark, 0, 7); g.fill();
-    g.globalAlpha = 1; g.strokeStyle = "#10301f"; g.lineWidth = 13; g.lineCap = "round"; g.lineJoin = "round"; g.setLineDash([90 * mark, 200]); g.beginPath(); g.moveTo(71, 98); g.lineTo(89, 117); g.lineTo(121, 77); g.stroke(); g.setLineDash([]);
+    g.save(); g.translate(w, 0); g.scale(-1, 1); // the mark is for the viewer, the writing for her
+    g.globalAlpha = 1 - ring; g.strokeStyle = "#ffffff"; g.lineWidth = 14; g.beginPath(); g.arc(w / 2, 182, 28 + 215 * ring, 0, 7); g.stroke();
+    g.globalAlpha = mark; g.fillStyle = green; g.beginPath(); g.arc(w / 2, 182, 54 + 43 * mark, 0, 7); g.fill();
+    g.globalAlpha = 1; g.strokeStyle = "#10301f"; g.lineWidth = 22; g.lineCap = "round"; g.lineJoin = "round"; g.setLineDash([160 * mark, 400]); g.beginPath(); g.moveTo(127, 186); g.lineTo(159, 220); g.lineTo(217, 148); g.stroke(); g.setLineDash([]); g.lineCap = "butt"; g.lineJoin = "miter"; g.restore();
   };
 }
-const SIZES = { matrix: [420, 500], log: [320, 420], strip: [480, 128], warning: [480, 196], vitals: [460, 300], map: [440, 440], net: [460, 400], term: [440, 300], todo: [300, 220], nodes: [320, 240], trend: [360, 150], status: [312, 106], memo: [226, 186], chip: [288, 96], call: [280, 346], voice: [280, 98], doc: [340, 470], diff: [380, 450], tabs: [380, 366], ...Object.fromEntries(OPTIONS.map((n) => ["option" + n, [190, 240]])), slide: [510, 340], waiting: [690, 400], code: [274, 352], tail: [274, 352] };
-const RATE = { matrix: 9, log: 12, strip: 15, warning: 20, vitals: 30, map: 24, radar: 24, net: 24, term: 30, todo: 30, nodes: 30, trend: 30, status: 30, memo: 6, chip: 30, call: 24, voice: 20, doc: 12, diff: 8, tabs: 10, ...Object.fromEntries(OPTIONS.map((n) => ["option" + n, 24])), slide: 24, waiting: 30, code: 5, tail: 5 }; // pictures a second
+// The windows she sends out to subagents: what each does, and how far it is. Each does another kind of work.
+const AGENTS = [1, 2, 3, 4, 5, 6];
+const NOTE = "600 12px Menlo, monospace", TESTS = ["test_trace_route", "test_ice_depth", "test_daemon_sync", "test_shard_hash", "test_port_scan"], HOSTS = ["wiki", "git", "blog", "docs", "api"];
+const WORK = [
+  ["search", (g, w, h, c, time, part) => {
+    const found = Math.ceil(part * 4);
+    g.globalAlpha = 0.8; g.fillStyle = c.soft; g.font = NOTE; g.fillText("> find \"icepick\" net/ wiki/", 12, 48, w - 24);
+    FOUND.slice(0, 4).forEach(([title], i) => {
+      const y = 70 + i * 22, got = i < found;
+      g.globalAlpha = got ? 1 : 0.3; g.fillStyle = got ? c.hot : c.soft; g.font = "600 13px Menlo, monospace"; g.textAlign = "left"; g.fillText((got ? "+ " : "  ") + title, 12, y, w - 84);
+      g.globalAlpha = got ? 0.75 : 0.25; g.fillStyle = c.soft; g.font = NOTE; g.textAlign = "right"; g.fillText(got ? 3 + Math.floor(rnd(i + 3) * 14) + " hits" : "...", w - 12, y);
+    });
+    g.textAlign = "left";
+    if (part < 1) { g.globalAlpha = 0.3; g.fillStyle = c.hot; g.fillRect(8, 58 + ((time * 0.9) % 1) * 86, w - 16, 5); }
+  }],
+  ["read", (g, w, h, c, time, part) => {
+    const page = Math.min(2, Math.floor(part * 3)), row = part < 1 ? Math.floor(((part * 3) % 1) * 9) : -1;
+    for (let i = 0; i < 9; i++) { g.globalAlpha = i === row ? 1 : i < row || part >= 1 ? 0.6 : 0.3; g.fillStyle = i === row ? c.hot : c.soft; g.fillRect(12, 44 + i * 12.5, (w - 120) * (i % 4 === 3 ? 0.45 : 0.6 + 0.4 * rnd(i + page * 7 + 1)), 6); }
+    for (let p = 0; p < 3; p++) {
+      const x = w - 96 + p * 29; g.globalAlpha = p === page ? 1 : p < page ? 0.6 : 0.25; g.strokeStyle = g.fillStyle = p === page ? c.hot : c.soft; g.lineWidth = 1.5; g.strokeRect(x + 0.5, 44.5, 23, 31);
+      for (let l = 0; l < 4; l++) g.fillRect(x + 4, 50 + l * 6, 9 + 7 * rnd(p * 5 + l), 2);
+    }
+    g.globalAlpha = 1; g.fillStyle = c.soft; g.font = NOTE; g.textAlign = "right"; g.fillText("p." + (page + 1) + "/3", w - 12, 94); g.fillText((part * 6.4).toFixed(1) + "k tok", w - 12, 112);
+    g.fillStyle = c.hot; g.fillText(Math.floor(part * 7) + " notes", w - 12, 130); g.textAlign = "left";
+  }],
+  ["test", (g, w, h, c, time, part) => {
+    const ran = Math.floor(part * 32), failed = ran > 13 ? 1 : 0;
+    for (let k = 0; k < 32; k++) {
+      const x = 13 + (k % 8) * 24, y = 44 + Math.floor(k / 8) * 21, bad = k === 13 && k < ran;
+      g.globalAlpha = bad ? 0.6 + 0.4 * Math.sin(time * 9) : k < ran ? 0.9 : k === ran ? 0.5 : 0.18; g.fillStyle = bad ? c.hot : c.main; g.fillRect(x, y, 20, 17);
+    }
+    g.font = NOTE; g.textAlign = "right"; g.globalAlpha = 1; g.fillStyle = c.soft; g.fillText("pass " + (ran - failed), w - 12, 52);
+    g.globalAlpha = failed ? 1 : 0.5; g.fillStyle = failed ? c.hot : c.soft; g.fillText("fail " + failed, w - 12, 70);
+    g.globalAlpha = 0.5; g.fillStyle = c.soft; g.fillText("skip 0", w - 12, 88); g.fillText((part * 41).toFixed(1) + " s", w - 12, 106); g.textAlign = "left";
+    g.globalAlpha = 0.8; g.fillText(part < 1 ? "> " + TESTS[ran % TESTS.length] : "> 31 passed, 1 failed", 12, 144, w - 24);
+  }],
+  ["write", (g, w, h, c, time, part) => {
+    const lines = CODE.slice(2, 8); let left = Math.floor(part * lines.join("").length), added = 0; g.font = "600 13px Menlo, monospace";
+    lines.forEach((line, i) => {
+      const y = 50 + i * 17, last = left > 0 && left <= line.length && part < 1;
+      g.globalAlpha = 0.5; g.fillStyle = c.soft; g.fillText(String(41 + i), 12, y);
+      if (left > 0) { g.globalAlpha = 0.9; g.fillText("+", 34, y); added++; }
+      g.globalAlpha = 1; g.fillStyle = c.hot; g.fillText(line.slice(0, left) + (last && Math.sin(time * 12) > 0 ? "_" : ""), 48, y, w - 60); left = Math.max(0, left - line.length);
+    });
+    g.globalAlpha = 0.8; g.fillStyle = c.soft; g.font = NOTE; g.fillText("src/deck.rs", 12, 151); g.textAlign = "right"; g.fillStyle = c.hot; g.fillText("+" + added * 3 + " -" + Math.floor(added / 2), w - 12, 151); g.textAlign = "left";
+  }],
+  ["fetch", (g, w, h, c, time, part) => {
+    const at = (i) => [w / 2 + 104 * Math.cos(i * 1.257 + 0.4), 93 + 36 * Math.sin(i * 1.257 + 0.4)];
+    for (let i = 0; i < 5; i++) {
+      const [x, y] = at(i), k = Math.max(0, Math.min(1, part * 5 - i));
+      g.globalAlpha = k ? 0.9 : 0.25; g.strokeStyle = c.soft; g.lineWidth = 2; g.beginPath(); g.moveTo(w / 2, 93); g.lineTo(x, y); g.stroke();
+      if (k > 0 && k < 1) { g.globalAlpha = 1; g.fillStyle = c.hot; g.beginPath(); g.arc(x + (w / 2 - x) * k, y + (93 - y) * k, 4, 0, 7); g.fill(); }
+      g.globalAlpha = 1; g.fillStyle = k >= 1 ? c.hot : c.deep; g.strokeStyle = c.main; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.stroke();
+      g.globalAlpha = k ? 0.9 : 0.4; g.fillStyle = c.soft; g.font = "600 11px Menlo, monospace"; g.textAlign = "center"; g.fillText(HOSTS[i] + (k >= 1 ? " " + Math.round(120 + 400 * rnd(i + 2)) + "k" : ""), Math.max(40, Math.min(w - 40, x)), y - 15);
+    }
+    g.globalAlpha = 1; g.fillStyle = c.main; g.beginPath(); g.arc(w / 2, 93, 10, 0, 7); g.fill();
+    g.globalAlpha = 0.8; g.fillStyle = c.soft; g.font = NOTE; g.textAlign = "left"; g.fillText(Math.min(5, Math.floor(part * 5)) + "/5 hosts", 12, 151); g.textAlign = "right"; g.fillStyle = c.hot; g.fillText((part * 1.8).toFixed(1) + " MB", w - 12, 151); g.textAlign = "left";
+  }],
+  ["bench", (g, w, h, c, time, part) => {
+    const x = (s) => 42 + s * (w - 58), y = (s, top) => 138 - top * (1 - Math.exp(-s * 3.2)) * (0.93 + 0.07 * rnd(Math.floor(s * 40) + top)), now = Math.round(120 * (1 - Math.exp(-part * 3.2)));
+    g.font = "600 11px Menlo, monospace"; g.textAlign = "right"; g.lineWidth = 1; g.strokeStyle = g.fillStyle = c.soft;
+    for (const speed of [0, 60, 120]) { const at = 138 - speed * 0.72; g.globalAlpha = 0.7; g.fillText(String(speed), 36, at); g.globalAlpha = 0.25; g.beginPath(); g.moveTo(42, at + 0.5); g.lineTo(w - 16, at + 0.5); g.stroke(); }
+    g.globalAlpha = 0.45; g.lineWidth = 1.5; g.beginPath(); for (let s = 0; s <= 1.001; s += 0.025) g.lineTo(x(s), y(s, 58)); g.stroke(); g.fillText("base", w - 18, y(1, 58) + 11);
+    g.globalAlpha = 1; g.strokeStyle = g.fillStyle = c.hot; g.lineWidth = 2.5; g.lineJoin = "round"; g.beginPath(); for (let s = 0; s < part; s += 0.025) g.lineTo(x(s), y(s, 86)); g.lineTo(x(part), y(part, 86)); g.stroke();
+    g.beginPath(); g.arc(x(part), y(part, 86), 4, 0, 7); g.fill();
+    g.font = NOTE; g.textAlign = "left"; g.fillText(now + " it/s", 12, 151); g.textAlign = "right"; g.fillText(now > 80 ? "+" + Math.round((now / 80 - 1) * 100) + "% vs base" : "warming up", w - 12, 151); g.textAlign = "left";
+  }],
+];
+for (const n of AGENTS) {
+  DRAW["agent" + n] = (g, w, h, c, time, info) => {
+    const part = Math.min(1, Math.max(0, (time - (info.agents[n] ?? time) - 0.6) / (5 + n * 1.3))), [name, work] = WORK[n - 1];
+    frame(g, w, h, c, "AGENT 0" + n + " " + name, time);
+    g.globalAlpha = 1; g.fillStyle = c.hot; g.font = "700 16px Menlo, monospace"; g.textAlign = "right"; g.fillText(part < 1 ? Math.round(part * 100) + "%" : "done", w - 12, 18); g.textAlign = "left";
+    work(g, w, h, c, time, part);
+    g.fillStyle = c.main; g.globalAlpha = 0.25; g.fillRect(12, h - 15, w - 24, 6); g.globalAlpha = 1; g.fillRect(12, h - 15, (w - 24) * part, 6);
+  };
+}
+const SIZES = { matrix: [420, 500], log: [320, 420], strip: [480, 128], warning: [480, 196], vitals: [460, 300], map: [440, 440], net: [460, 400], term: [440, 300], todo: [300, 220], nodes: [320, 240], trend: [360, 150], status: [312, 106], memo: [226, 186], chip: [288, 96], call: [280, 346], voice: [280, 98], doc: [340, 470], diff: [380, 450], tabs: [380, 366], ...Object.fromEntries(OPTIONS.map((n) => ["option" + n, [340, 430]])), ...Object.fromEntries(AGENTS.map((n) => ["agent" + n, [300, 177]])), slide: [510, 340], waiting: [690, 400], code: [274, 352], tail: [274, 352] };
+const RATE = { matrix: 9, log: 12, strip: 15, warning: 20, vitals: 30, map: 24, radar: 24, net: 24, term: 30, todo: 30, nodes: 30, trend: 30, status: 30, memo: 6, chip: 30, call: 24, voice: 20, doc: 12, diff: 8, tabs: 10, ...Object.fromEntries(OPTIONS.map((n) => ["option" + n, 30])), ...Object.fromEntries(AGENTS.map((n) => ["agent" + n, 10])), slide: 24, waiting: 30, code: 5, tail: 5 }; // pictures a second
+for (const name in CREW) SIZES["crew" + name] = SIZES[name];
 
 export class Screens {
   constructor(scene, body) {
-    this.body = body; this.level = 0; this.scheme = "work"; this.layout = "desk"; this.slide = 0; this.waited = 0; this.shown = 0; this.table = new Turntable(scene); this.behind = 1; this.closing = 0; this.shock = 0; this.panels = {}; this.info = { plans: [0, 1, 2, 3, 4], view: -1, picked: 0, doneFor: 0, progress: 0, phase: 0, since: 0, name: "", picture: null };
+    this.body = body; this.level = 0; this.scheme = "work"; this.layout = "desk"; this.slide = 0; this.waited = 0; this.shown = 0; this.behind = 1; this.closing = 0; this.shock = 0; this.panels = {}; this.sent = 0; this.info = { plans: [0, 1, 2, 3, 4], view: -1, picked: 0, doneFor: 0, progress: 0, phase: 0, since: 0, name: "", picture: null, agents: [] }; // agents: when each got its window
     this.callers = body.character.callers.map(({ name, picture }) => ({ name, picture: picture ? Object.assign(new Image(), { src: picture }) : null }));
     for (const name in SIZES) {
       const c = document.createElement("canvas"), texture = new THREE.CanvasTexture(c); [c.width, c.height] = SIZES[name];
       texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
-      const readable = /^(warning|call|voice|option.|slide|waiting|code|tail|vitals|map|net)$/.test(name), shape = new THREE.PlaneGeometry(1, 1, 14, 1);
+      const readable = /^(warning|call|voice|slide|waiting|code|tail|vitals|map|net)$/.test(name), shape = new THREE.PlaneGeometry(1, 1, 14, 1);
       // The viewer sees the writing the wrong way round.
       if (!readable) for (let i = 0, uv = shape.attributes.uv; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
       const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
@@ -649,12 +800,6 @@ export class Screens {
 
   give(name, after) { const p = this.panels[name]; if (p?.grow === 0) p.back = after; }
 
-  // [x, y, z, yaw, width, height]
-  card([x, y, z, yaw, w, h], across, high, out = 0) {
-    const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.16, yaw, 0, "YXZ"));
-    return { place: new THREE.Vector3(across * w, high * h, out).applyQuaternion(turn).add(new THREE.Vector3(x, y, z)), turn };
-  }
-
   // across, high: parts of its size; out: metres
   point([degrees, up, radius, w, h, tiltX = 0, tiltZ = 0], across, high, out = 0, [middle, facing] = [this.middle, this.facing]) {
     const angle = (degrees * Math.PI) / 180 + (across * w) / radius, turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(tiltX, 0, tiltZ)).premultiply(facing);
@@ -682,17 +827,18 @@ export class Screens {
   }
 
   read(p, pose) {
-    const side = ["right", "left"].find((s) => pose[s]?.curl?.[0] < 0.1 && pose[s].curl[1] > 0.5), tip = side && position(this.body.bone(side + "IndexDistal")), info = this.info;
-    const row = tip && tip.distanceTo(p.middle) < 0.22 ? Math.max(0, Math.min(1, ((0.5 - (tip.y - p.middle.y) / p.at[4]) * 470 - 62) / (27 * 15) + 0.065)) : undefined;
+    const tip = ["right", "left"].filter((s) => pose[s]?.curl?.[0] < 0.1 && pose[s].curl[1] > 0.5).map((s) => position(this.body.bone(s + "IndexDistal"))).find((at) => at.distanceTo(p.middle) < 0.22), info = this.info;
+    const row = tip ? Math.max(0, Math.min(1, ((0.5 - (tip.y - p.middle.y) / p.at[4]) * 470 - 62) / (27 * 15) + 0.065)) : undefined;
     if (row !== undefined && info.finger !== undefined && row < info.finger - 0.3) info.pages = (info.pages || 0) + 1;
     info.finger = row;
   }
 
-  // same: for the checks
-  recast(same) {
-    this.cast = {}; const taken = new Set();
+  // same: for the checks. lines, drawing: the screen that has to show lines, or a drawing, for the motion
+  recast(same, { lines, drawing } = {}) {
+    this.cast = {}; const taken = new Set(), fits = (slot, name) => (slot === lines ? READ_DOWN.test(name) : slot !== drawing || !READ_DOWN.test(name));
     this.info.slide = same ? 0 : Math.floor(Math.random() * SLIDES.length);
-    if (!same) for (const slot of Object.keys(CAST).sort(() => Math.random() - 0.5)) { const free = CAST[slot].filter((name) => !taken.has(name)), pick = free[Math.floor(Math.random() * free.length)]; if (pick) { this.cast[slot] = pick; taken.add(pick); } }
+    if (same && drawing) this.cast[drawing] = CAST[drawing].find((name) => fits(drawing, name));
+    if (!same) for (const slot of Object.keys(CAST).sort(() => Math.random() - 0.5)) { const free = CAST[slot].filter((name) => !taken.has(name) && fits(slot, name)), pick = free[Math.floor(Math.random() * free.length)]; if (pick) { this.cast[slot] = pick; taken.add(pick); } }
     for (const p of Object.values(this.panels)) p.drawn = -1;
   }
 
@@ -701,24 +847,12 @@ export class Screens {
   paint(name, p, order, time, pose, eye, face) {
     // What is nearer is drawn later.
     p.mesh.renderOrder = 10 + Math.max(0, Math.min(1.9, 1 + p.middle.dot(eye))); p.mesh.material.depthTest = name !== "chip" || !face;
-    const picture = this.shows(name);
+    const picture = p.picture || this.shows(name);
     // Drawing it anew was six times as slow.
     if (p.ruin) { if (time - p.drawn < 1 / 12 && time >= p.drawn) return; ruin(p.g, ...p.size, p.ruin); p.texture.needsUpdate = true; p.drawn = time; return; }
     if (time - p.drawn <= 1 / RATE[picture] && !(name === "waiting" && pose.done && this.info.progress < 1) && time >= p.drawn) return;
     const colours = name === "warning" && /^(danger|fled|burst)$/.test(this.layout) ? PALETTES.dive : p.red > time || (this.layout === "after" && this.info.danger > 0.3) ? PALETTES.alarm : this.colours;
     DRAW[picture](p.g, ...p.size, colours, time, this.info); p.texture.needsUpdate = true; p.drawn = time;
-  }
-
-  plan(p, n, pose, w, h, dt) {
-    const seen = n === this.info.view, picked = this.info.picked, free = seen && picked > 0.5, soft = gain(dt, 6), [x, y, z, yaw, size] = this.table.place(n);
-    if (!p.at) { p.big = 0.4; p.clear = 0; p.last = [x, y, z, yaw]; }
-    const hand = typeof pose.pick === "string" && position(this.body.bone(pose.pick + "MiddleProximal"));
-    if (free) { const goal = hand ? [hand.x, hand.y, hand.z + 0.02, 0] : [x * 1.05, y + 0.03, z + 0.03, yaw * 0.4]; p.last = p.last.map((v, k) => v + (goal[k] - v) * (hand ? gain(dt, 10) : soft)); } else p.last = [x, y, z, yaw];
-    p.big += ((hand && seen ? 0.17 : free ? 1.4 : size * (seen ? 1.14 : 1)) - p.big) * soft; p.clear += ((picked && !seen ? 0 : 1) - p.clear) * soft;
-    p.at = [...p.last, w * p.big, h * p.big];
-    const shape = p.mesh.geometry.attributes.position, columns = shape.count / 2;
-    for (let i = 0; i < shape.count; i++) { const across = (i % columns) / (columns - 1) - 0.5, { place } = this.card(p.at, across, i < columns ? 0.5 : -0.5, -((across * p.at[4]) ** 2) / 0.36); shape.setXYZ(i, place.x, place.y, place.z); }
-    shape.needsUpdate = true; p.middle = new THREE.Vector3(...p.at);
   }
 
   update(dt, time, pose, camera) {
@@ -733,8 +867,9 @@ export class Screens {
     if (pose.holo === "menu" && (this.layout !== "menu" || (this.info.picked && !pose.pick))) this.info.plans = PLANS.map((_, i) => [Math.random(), i]).sort((a, b) => a[0] - b[0]).slice(0, 5).map(([, i]) => i);
     if (pose.holo !== "wait") this.turned = !!pose.mirror;
     if (on && pose.holo === "wait" && this.layout !== "wait") this.side = pose.mirror ? -1 : 1;
-    if (on && pose.holo === "wait" && this.layout !== "wait") LAYOUTS.wait = rest(this.prior = !/^(read|edit)$/.test(this.layout) && (AS_IS.test(this.layout) || /^mind/.test(this.layout)) ? "desk" : this.layout);
+    if (on && pose.holo === "wait" && this.layout !== "wait") LAYOUTS.wait = rest(this.prior = !KEPT.test(this.layout) && (AS_IS.test(this.layout) || /^mind/.test(this.layout)) ? "desk" : this.layout);
     if (on) this.layout = this.info.layout = pose.holo;
+    if (/^(agents|crew)$/.test(this.layout)) this.sent = pose.send || 0;
     if (pose.call && pose.call !== this.info.phase) {
       this.info.phase = pose.call; this.info.since = time;
       if (pose.call === 1 || !this.info.name) Object.assign(this.info, this.callers[Math.floor(Math.random() * this.callers.length)]);
@@ -778,33 +913,49 @@ export class Screens {
     const back = this.was === 1 && aside !== 1, dark = this.level <= 0.01;
     this.was = aside;
     const shown = this.shown = waits ? Math.min(1, this.waited / 0.25) * (1 - gone) : 1 - gone;
-    this.table.update(dt, this.layout === "menu" && this.level > 0.02, this.info.view, this.colours.main, this.info.picked ? 0 : this.level);
     const eye = camera.position.clone().setY(0).normalize(), face = new THREE.Vector3(0, 0, 1).applyQuaternion(facing(this.body.bone("head"))).dot(eye) > 0.3;
     const layout = LAYOUTS[this.layout], names = Object.keys(layout);
     // Open only while the copy is clear of them, or its head goes through.
+    this.arrived = pose.ghosts ? [0, 1, 2, 3].map((i) => (pose.ghosts[i] ? (this.arrived?.[i] || 0) + dt : 0)) : null;
     const leaves = pose.ghost && this.layout !== "fled" && this.copy?.z > -0.32, returns = pose.ghost && pose.ghost.at[2] > -0.3;
     for (const [name, p] of Object.entries(this.panels)) {
-      const itsOwn = FAR.test(this.layout) ? !BEFORE[this.layout]?.includes(name) : BEHIND[this.layout]?.includes(name), there = itsOwn && (leaves || (returns && (this.layout === "team" || /^(code|net)$/.test(name)))) ? null : layout[name]; if (there) p.place = there; else if (name.startsWith("option") || dark) p.fade = 0;
+      const theirs = name.startsWith("crew") ? name.slice(4) : ""; // of a small copy
+      const itsOwn = FAR.test(this.layout) ? !BEFORE[this.layout]?.includes(name) : BEHIND[this.layout]?.includes(name), agent = name.startsWith("agent") && +name[5];
+      const there = theirs ? (this.arrived?.[CREW[theirs]] > ARRIVES ? THEIRS[theirs] : null) : (itsOwn && (leaves || (returns && (this.layout === "team" || /^(code|net)$/.test(name))))) || agent > this.sent ? null : layout[name]; if (there) p.place = there; else if (name.startsWith("option") || (dark && !theirs)) p.fade = 0;
       p.fade = (p.fade || 0) + ((there ? 1 : 0) - (p.fade || 0)) * gain(dt, returns && itsOwn ? 20 : 7);
-      const place = there || (p.fade > 0.03 ? p.place : null), order = Math.max(0, names.indexOf(name)), its = BEHIND[this.layout]?.includes(name);
+      const place = there || (p.fade > 0.03 ? p.place : null), order = theirs ? CREW[theirs] : Math.max(0, names.indexOf(name)), its = !!theirs || BEHIND[this.layout]?.includes(name);
       if (p.pieces) this.drift(dt, p);
       if (p.grow < 1 && (p.back -= dt) <= 0) p.grow = Math.min(1, p.grow + dt * 2.4);
-      p.mesh.visible = this.level > 0.01 && !!place && p.grow !== 0;
-      if (!p.mesh.visible) { p.at = null; p.clear = undefined; p.red = p.nextRed = p.nextTear = p.mend = undefined; continue; }
+      p.mesh.visible = (!!theirs || this.level > 0.01) && !!place && p.grow !== 0;
+      if (!p.mesh.visible) { p.at = null; p.clear = p.picture = p.tuned = undefined; p.red = p.nextRed = p.nextTear = p.mend = undefined; continue; }
       const [degrees, up, radius, w, h, ...tilt] = place, own = calls ? 0 : order, float = lens ? [Math.sin(time * 0.6 + own * 2) * 2.2, Math.sin(time * 0.83 + own * 1.7) * 0.007] : [0, Math.sin(time * 0.9 + order) * 0.006];
       const shape = p.size[0] / p.size[1], tall = w > 0 ? Math.min(w / shape, h * 1.15) : h, broad = w > 0 ? tall * shape : w;
-      const goal = [(pose.mirror ? -degrees : degrees) + float[0], up + float[1], radius, broad, tall, ...tilt], ease = gain(dt, 5.5);
-      const open = (there ? Math.max(0, Math.min(1, this.level * 1.7 - order * Math.min(0.16, 0.7 / names.length))) : 1) * (p.grow ?? 1), flicker = open < 0.98 ? 0.55 + 0.45 * Math.sin(time * 60 + order) : 0.96 + 0.04 * Math.sin(time * 23 + order * 2);
-      if (name.startsWith("option")) { this.plan(p, +name.slice(6), pose, w, h, dt); p.mesh.material.opacity = Math.min(1, open * 1.2) * flicker * 0.94 * p.clear; this.paint(name, p, order, time, pose, eye, face); continue; }
+      const goal = [((theirs ? pose.flipped ?? pose.mirror : pose.mirror) ? -degrees : degrees) + float[0], up + float[1], radius, broad, tall, ...tilt], ease = gain(dt, 5.5);
+      const open = (there && !theirs ? Math.max(0, Math.min(1, this.level * 1.7 - order * Math.min(0.16, 0.7 / names.length))) : 1) * (p.grow ?? 1), flicker = open < 0.98 ? 0.55 + 0.45 * Math.sin(time * 60 + order) : 0.96 + 0.04 * Math.sin(time * 23 + order * 2);
       let clear = 1;
+      if (name.startsWith("option")) { const seen = +name.slice(6) === this.info.view; if (this.info.picked && !seen) clear = 0; if (seen) { goal[3] *= 1.1; goal[4] *= 1.1; } }
       if (wait) goal[0] = ((name === "waiting" ? this.side < 0 : this.turned) ? -degrees : degrees) + float[0];
       if (back && p.at) { p.at[0] += (this.side || 1) * 180 * (1 - k); p.at[0] -= 360 * Math.round((p.at[0] - goal[0]) / 360); }
       if (wait && there) p.at = [goal[0], up, radius * (1 + 0.3 * Math.sin(Math.PI * k)), broad, tall, ...tilt];
-      p.clear = p.at && p.clear !== undefined ? p.clear + (clear - p.clear) * ease : clear;
-      p.at = p.at ? p.at.map((v, k) => v + (goal[k] - v) * ease) : goal;
+      if (agent && !p.at && its) this.info.agents[agent] = time;
+      if (theirs.startsWith("agent") && !p.at) this.info.agents[+theirs[5]] = time;
+      if (agent && !p.at && !wait && !its) { // it leaves the hand that sends it
+        const side = goal[0] < 0 ? "right" : "left", hand = position(this.body.bone(side + "MiddleProximal") || this.body.bone(side + "Hand")).sub(this.middle);
+        p.at = [(Math.atan2(hand.x, hand.z) * 180) / Math.PI, hand.y, Math.hypot(hand.x, hand.z), broad * 0.25, tall * 0.25, ...tilt]; this.info.agents[agent] = time; p.round = true;
+      }
+      // To her other side it goes out where it is and comes on there, never through her. Back from behind her it comes round.
+      const far = !!p.at && Math.abs(goal[0] - p.at[0]) > 45; if (wait || back) p.round = true; else if (!far) p.round = false;
+      const across = far && !!there && !p.round, next = there ? theirs || this.shows(name) : p.picture;
+      if (across) clear = 0;
+      p.clear = p.at && p.clear !== undefined ? p.clear + (clear - p.clear) * gain(dt, 16) : clear;
+      if (across && p.clear < 0.05) p.at = goal;
+      p.at = !p.at ? goal : across ? p.at : p.at.map((v, k) => v + (goal[k] - v) * ease);
+      // Another picture comes on with a flicker.
+      if (p.picture !== next) { p.tuned = p.picture ? 0 : 1; p.picture = next; }
+      p.tuned = Math.min(1, (p.tuned ?? 1) + dt * 4);
       let shake = this.shock > 0.02 ? Math.sin(time * 71 + order * 2) * 0.012 * this.shock : 0, torn = 1;
       const worse = /^(danger|fled|burst)$/.test(this.layout) ? Math.min(1, (time - (this.panic ?? time)) / 7) : 0;
-      if (FAR.test(this.layout) && there && !BEFORE[this.layout]?.includes(name) && (name !== "warning" || worse > 0.35)) {
+      if (FAR.test(this.layout) && there && !theirs && !BEFORE[this.layout]?.includes(name) && (name !== "warning" || worse > 0.35)) {
         const calm = this.layout === "dive", often = calm ? 3 : 1 / (1 + 14 * worse * worse + 1.5);
         if (!calm && p.alarmed !== this.panic) { p.alarmed = this.panic; p.nextTear = p.nextRed = undefined; }
         if (calm) { if (p.mend === undefined) p.red = p.mend = Math.random() < 0.5 ? time + 1.5 + Math.random() * 5.5 : 0; }
@@ -815,13 +966,13 @@ export class Screens {
         else p.ruin = p.gone = undefined;
       } else { p.red = p.nextRed = p.nextTear = p.mend = undefined; if (there) p.ruin = p.gone = undefined; }
       if (p.gone) torn = 0;
-      const hers = [this.middle, this.facing]; if (its) [this.middle, this.facing] = [new THREE.Vector3(0, 1.2, -1.22), new THREE.Quaternion()];
+      const hers = [this.middle, this.facing]; if (its) [this.middle, this.facing] = [new THREE.Vector3(0, 1.2, theirs ? 0.8 : -1.22), new THREE.Quaternion()]; // the small copies stand in a ring round a point before her, the big one before a far wall
       if (BEFORE[this.layout]?.includes(name)) [this.middle, this.facing] = [new THREE.Vector3(0, 1.2, 0), new THREE.Quaternion()];
       if (there) p.frame = [this.middle.clone(), this.facing.clone()]; else if (p.frame) [this.middle, this.facing] = p.frame;
-      const seen = wait && name !== "waiting" ? 1 : shown, big = there ? 0.75 + 0.25 * seen : 1;
+      const seen = theirs || (wait && name !== "waiting") ? 1 : shown, big = there ? 0.75 + 0.25 * seen : 1;
       p.middle = this.hang(p.mesh, [p.at[0] + viewer + (its ? 0 : this.slide), p.at[1], p.at[2], p.at[3] * big * (0.5 + 0.5 * open), p.at[4] * big * (0.5 + 0.5 * open), ...tilt], shake);
       [this.middle, this.facing] = hers;
-      p.mesh.material.opacity = Math.min(1, open * 1.2) * flicker * 0.92 * (there ? seen : 1) * p.clear * p.fade * torn;
+      p.mesh.material.opacity = Math.min(1, open * 1.2) * flicker * 0.92 * (there ? seen : 1) * p.clear * (0.4 + 0.6 * p.tuned) * p.fade * torn;
       if (name === "doc" && there) this.read(p, pose);
       if (there || p.ruin) this.paint(name, p, order, time, pose, eye, face);
       this.blade = this.blades?.find((blade) => blade.lash); if (this.blade && open > 0.6) this.strike(p, camera); else p.near = null;

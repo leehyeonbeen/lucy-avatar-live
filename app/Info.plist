@@ -13,5 +13,6 @@
 	<key>LSMinimumSystemVersion</key><string>13.0</string>
 	<key>NSSupportsAutomaticTermination</key><false/>
 	<key>NSMicrophoneUsageDescription</key><string>Lucy listens to you while Talk is on.</string>
+	<key>NSAudioCaptureUsageDescription</key><string>Lucy filters this Mac's audio out of the microphone and hears only you.</string>
 </dict>
 </plist>

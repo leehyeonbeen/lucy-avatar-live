@@ -30,19 +30,6 @@ def output():
         return 0
 
 
-def stay_loud():
-    """While a microphone takes out echoes, macOS turns down all programs but those that asked for this themselves.
-
-    Not documented: https://github.com/ronitsingh10/FineTune/pull/482
-    """
-    try:
-        duck = ctypes.CDLL("/System/Library/Frameworks/CoreAudio.framework/CoreAudio").AudioDeviceDuck
-    except (OSError, AttributeError):
-        return None
-    duck.argtypes = [ctypes.c_uint32, ctypes.c_float, ctypes.c_void_p, ctypes.c_float]
-    return duck(output(), 0.999, None, 0.0)
-
-
 class Speaker:
     """The side of the caller. Give it blocks of BLOCK samples."""
 
@@ -99,7 +86,6 @@ def main():
 
     stream = sd.OutputStream(samplerate=RATE, channels=1, dtype="float32", latency=READY)
     stream.start()
-    stay_loud()
     print(stream.latency, flush=True)
     blocks, lock = collections.deque(), threading.Lock()
     state = {"end": False, "left": False, "given": 0}
