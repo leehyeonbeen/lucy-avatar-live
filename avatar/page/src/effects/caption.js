@@ -87,7 +87,10 @@ export class Caption {
     const box = this.heard, words = box.querySelector("p"), there = box.classList.contains("on"), was = there ? words.textContent : ""; if (!text) return box.classList.remove("on"); if (text === was) return;
     let same = 0; while (same < was.length && was[same] === text[same]) same++;
     const high = words.offsetHeight; words.replaceChildren(text.slice(0, same), Object.assign(document.createElement("i"), { textContent: text.slice(same) }));
-    box.style.width = `${words.offsetWidth + 24}px`; box.style.height = `${Math.min(36, words.offsetHeight) + 11}px`;
+    // As wide as the two lines that are seen: a text that was broken into lines leaves room beside them.
+    const range = document.createRange(); range.selectNodeContents(words);
+    const all = words.getBoundingClientRect(), scale = all.width / words.offsetWidth, wide = Math.max(...[...range.getClientRects()].filter((line) => line.bottom > all.bottom - 30 * scale).map((line) => line.right - all.left)) / scale;
+    box.style.width = `${Math.ceil(wide) + 23}px`; box.style.height = `${Math.min(36, words.offsetHeight) + 11}px`;
     if (!there) { void box.offsetWidth; box.classList.add("on"); }
     else if (words.offsetHeight !== high) words.animate([{ transform: `translateY(${words.offsetHeight - high}px)` }, { transform: "none" }], { duration: 280, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });
   }
