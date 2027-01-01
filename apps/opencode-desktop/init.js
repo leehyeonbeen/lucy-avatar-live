@@ -93,8 +93,10 @@ module.exports = plugin.defineWindow((ctx) => {
     open: () => Composer.Active(),
     composing: () => Composer.Composing(),
     read: () => Composer.Text(),
-    write: (text) => {
+    caret: () => { try { return Composer.Selection().stop; } catch { return null; } },
+    write: (text, caret) => {
       Composer.SetText(text);
+      if (caret != null && caret < text.length) try { Composer.SetSelection(caret, caret); } catch {}
       putAt = Date.now();
       putIn = onScreen || DRAFT;
     },
@@ -104,6 +106,7 @@ module.exports = plugin.defineWindow((ctx) => {
     byHand: (early) => lucy.sentByHand(early),
     gone: () => lucy.outOfBox(),
     sent: toEnd,
+    trace: (word) => lucy.trace(word),
     direct: (at, text, back) => {
       if (at.id === DRAFT) {
         task.spawn(async () => { if (!(await begun(text))) back({ asked: true }); });
@@ -111,7 +114,9 @@ module.exports = plugin.defineWindow((ctx) => {
       }
       lucy.type("");
       task.spawn(async () => {
+        lucy.trace(`asking the server to take it${follow() ? ", " + follow() : ""}`);
         const res = await Server.RequestAsync("POST", `/api/session/${at.id}/prompt`, { text, ...(follow() ? { delivery: follow() } : {}) }, target(at.server));
+        lucy.trace(res.ok ? "the server took it" : `the server did not take it: ${res.error || res.status}`);
         if (res.ok) toEnd();
         else back({ error: res.error || `The server answered ${res.status}` });
       });

@@ -11,17 +11,20 @@ const WIDTH = 660, HEIGHT = 210, GAP = 6, TALL = (HEIGHT - 16 - GAP * 4) / 5;
 const KEYS = ROWS.flatMap((count, row) => { const wide = (WIDTH - 16 - GAP * (count - 1)) / count; return [...Array(count).keys()].map((k) => [8 + k * (wide + GAP), 8 + row * (TALL + GAP), wide]); });
 { const y = 8 + 4 * (TALL + GAP), side = (WIDTH - 16 - GAP * 6 - 250) / 6; for (let k = 0; k < 7; k++) KEYS.push([8 + (k < 3 ? k : k - 1) * (side + GAP) + (k > 3 ? 250 + GAP : 0), y, k === 3 ? 250 : side]); }
 
+const SMALL = [0.5, 6]; // of a small copy: how large its picture is, and how often a second it is drawn anew at most. Each time costs a millisecond
+
 export class Keys {
-  constructor(scene, body, screens) {
-    this.body = body; this.screens = screens; this.level = 0; this.drawn = ""; this.struck = []; this.at = null;
-    this.canvas = canvas(WIDTH, HEIGHT); this.map = new THREE.CanvasTexture(this.canvas); this.map.colorSpace = THREE.SRGBColorSpace; this.map.anisotropy = 4;
+  // small: of a small copy
+  constructor(scene, body, screens, small = false) {
+    this.body = body; this.screens = screens; this.level = 0; this.drawn = ""; this.struck = []; this.at = null; this.part = small ? SMALL[0] : 1; this.since = -9;
+    this.canvas = canvas(WIDTH * this.part, HEIGHT * this.part); this.map = new THREE.CanvasTexture(this.canvas); this.map.colorSpace = THREE.SRGBColorSpace; this.map.anisotropy = 4;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, DEEP), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
     this.mesh.visible = false; this.mesh.renderOrder = 11; scene.add(this.mesh);
   }
 
   draw(c) {
     const g = this.canvas.getContext("2d");
-    g.clearRect(0, 0, WIDTH, HEIGHT); g.globalAlpha = 0.22; g.fillStyle = c.deep; g.beginPath(); g.roundRect(1, 1, WIDTH - 2, HEIGHT - 2, 14); g.fill(); g.globalAlpha = 0.85; g.strokeStyle = c.main; g.lineWidth = 3; g.stroke();
+    g.setTransform(this.part, 0, 0, this.part, 0, 0); g.clearRect(0, 0, WIDTH, HEIGHT); g.globalAlpha = 0.22; g.fillStyle = c.deep; g.beginPath(); g.roundRect(1, 1, WIDTH - 2, HEIGHT - 2, 14); g.fill(); g.globalAlpha = 0.85; g.strokeStyle = c.main; g.lineWidth = 3; g.stroke();
     KEYS.forEach(([x, y, wide], n) => { const lit = this.struck.includes(n); g.beginPath(); g.roundRect(x, y, wide, TALL, 5); g.globalAlpha = lit ? 0.95 : 0.3; g.fillStyle = lit ? c.hot : c.main; g.fill(); g.globalAlpha = lit ? 1 : 0.9; g.strokeStyle = lit ? c.hot : c.soft; g.lineWidth = 3; g.stroke(); });
     g.globalAlpha = 1; this.map.needsUpdate = true;
   }
@@ -47,7 +50,7 @@ export class Keys {
       const way = tip.sub(this.at), x = (way.dot(across) / WIDE / size + 0.5) * WIDTH, y = (0.5 - way.dot(along) / DEEP / size) * HEIGHT; if (Math.abs(way.dot(off)) > NEAR) continue;
       const n = KEYS.findIndex((k) => x >= k[0] - GAP / 2 && x < k[0] + k[2] + GAP / 2 && y >= k[1] - GAP / 2 && y < k[1] + TALL + GAP / 2); if (n >= 0) this.struck.push(n);
     }
-    const now = this.struck.join() + c.main; if (now !== this.drawn) { this.draw(c); this.drawn = now; }
+    const now = this.struck.join() + c.main; if (now !== this.drawn && !(this.part < 1 && Math.abs(time - this.since) < 1 / SMALL[1])) { this.draw(c); this.drawn = now; this.since = time; }
     this.mesh.position.copy(this.at);
     this.mesh.quaternion.copy(lies).multiply(new Quat().setFromAxisAngle(new V3(1, 0, 0), Math.PI / 2 - SLOPE));
     this.mesh.scale.setScalar(size);

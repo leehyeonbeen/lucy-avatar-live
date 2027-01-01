@@ -1,6 +1,6 @@
 # LucyAvatarLive
 
-<p align="center"><img src="docs/demo.gif" width="100%" alt="In the Claude Mac app, /lucy-avatar-toggle brings Lucy, who reacts to a click. Then all four apps: Claude Mac app, Claude Code CLI, OpenCode Mac app and OpenCode CLI, where Lucy works, tells what was done, or is touched"></p>
+<p align="center"><img src="docs/demo.gif" width="100%" alt="In the Claude Mac app, /lucy-avatar-toggle attaches Lucy to the session. Lucy reacts to a click, hears a request said with Talk and works on it. Then all four apps: Claude Mac app, Claude Code CLI, OpenCode Mac app and OpenCode CLI, where Lucy works, tells what was done, listens or is touched"></p>
 
 <p align="center"><a href="https://www.youtube.com/shorts/KG90C70Mbuw">Watch with sound on YouTube</a></p>
 
@@ -25,14 +25,10 @@ With the voice, Lucy reads the replies aloud and talks with you, in English, Jap
 ## Install
 
 ```bash
-xcode-select --install
-brew install node
-git clone https://github.com/leehyeonbeen/lucy-avatar-live.git
-cd lucy-avatar-live
-./install.sh
+curl -fsSL https://leehyeonbeen.github.io/lucy.sh | bash
 ```
 
-Skip the first two if you have them; `brew` is [Homebrew](https://brew.sh). Then choose your apps, and whether you want the voice:
+It needs `xcode-select --install` and `brew install node` once, and says so if one is missing; `brew` is [Homebrew](https://brew.sh). Then choose your apps, and whether you want the voice:
 
 <p align="center"><img src="docs/install.gif" width="70%" alt="The installer asks for the apps and the voice, and builds. Then LucyAvatarLive is opened with Spotlight, Lucy appears, and /lucy-avatar-toggle in Claude attaches Lucy to it"></p>
 
@@ -61,7 +57,7 @@ Type this to your agent to attach Lucy to the session, and again to detach Lucy:
 
 Rest the mouse on Lucy for the buttons, with Talk among them:
 
-<p align="center"><img src="docs/controls.gif" width="70%" alt="Buttons appear beside the avatar: voice language, volume, Talk. Then Talk: Lucy listens, and your words appear overhead as you speak; then Lucy thinks and answers, and a sign shows which"></p>
+<p align="center"><img src="docs/controls.gif" width="100%" alt="Buttons appear beside the avatar: voice language, volume, Talk. Then Talk: Lucy listens, and your words appear overhead as you speak; then Lucy thinks and answers, and a sign shows which. Then private talk: the sign turns purple, and a press on Talk brings Lucy back to the session"></p>
 
 
 
@@ -85,7 +81,8 @@ The rest is in the app **LucyAvatarLive**, which also tells you when there is an
 |              | Motions |                                                                      |
 | :----------: | :-----: | :------------------------------------------------------------------: |
 | **Thinking** |   17   |   ![A plan, a cube, a duck that listens, a crouch](docs/think.gif)   |
-| **Working** |   19   |   ![A breach, a double, the monowire, a deep dive](docs/work.gif)   |
+| **Working** |   17   |   ![A breach, a double, the monowire, a deep dive](docs/work.gif)   |
+| **Tools** |   2   |   ![Web search: a globe. Subagents: small copies of Lucy fly out and work](docs/tools.gif)   |
 | **Waiting** |   45   |  ![A cigarette, a braindance, the moon, a lighter](docs/breaks.gif)  |
 | **Speaking** |   24   |      ![A slide, a snap, a thumbs up, who knows](docs/talk.gif)      |
 | **Touched** |   78   | ![Clicks: the wire drawn, a kick, an elbow, a smack](docs/touch.gif) |

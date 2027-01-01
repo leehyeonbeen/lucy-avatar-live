@@ -60,6 +60,7 @@ const LAYOUTS = {
 
 // Nearer, the copy's arms come through.
 // CREW: which small copy each screen belongs to: it is there while that one is out, whatever her own screens show. THEIRS: where, as in LAYOUTS.
+const THEIR_RATE = 0.5; // of RATE: they are small, and each picture drawn anew costs a millisecond
 const CREW = { code: 0, agent1: 0, doc: 1, net: 2, agent2: 2, diff: 3 };
 const THEIRS = { code: [-168.2, 0.512, 1.146, -0.09, 0.062], agent1: [-168.2, 0.66, 1.226, -0.13, 0.077], doc: [166.9, 0.45, 1.082, -0.11, 0.12], net: [-166.2, -0.171, 1.119, -0.12, 0.1], agent2: [-166.2, -0.012, 1.215, -0.12, 0.071], diff: [167.1, -0.194, 1.169, -0.1, 0.071] };
 const ARRIVES = 0.9; // seconds a small copy takes to its place: its screens come on then
@@ -850,7 +851,7 @@ export class Screens {
     const picture = p.picture || this.shows(name);
     // Drawing it anew was six times as slow.
     if (p.ruin) { if (time - p.drawn < 1 / 12 && time >= p.drawn) return; ruin(p.g, ...p.size, p.ruin); p.texture.needsUpdate = true; p.drawn = time; return; }
-    if (time - p.drawn <= 1 / RATE[picture] && !(name === "waiting" && pose.done && this.info.progress < 1) && time >= p.drawn) return;
+    if (time - p.drawn <= 1 / (RATE[picture] * (name.startsWith("crew") ? THEIR_RATE : 1)) && !(name === "waiting" && pose.done && this.info.progress < 1) && time >= p.drawn) return;
     const colours = name === "warning" && /^(danger|fled|burst)$/.test(this.layout) ? PALETTES.dive : p.red > time || (this.layout === "after" && this.info.danger > 0.3) ? PALETTES.alarm : this.colours;
     DRAW[picture](p.g, ...p.size, colours, time, this.info); p.texture.needsUpdate = true; p.drawn = time;
   }

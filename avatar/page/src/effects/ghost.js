@@ -10,6 +10,11 @@ const LAG = 0.07, FAR = 0.06; // seconds; metres at most
 const CLEAR = [0.14, 0.36]; // metres from her
 const BEHIND = 0.3, HERS = 0.45; // where the small ones leave her and come back: metres behind her. How much of the way out they stand as she does
 const QUIET = { look: [0, 0], faceDown: 0, talk: 0, voice: 0, fixed: {}, mouth: {} };
+// How a small copy goes over to its next thing, in seconds: when each part sets out, and how long the eyes, the head and the back take. A hand takes HAND[0] and HAND[1] more for each metre; the one with the longer way goes first.
+const SETS_OUT = { look: 0, head: 0.06, spine: 0.2, first: 0.14, second: 0.38 }, TAKES = { look: 0.28, head: 0.6, spine: 0.9 }, HAND = [0.5, 1.5];
+const BOW = [0.32, -0.14]; // of the way: how far a hand rises and comes towards her in the middle of it
+const slowly = (u) => u * u * u * (10 + u * (6 * u - 15)); // slow at both ends
+const between = (a, b, u) => a.map((v, i) => v + ((b[i] ?? v) - v) * u);
 
 export class Ghost {
   // twin: the first one, whose shapes and pictures it uses. small: which of the small ones, from 1, or 0. Those leave her from behind as tall as she is and come back so, standing as she does
@@ -18,7 +23,7 @@ export class Ghost {
     this.small = small; this.home = new V3(0, 0, small ? -BEHIND : 0); this.at.copy(this.home); if (!small) screens.copy = this.at;
     this.light = { main: { value: new THREE.Color() }, hot: { value: new THREE.Color() }, deep: { value: new THREE.Color() }, time: { value: 0 }, level: { value: 0 }, tear: { value: 0 }, own: { value: 0.42 }, heat: { value: 0.75 }, home: { value: new THREE.Matrix4() } };
     this.group = new THREE.Group(); this.group.visible = false; scene.add(this.group);
-    this.keys = new Keys(scene, body, screens);
+    this.keys = new Keys(scene, body, screens, !!small);
     const own = [], shared = [];
     vrm.scene.traverse((o) => o.isMesh && own.push(o)); twin.scene.traverse((o) => o.isMesh && shared.push(o));
     own.forEach((mesh, i) => {
@@ -58,6 +63,21 @@ export class Ghost {
     return material;
   }
 
+  // All parts at one moment and straight there, it looked like a machine that goes from one picture to the next.
+  goOver(act, time) {
+    const sign = JSON.stringify([act.left.at, act.right.at, act.look, act.head]);
+    if (sign !== this.sign) { this.from = this.shown || { left: act.left, right: act.right, look: act.look, head: act.head, spine: act.spine }; this.sign = sign; this.since = time; }
+    const from = this.from, part = (sets, takes) => slowly(Math.min(1, Math.max(0, (time - this.since - sets) / takes)));
+    const way = (side) => (from[side].from === act[side].from ? new V3(...from[side].at).distanceTo(new V3(...act[side].at)) : 0), first = way("left") >= way("right") ? "left" : "right";
+    const shown = { look: between(from.look, act.look, part(SETS_OUT.look, TAKES.look)), head: between(from.head, act.head, part(SETS_OUT.head, TAKES.head)), spine: between(from.spine, act.spine, part(SETS_OUT.spine, TAKES.spine)) };
+    for (const side of ["left", "right"]) {
+      const far = way(side), u = part(side === first ? SETS_OUT.first : SETS_OUT.second, HAND[0] + HAND[1] * far), bow = Math.sin(Math.PI * u) * far, at = between(from[side].at, act[side].at, u);
+      shown[side] = far ? { ...(u < 0.4 ? from[side] : act[side]), at: [at[0], at[1] + BOW[0] * bow, at[2] + BOW[1] * bow] } : act[side];
+    }
+    this.shown = shown;
+    return { ...act, ...shown };
+  }
+
   update(dt, time, pose, { body: real }) {
     const away = this.at.distanceTo(this.home), home = !pose.ghost && this.last && away > 0.16, group = this.group;
     const sent = pose.ghost, hers = this.small && (sent || home) ? { ...pose, wire: 0 } : null, near = this.small && sent && away < HERS * this.home.distanceTo(new V3(...sent.at));
@@ -68,9 +88,12 @@ export class Ghost {
     if (!group.visible) { this.out = false; this.at.copy(this.home); this.speed.set(0, 0, 0); this.goal.copy(this.home); this.size = this.tall = 1; this.yaw = 0; this.keys.update(dt, time, {}, null, { on: false }); return; }
     if (!this.out) for (let n = 0; n < 8; n++) this.body.update({ ...pose, wire: 0 }, 0.12, time, QUIET);
     this.out = true;
-    const act = { ...REST, ...(g || {}) }, [x, y, z] = g?.at || this.home.toArray(), w = 2 * Math.PI * (g?.fly || 0.55), steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps;
-    const afloat = this.small && sent && !near, wave = (rate, shift) => Math.sin((time * 0.8 + this.small * 2.1) * rate + shift), more = (now, by) => now.map((v, i) => v + (by[i] || 0));
-    if (afloat) { // neither her legs nor her back are ever still
+    let act = { ...REST, ...(g || {}) }; const [x, y, z] = g?.at || this.home.toArray(), w = 2 * Math.PI * (g?.fly || 0.55), steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps;
+    const afloat = this.small && sent && !near, wave = (rate, shift) => Math.sin((time * 0.8 + this.small * 1.3) * rate + shift), more = (now, by) => now.map((v, i) => v + (by[i] || 0));
+    if (!afloat) this.sign = this.shown = null;
+    if (afloat) { // neither her legs nor her back, her head or her hands are ever still
+      act = this.goOver(act, time); act.head = more(act.head, [0.04 * wave(0.9, 1), 0.06 * wave(0.47, 2), 0.03 * wave(0.71, 4)]);
+      for (const side of ["left", "right"]) act[side] = { ...act[side], at: more(act[side].at, [0.012 * wave(1.3, side === "left" ? 5 : 6), 0.008 * wave(0.9, side === "left" ? 7 : 8), 0.006 * wave(1.9, side === "left" ? 2 : 4)]) };
       act.leftFoot = more(act.leftFoot, [0.07 * wave(1, 0), 0, 0.13 * wave(0.7, 1), 0.2 * wave(0.7, 1)]); act.rightFoot = more(act.rightFoot, [0.07 * wave(0.8, 2), 0, 0.13 * wave(0.6, 3), 0.2 * wave(0.6, 3)]);
       act.spine = more(act.spine, [0.07 * wave(0.5, 0), 0.1 * wave(0.37, 1), 0.06 * wave(0.61, 2)]); act.turn = more(act.turn, [0.05 * wave(0.43, 3), 0.08 * wave(0.29, 0), 0]);
     }

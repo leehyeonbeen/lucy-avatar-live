@@ -136,7 +136,6 @@ export class Buttons {
   over(x, y, her, now, colours) {
     const at = this.shown ? document.elementFromPoint(x, y) : null, under = at?.closest("#buttons .one") || this.held;
     const [a, b] = this.sides.map((side) => side.getBoundingClientRect()), [, floor, ground, tall] = this.last, near = x > a.left - EDGE && x < b.right + EDGE && y > Math.min(a.top - EDGE, floor - tall) && y < Math.max(a.bottom + EDGE, ground);
-    this.near = near;
     if (her || under || near) { this.left = null; this.show(true); } else { this.left ??= now; if (now - this.left > STAYS) this.show(false); }
     this.grip = !!at?.closest("#buttons .slide"); if (!this.shown) return false;
     if (colours !== this.scheme) { this.scheme = colours; for (const name of ["main", "soft", "deep", "hot"]) this.all.style.setProperty("--" + name, colours[name]); }

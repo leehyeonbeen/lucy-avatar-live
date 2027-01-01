@@ -1,6 +1,8 @@
 """The voice behind Read and Talk. JSON commands, one per line, by "do":
 
-read (text, caption, note, alarm)   alarm: it tells of something wrong: its caption says so, and no newer one pushes it away, only a stop; else left out if a newer one comes before it is heard; one that is heard ends with its sentence
+read (text, caption, note, alarm, firm)   alarm: it tells of something wrong: its caption says so, and no newer one pushes it away, only a stop; else left out if a newer one comes before it is heard; one that is heard ends with its sentence
+                      firm: where she is now. It does not wait for its turn: what she says goes on until its first sound is made, then that is cut off
+                      and it is heard at once, and all that waited before it is left out. What comes after it is said after it. Only a stop, a pass or a newer one of these leaves it out
                       A note waits for its turn; once it is made, no other note pushes it away
 due                   a reply is being written: a note that is not heard yet is left out
 pass                  what she had to say before is left out in the same way
@@ -55,6 +57,8 @@ BREAK_FRAMES = 10  # 0.3 s of speech stop her
 COUGH_FRAMES = 12  # 0.4 s of silence, then it was no speech that stops her
 SETTLES = 2.0  # seconds she is heard until her voice is taken out of what the microphone hears
 STALLS = 3.0  # seconds without a sound from the ears, which write without a pause: then they are opened again
+STARTS = 1.0  # seconds: ears that work give their first sound 0.1 s after they are started
+AGAIN = 5.0, 60.0  # seconds: how long after they went silent the ears are tried again, twice as long each time, and at most
 
 lines = queue.Queue()  # (generation, text, caption, note or "remark", number); None ends a reply
 made = queue.Queue()  # (generation, text, samples, note, number); None ends a reply
@@ -62,7 +66,7 @@ talking = threading.Event()
 one_talk = threading.Lock()  # off and on again must not open two microphones
 one_line = threading.Lock()  # two threads that write at once would share a line, and it would be thrown away
 PLAIN = float("-inf")
-state = {"status": "", "loading": False, "generation": 0, "player": None, "making": "", "hush": 0.0, "newest": 0, "asked": 0.0, "remark": False, "live": "", "wrong": "", "turns": False, "played": True, "owed": 0.0, "turn": False, "passed": 0, "answer": 0, "playing": (False, 0), "next": 0, "due": 0, "done": 0, "heard": 0, "ears": PLAIN, "saying": "", "broke": "", "yields": False}  # making: the status while sound is made, or ""; answer: number of the newest text that is no note; playing: (note, number); next: of the note that is made; due: of the reply that comes or came last; done: of the last text that is over; hush: until when the room rings with her voice; heard: grows with each sentence and with drop; ears: seconds of her voice they have heard, PLAIN for a microphone that hears her too; saying: her text; broke: the one the user broke into
+state = {"status": "", "loading": False, "generation": 0, "player": None, "making": "", "hush": 0.0, "newest": 0, "asked": 0.0, "remark": False, "live": "", "wrong": "", "turns": False, "played": True, "owed": 0.0, "turn": False, "passed": 0, "answer": 0, "playing": (False, 0), "next": 0, "due": 0, "done": 0, "heard": 0, "ears": PLAIN, "saying": "", "broke": "", "yields": False, "cuts": 0, "moved": (-1, 0, 0)}  # making: the status while sound is made, or ""; answer: number of the newest text that is no note; playing: (note, number); next: of the note that is made; due: of the reply that comes or came last; done: of the last text that is over; hush: until when the room rings with her voice; heard: grows with each sentence and with drop; ears: seconds of her voice they have heard, PLAIN for a microphone that hears her too; saying: her text; broke: the one the user broke into; cuts: number of the newest firm text, older ones are left out; moved: (generation before the cut, its number, generation after it)
 LATE = 1.5  # seconds
 HUSH = 0.4  # seconds
 OWED = 130  # seconds, longer than an answer may take
@@ -200,6 +204,7 @@ LIP = LipStream()
 
 
 alarms = set()  # (note, number) of what tells of something wrong
+firm = set()  # (note, number) of what cuts in, see read
 
 
 def put_caption(words):
@@ -447,6 +452,8 @@ def stop_reading():
     state["generation"] += 1
     state["remark"] = False
     alarms.clear()
+    firm.clear()
+    state["cuts"] = 0
     LIP.clear()
     player = state["player"]
     if player:
@@ -463,6 +470,18 @@ def hush():
     state["owed"], state["hush"] = 0.0, time.monotonic() + HUSH
 
 
+def cut_in(key):
+    """The first sound of a firm line is made: what she says ends here. Returns the generation it and all after it go on in."""
+    alarm, old = key in alarms, state["generation"]
+    hush()
+    firm.add(key)
+    if alarm:
+        alarms.add(key)
+    state["moved"] = old, key[1], state["generation"]
+    write({"cut": True})
+    return state["generation"]
+
+
 def outdated(note, number):
     """Whether something newer is to be said. A note is no reason to leave out a reply."""
     if (note, number) in alarms:
@@ -471,6 +490,8 @@ def outdated(note, number):
         return number < state["newest"]
     if number <= state["passed"]:
         return True
+    if (note, number) in firm:
+        return False
     if note:
         return number < state["due"] or number < state["newest"] and number != state["next"]
     return number < state["answer"]
@@ -498,15 +519,20 @@ def make(model):
             loaded()
             continue
         generation, text, caption, note, number = item
+        if generation == state["moved"][0] and number >= state["moved"][1]:
+            generation = state["moved"][2]  # it came after the line that cut in
         if generation != state["generation"]:
             continue
+        cuts = text is not None and (note, number) in firm
+        if cuts and state["cuts"] == number:
+            state["cuts"] = 0
         if text is None:
             if note != "remark":
                 given = number
             made.put((generation, text, None, note, number))
             continue
         # Made at once, each note would be pushed away by the next before it is heard.
-        while note is True and state["done"] < given and generation == state["generation"] and not outdated(note, number):
+        while note is True and not cuts and state["done"] < given and generation == state["generation"] and not outdated(note, number):
             time.sleep(0.05)
         if generation != state["generation"] or outdated(note, number):
             continue
@@ -532,13 +558,22 @@ def make(model):
         said = []
 
         def unwanted(whole):  # whole: at the end of a sentence
-            return generation != state["generation"] or outdated(note, number) and (whole or state["playing"][1] != number)
+            return generation != state["generation"] or state["cuts"] > number or outdated(note, number) and (whole or state["playing"][1] != number)
 
+        waits = []  # of a line that cuts in, until its first sound is made
         for audio in speak.pieces(model, text, unwanted, caption):
             if unwanted(isinstance(audio, tuple) and audio[1]):
                 break
             if not isinstance(audio, tuple):
                 said.append(audio)
+            if cuts:
+                waits.append(audio)
+                if isinstance(audio, tuple):
+                    continue
+                generation, cuts = cut_in((note, number)), False
+                for one in waits:
+                    made.put((generation, text, one, note, number))
+                continue
             made.put((generation, text, audio, note, number))
         state["making"] = ""
         keep(text, caption, said)
@@ -629,6 +664,7 @@ def play():
         if not synced:
             LIP.clear()
         alarms.discard((note, number))
+        firm.discard((note, number))
         if note != "remark":
             state["done"] = number
         if generation != state["generation"]:
@@ -875,9 +911,32 @@ def cleaner():
     return clean
 
 
+def ears_are_back(after, back, over):
+    """Tries the ears every `after` seconds beside the plain microphone, and sets back when they give a sound."""
+    while not over.wait(after):
+        program = subprocess.Popen([os.environ["LUCY_EARS"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        found = []
+        reader = threading.Thread(target=lambda: found.append(program.stdout.read(TEN * 8)), daemon=True)
+        reader.start()
+        reader.join(STARTS)
+        program.stdin.close()
+        try:
+            program.wait(1)
+        except subprocess.TimeoutExpired:
+            program.kill()
+            program.wait()
+        reader.join(1)
+        if found and found[0]:
+            trace("the ears give a sound again")
+            return back.set()
+
+
 @contextlib.contextmanager
-def ears(frames, plain):
-    """Opens the microphone into frames, and gives what tells whether it is still open, and whether it went silent. plain: without the ears."""
+def ears(frames, again):
+    """Opens the microphone into frames, and gives what tells whether it is still open, and whether it went silent.
+
+    again: 0 for the ears; else they went silent, and it is the plain microphone until they give a sound again, tried every so many seconds.
+    """
     import sounddevice as sd
 
     def heard(frame):
@@ -889,12 +948,19 @@ def ears(frames, plain):
             frames.put(frame)
 
     (own, where), at, wanted = microphone(), output(), state["played"]
-    clean = wanted and not plain and own is None and where == "room" and os.access(os.environ.get("LUCY_EARS", ""), os.X_OK) and cleaner()
-    if not clean:
+    clean = wanted and own is None and where == "room" and os.access(os.environ.get("LUCY_EARS", ""), os.X_OK) and cleaner()
+    if again or not clean:
         state["ears"] = SETTLES if where == "earphones" else PLAIN
         trace(f"Talk listens with a plain microphone, she is heard in {where}")
-        with sd.InputStream(device=own, samplerate=RATE, channels=1, dtype="float32", blocksize=FRAME, callback=lambda data, *_: heard(data[:, 0].copy())):
-            yield (lambda: output() == at and state["played"] == wanted), (lambda: False)
+        back, over = threading.Event(), threading.Event()
+        if clean:
+            threading.Thread(target=ears_are_back, args=(again, back, over), daemon=True).start()
+        try:
+            with sd.InputStream(device=own, samplerate=RATE, channels=1, dtype="float32", blocksize=FRAME, callback=lambda data, *_: heard(data[:, 0].copy())):
+                # Not in the middle of a sentence: half of it would be lost.
+                yield (lambda: output() == at and state["played"] == wanted and not (back.is_set() and not state["turn"])), (lambda: False)
+        finally:
+            over.set()
         return
 
     program = subprocess.Popen([os.environ["LUCY_EARS"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -913,7 +979,7 @@ def ears(frames, plain):
                 rest = rest[FRAME:]
 
     def silent():
-        return bool(early) or time.monotonic() - last[0] > STALLS
+        return bool(early) or time.monotonic() - last[0] > (STARTS if last[0] == began else STALLS)
 
     state["ears"] = 0.0
     trace("Talk listens with the ears")
@@ -946,12 +1012,9 @@ def talk():
 
     vad = load_model(VAD)
     frames = queue.Queue()
-    stalled = 0  # how often in a row the ears went silent
+    again = last = 0.0  # again: seconds between tries of the ears while they are silent, 0 while they are used; last: what it was
     while talking.is_set():
-        if state["player"] is not None:  # opening the microphone would cut her off
-            time.sleep(0.05)
-            continue
-        with ears(frames, stalled > 1) as (is_open, silent):
+        with ears(frames, again) as (is_open, silent):
             take_turns(frames, vad, is_open)
         if state["turn"]:  # half a sentence is no message
             state["turn"] = False
@@ -959,8 +1022,11 @@ def talk():
         state["ears"] = PLAIN
         tell_yields()
         if talking.is_set():
-            stalled = stalled + 1 if silent() else 0
             trace(f"the microphone {'went silent' if silent() else 'closed'}: it is opened again")
+            if silent():
+                again = last = min(AGAIN[1], last * 2 or AGAIN[0])
+            else:
+                again, last = 0.0, last if again else 0.0  # ears that were used and did not go silent work
     trace("Talk is over")
     if state["player"] is None:
         status(state["making"] or "ready")
@@ -1052,6 +1118,9 @@ def follow(command):
             state["newest"] += todo == "read"
             if command.get("alarm"):
                 alarms.add((note, state["newest"]))
+            if command.get("firm"):
+                firm.add((note, state["newest"]))
+                state["cuts"] = state["newest"]
             if not note:
                 state["answer"] = state["due"] = state["newest"]
             lines.put((state["generation"], text, caption, note, state["newest"]))
@@ -1063,6 +1132,8 @@ def follow(command):
     elif todo == "pass":
         state["passed"] = state["newest"]
         leave_rest()
+    elif todo == "trace":
+        trace(str(command.get("word"))[:200])
     elif todo == "drop":
         state["heard"] += 1
         if state["turn"] and state["live"]:

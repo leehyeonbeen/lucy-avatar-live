@@ -579,7 +579,7 @@ const THINKING = [
   { name: "crouch and think", keys: [
     { ...PONDER, hold: 0.9, speed: 0.85, hips: [0, -0.12, -0.04], spine: [0.2, 0, 0], ...HALF_SQUAT, right: HAND.low, left: HAND.low },
     { ...PONDER, ...SQUAT, ...LOWERING, hold: 1.05 },
-    { ...PONDER, ...SQUAT, hold: 0.65, speed: 0.8, left: { ...HAND.low, at: [0.13, 0.03, 0.2] }, right: move(HAND.hug, [0.05, 0.1, 0.05]), head: [0.02, 0, -0.04] },
+    { ...PONDER, ...SQUAT, hold: 0.65, speed: 0.8, left: HAND.chinRest, right: move(HAND.hug, [0.05, 0.1, 0.05]), head: [0.02, 0, -0.04] },
     { ...PONDER, ...SQUAT, hold: [2, 3], left: HAND.chinRest, right: HAND.hug, head: [0, 0, -0.14], look: [0.3, 0.2] },
     { ...PONDER, ...SQUAT, hold: [1.8, 2.6], left: HAND.chinRest, right: HAND.hug, head: [0.03, 0, -0.1], look: [-0.3, -0.1], face: SHUT },
     { ...PONDER, ...SQUAT, hold: 1.4, left: HAND.chinRest, right: HAND.hug, head: [-0.06, 0, -0.12], look: [0.15, 0.4], face: { surprised: 0.25, oh: 0.15 } },
@@ -638,14 +638,20 @@ const ACTS = [
   [{ left: CLOSE, right: CLOSE, look: [0, 0], head: [0.04, 0, 0] }, { left: APART, right: APART, look: [0, 0.05], head: [0.02, 0, 0.03], speed: 0.8 }, { left: HAND.low, right: { ...HAND.poke, at: [0.1, 0.16, 0.25] }, look: [-0.1, 0], head: [0.04, 0, -0.04] }, { left: HAND.type, right: HAND.type, look: [0, -0.25], head: [0.07, 0, 0] }],
   [{ left: HAND.low, right: move(HAND.touch, [0.02, 0.1, -0.03]), look: [-0.2, 0] }, { left: HAND.low, right: move(HAND.touch, [-0.07, 0.11, -0.02]), look: [0.15, 0], spine: [0, 0.03, -0.06], speed: 1.2 }, { left: HAND.type, right: HAND.type, look: [0, -0.25], head: [0.06, 0, 0] }],
 ];
-// out: how many have left, one after the other.
-const copies = (step, out = 4) => POSTS.map((post, i) => i < out && { ...SOUL, ...ACTS[i][(step + i) % ACTS[i].length], ...post, fly: [0.62, 0.5, 0.56, 0.46][i] });
+// step: one for all, or one for each. out: how many have left, one after the other.
+const copies = (step, out = 4) => POSTS.map((post, i) => i < out && { ...SOUL, ...ACTS[i][((step[i] ?? step) + i) % ACTS[i].length], ...post, fly: [0.62, 0.5, 0.56, 0.46][i] });
 const CREW = { ...JACK, holo: "crew", send: 2 };
 const TOSS = [move(HAND.offer, [0.06, 0.1, 0.02]), move(HAND.offer, [0.02, 0.02, 0])];
 const WIND = { ...HAND.whipUp, at: [0.3, 0.34, 0.11], elbow: [1, -0.25, 0.2] };
 const LASH = { ...JACK, holo: "wall", wire: 1, sway: 0.4 }, WHIP = { ...HAND.whipDown, at: [0.03, -0.01, 0.33], elbow: [1, 0, 0.3] };
-const BUILD = { ...JACK, holo: "edit", cube: "build" }, PICK = move(HAND.pinch, [-0.012, 0.012, 0.006]), CLOSED = { curl: [0.5, 0.55, 0.75, 0.82], thumb: 0.95 };
-const PIECES = [["right", [0.24, 0.12, 0.17], 0.4], ["left", [0.22, -0.04, 0.2], 0.3], ["right", [0.17, 0.2, 0.2], 0.25], ["left", [0.26, 0.1, 0.13], 0.45], ["right", [0.21, -0.07, 0.17], 0.3], ["left", [0.14, 0.2, 0.22], 0.2]]; // hand, where the pieces are, how far she looks aside
+const BUILD = { ...JACK, holo: "edit", cube: "build" }, CLOSED = { curl: [0.5, 0.55, 0.75, 0.82], thumb: 0.95 };
+const HOLD = move(HAND.palmUp, [-0.03, -0.03, 0.03]); // the cube is built over this palm, see cube.js
+const PUT = { ...HAND.pinch, at: [0.015, -0.044, 0.213] }; // her other hand, its fingertips in the cube
+const FLICK = { from: "chest", at: [0.036, -0.024, 0.243], elbow: [0.5, -1, -0.3], fingers: [-0.7, 0.1, 0.7], palm: [0.1, -1, 0.1], curl: [0.95, 0.8, 0.88, 0.9], thumb: 0.95 }; // its first finger bent behind the thumb, at one corner of the cube
+const PIECES = [[[0.22, 0.02, 0.25], 0.35], [[0.25, -0.04, 0.22], 0.4], [[0.2, 0.08, 0.27], 0.3], [[0.24, 0.06, 0.2], 0.4], [[0.21, -0.06, 0.27], 0.3], [[0.25, 0, 0.25], 0.4]]; // where that hand goes for each batch of pieces, how far she looks aside
+const POINTS = (at) => [0.3, at[1] > 0.03 ? 0.3 : -0.1, 0.85]; // where its fingers point there
+// For cube.js, from her chest as a hand's "at": where each batch of loose pieces waits, at those fingertips.
+export const LOOSE = PIECES.map(([at]) => at.map((v, i) => v + (0.08 * POINTS(at)[i]) / Math.hypot(...POINTS(at))));
 const OVERARM = { from: "chest", at: [0.18, 0.185, 0.085], elbow: [0.5, -1, 0.55], fingers: [0.05, 0.8, -0.55], palm: [-0.12, -0.55, -0.8], curl: 0.14, thumb: 0.2 };
 const SHEET = { from: "chest", at: [0.1, 0.0, 0.225], elbow: [0.6, -1, -0.2], fingers: [-0.3, 0.6, 0.8], palm: [-1, 0, 0.1], curl: 0.3 };
 const NEAR = { ...HAND.trace, at: [0.148, 0.25, 0.176] }, LEAF = { ...HAND.trace, at: [0.167, 0.23, 0.2] }, ROW = (up) => ({ ...HAND.trace, at: [0.166, up, 0.238] }), SPOT = (out, up) => ({ ...HAND.trace, at: [0.148 + 0.79 * out, up, 0.176 - 0.62 * out] }); // a finger on the screen pulled near, on the page, on a row of both, on a place of the screen pulled near
@@ -729,26 +735,24 @@ const WORKING = [
     { ...JACK, ...LEFT_LEG, holo: "editPair", hold: 0.35, speed: 1.5, left: HAND.hip, right: { ...HAND.poke, at: [0.166, 0.08, 0.25] }, look: [-0.3, -0.02], head: [0.05, 0, 0.05] },
     { ...JACK, ...LEFT_LEG, holo: "editPair", hold: [1.1, 1.6], left: HAND.hip, right: move(HAND.touch, [0.02, 0, 0]), look: [-0.2, 0.05], head: [0.02, 0, 0.08] },
   ] },
-  { name: "assemble", keys: [
-    { ...BUILD, snap: 0, hold: 0.7, left: PICK, right: PICK, look: [0, -0.28], head: [0.06, 0, 0] },
-    ...PIECES.flatMap(([side, at, look], n) => {
-      const other = side === "left" ? "right" : "left", way = side === "left" ? 1 : -1, there = { from: "chest", at, elbow: [0.6, -1, -0.2], fingers: [0.15, at[1] > 0.05 ? 0.75 : 0.25, 0.75], palm: [-0.4, -0.4, 0.8] };
-      const lean = { hips: [0.012 * way, 0, 0], spine: [0.02, 0.1 * way, -0.05 * way], look: [look * way, at[1] * 2 - 0.1], head: [0.03, 0, -0.05 * way] };
+  { name: "assemble", keys: [ // one hand holds the cube, the other brings the pieces: nothing is done in the air
+    { ...BUILD, snap: 0, hold: 0.6, left: HOLD, right: HAND.low, look: [-0.3, -0.12], head: [0.04, 0, 0.03] },
+    ...PIECES.flatMap(([at, look], n) => {
+      const there = { from: "chest", at, elbow: [0.5, -1, -0.3], fingers: POINTS(at), palm: [-0.5, -0.75, 0.3] };
+      const aside = { spine: [0.03, -0.05, 0], look: [-look, at[1] * 2 - 0.15], head: [0.04, 0, 0.04] };
       return [
-        { ...BUILD, ...lean, snap: n, hold: 0.42, speed: 1.35, [side]: { ...there, curl: 0.08, thumb: 0 }, [other]: { ...move(PICK, [0.012, -0.012, 0]), fiddle: 1 } },
-        { ...BUILD, ...lean, snap: n, grab: side, hold: 0.24, speed: 1.5, [side]: { ...there, ...CLOSED }, [other]: { ...move(PICK, [0.012, -0.012, 0]), fiddle: 1 } },
-        { ...BUILD, snap: n, grab: side, hold: 0.3, speed: 1.4, [side]: move(PICK, [0.045, 0.03, -0.01], CLOSED), [other]: PICK, spine: [0.04, 0, 0], look: [0.05 * way, -0.28], head: [0.08, 0, 0.02 * way] },
-        { ...BUILD, snap: n + 1, hold: 0.26, speed: 1.9, [side]: move(PICK, [-0.022, 0, 0.012], CLOSED), [other]: move(PICK, [0.016, 0.004, -0.004]), spine: [0.06, 0.03 * way, 0], look: [0, -0.3], head: [0.1, 0, -0.02 * way] },
-        ...(n % 2 ? [
-          { ...BUILD, snap: n + 1, hold: 0.4, speed: 1.2, [side]: { ...move(PICK, [0.01, 0.06, 0.01]), fiddle: 1 }, [other]: { ...move(PICK, [0.01, -0.05, 0]), fiddle: 1 }, look: [0.05, -0.25], head: [0.06, 0, 0.1 * way] },
-          { ...BUILD, snap: n + 1, hold: 0.36, speed: 1.2, [side]: { ...move(PICK, [0.01, -0.04, 0]), fiddle: 1 }, [other]: { ...move(PICK, [0.01, 0.05, 0.01]), fiddle: 1 }, look: [-0.05, -0.25], head: [0.07, 0, -0.08 * way] },
-        ] : []),
+        { ...BUILD, ...aside, snap: n, hold: 0.45, speed: 1.1, right: { ...there, curl: [0.25, 0.3, 0.5, 0.6], thumb: 0.45 }, left: HOLD },
+        { ...BUILD, ...aside, snap: n, grab: "right", hold: 0.2, speed: 1.5, right: { ...there, ...CLOSED }, left: HOLD },
+        { ...BUILD, snap: n, grab: "right", hold: 0.4, speed: 1.1, right: move(PUT, [0.05, 0.02, -0.01], CLOSED), left: HOLD, spine: [0.04, 0, 0], look: [0.04, -0.3], head: [0.08, 0, 0] },
+        { ...BUILD, snap: n + 1, hold: 0.38, speed: 1.4, right: { ...PUT, ...CLOSED }, left: move(HOLD, [0, -0.006, 0]), spine: [0.05, 0, 0], look: [0.04, -0.32], head: [0.1, 0, 0] },
+        ...(n === 2 ? [{ ...BUILD, snap: 3, hold: 0.9, speed: 0.9, left: move(HOLD, [0, 0.035, -0.01]), right: move(PUT, [0.08, 0, -0.02], { curl: 0.2, thumb: 0.3 }), look: [0.05, -0.2], head: [0.05, 0, 0.09], face: NARROW }] : []),
       ];
     }),
-    { ...BUILD, ...LEFT_LEG, snap: 6, hold: 0.55, speed: 1.2, left: move(PICK, [0.06, 0.02, 0], { curl: 0.12 }), right: move(PICK, [0.06, 0.02, 0], { curl: 0.12 }), look: [0, -0.15], head: [0, 0, 0.05], face: { surprised: 0.2 } },
-    { ...BUILD, ...LEFT_LEG, snap: 6, hold: 0.35, speed: 1.4, left: HAND.palmUp, right: { ...HAND.poke, at: [0.13, 0.03, 0.225] }, look: [-0.05, -0.2], head: [0.03, 0, 0.1] },
-    { ...BUILD, ...LEFT_LEG, snap: 6, hold: 0.3, speed: 1.8, left: HAND.palmUp, right: { ...HAND.poke, at: [0.085, 0.03, 0.25] }, look: [-0.05, -0.2], head: [0.04, 0, 0.1] },
-    { ...BUILD, ...LEFT_LEG, snap: 6, hold: [0.9, 1.3], left: HAND.palmUp, right: HAND.hip, look: [0.05, -0.12], head: [0, 0, 0.12] },
+    { ...BUILD, ...LEFT_LEG, snap: 6, hold: 0.6, speed: 1.1, left: move(HOLD, [0, 0.03, 0]), right: move(PUT, [0.08, 0.01, -0.01], { curl: 0.12 }), look: [0.03, -0.18], head: [0, 0, 0.05], face: { surprised: 0.2 } },
+    { ...BUILD, ...LEFT_LEG, snap: 6, hold: 0.5, speed: 1.4, left: HOLD, right: FLICK, look: [-0.03, -0.24], head: [0.05, 0, 0.08] },
+    { ...BUILD, ...LEFT_LEG, snap: 6, spin: 11, hold: 0.16, speed: 3, left: HOLD, right: move(FLICK, [-0.012, 0, 0.012], { curl: [0, 0.8, 0.88, 0.9], thumb: 0.5 }), look: [0, -0.24], head: [0.05, 0, 0.08] }, // the finger snaps out against the corner: the cube spins
+    { ...BUILD, ...LEFT_LEG, snap: 6, hold: 0.9, left: HOLD, right: move(FLICK, [0.05, 0.015, -0.03], { curl: 0.2, thumb: 0.3 }), look: [0.03, -0.2], head: [0.02, 0, 0.12] },
+    { ...BUILD, ...LEFT_LEG, snap: 6, hold: [0.9, 1.3], left: HOLD, right: HAND.hip, look: [0.05, -0.12], head: [0, 0, 0.12] },
   ] },
   { name: "globe", for: ["web"], keys: [
     { ...JACK, holo: "web", globe: 1, hold: 1.2, left: HAND.globe, right: HAND.globe, look: [0, -0.18], head: [0.05, 0, 0.04] },
@@ -1539,10 +1543,15 @@ export const ENOUGH = [
 
 // [title, [[label, what to ask for], ...]]
 const BREAKS = ["flick her lighter", "fidget spinner","blow a bubble", "a braindance", "worn out", "it is late", "glitch", "drink water", "smoke", "squat and smoke", "gaze at the moon", "phone call", "sneeze"];
-const LABELS = { cube: "turn the cube", chin: "chin in hand", scratch: "scratch head", scan: "read a page", assemble: "put it together", globe: "turn the globe", dispatch: "send out windows", type: "type fast", expand: "open a large screen", "jacked in": "work with the cable in", neck: "rub neck", ankle: "turn ankle", twist: "twist back", tilt: "tilt head", nails: "look at nails", "squat and smoke": "crouch and smoke", stand: "just stand", "legs crossed, arms folded": "legs crossed and arms folded",
+const LABELS = { cube: "turn the cube", chin: "chin in hand", scratch: "scratch head", scan: "read a page", assemble: "assemble the pieces", globe: "turn the globe", dispatch: "send out windows", type: "type fast", expand: "open a large screen", "jacked in": "work jacked in", neck: "rub neck", ankle: "roll an ankle", twist: "twist the waist", tilt: "tilt head", nails: "look at nails", "squat and smoke": "crouch and smoke", "legs crossed, arms folded": "legs crossed and arms folded",
   "rest with a hand on her hip": "rest with a hand on the hip", "play with her hair": "play with hair", "flick her lighter": "flick the lighter", "go through her notes": "go through notes", "hands on her hips": "hands on hips", "rub her forehead": "rub forehead", "count on her fingers": "count on fingers", "bite her nails": "bite nails", "work with her double": "work with a double",
-  "snap her fingers": "snap fingers", "a thumb over her shoulder": "a thumb over the shoulder", "her nails meanwhile": "nails meanwhile", "a hand to her forehead": "a hand to the forehead" };
-const TOUCHED = { "put her hair in order": "tidy hair", "her nose": "nose", "catch her breath": "catch breath", "look at her hand": "look at the hand", "the sole of her boot": "sole of the boot", "tap her foot": "tap foot", "up on her toes": "up on toes" };
+  "snap her fingers": "snap fingers", "a thumb over her shoulder": "point back with a thumb", "her nails meanwhile": "look at nails", "a hand to her forehead": "a hand to the forehead",
+  "both on hips": "hands on hips", "hands behind": "hands behind the back", "look far": "look into the distance", "over the shoulder": "look over the shoulder", "switch legs": "shift weight", "toe taps": "tap toes",
+  "a braindance": "braindance", "it is late": "check the time", "tap and wait": "tap a foot and wait", "a closer look": "look closer", "an idea": "get an idea",
+  "compare two": "compare two screens", "study one": "study one screen", "look it over": "look over the screens", "leaf through": "leaf through pages", swipe: "swipe screens", "send her copies": "send out copies", monowire: "cut with the monowire",
+  "open right": "right hand open", "open left": "left hand open", "both open": "both hands open", "about me": "hand on the chest", "one thing": "one finger up", "first and second": "count to two", "shape it": "shape it with both hands", "who knows": "shrug", "in quotes": "air quotes", "a secret": "tell a secret", "keep it in mind": "tap the temple", "at ease": "relaxed, hand on hip", "underline it": "underline it in the air" };
+const TOUCHED = { "put her hair in order": "tidy hair", "her nose": "nose", "catch her breath": "catch breath", "look at her hand": "look at the hand", "the sole of her boot": "sole of the boot", "tap her foot": "tap foot", "up on her toes": "up on toes",
+  "look at this one": "look down at it", "a word of warning": "warn", "tell whoever it is off": "tell off", "a hand on it and a look": "cover and stare", "enjoy it for a moment": "enjoy it", "the wire comes out": "show the monowire", "a fist": "raise a fist", "hold it": "hold the spot", "yes?": "turn and ask" };
 const label = (name) => { const text = LABELS[name] || name; return text[0].toUpperCase() + text.slice(1); };
 const group = (from, list) => list.filter((m, i) => list.findIndex((o) => o === m || o.keys === m.keys) === i).map((m) => [label(m.name), `${from}/${m.name}`]);
 export const MENU = [

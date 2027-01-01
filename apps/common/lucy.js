@@ -187,14 +187,30 @@ function lucy(app) {
 
   function avatarSync() {
     app.glance();
-    avatarShow(avatarWanted(), false);
+    const wanted = avatarWanted();
+    // Taken elsewhere, she begins nothing new before she has said so: the line broke it off a second later.
+    if (!(onWay || greets) || wanted === "speaking" || wanted === "listening") avatarShow(wanted, false);
     const now = doing(), held = chat || reading, [word, colour] = (held && looks(now === "speaking" && chat && yields ? "yields" : now, held.her)) || [""], sign = word && now === "loading" ? "Initializing voice" : word;
     const name = named(chat || reading || (avatar.inChat ? { her: true } : { id: hers, server: hersServer })), told = [sign, now, colour, !!chat, name].join("|"); // two states may share a word
     if (told !== avatar.told && avatarSend({ type: "voicing", text: sign, state: now, colour, talk: !!chat, name, icons: name === "Private chat" ? [] : app.icons })) avatar.told = told;
     if ((chat || reading) && doing() !== drawn) redraw();
   }
 
-  const named = (at) => (at.her ? "Private chat" : at.id === DRAFT ? "New session" : at.id ? app.title(at) : "");
+  // The app tells the title only of a session it holds: with another one on screen hers may be gone from it. Then the last one told stays, or the server is asked once.
+  const titles = new Map();
+  function titled(at) {
+    const told = app.title(at), key = `${at.server || ""}/${at.id}`;
+    if (told) titles.set(key, told);
+    else if (!titles.has(key)) {
+      titles.set(key, "");
+      app.run(async () => {
+        const info = await app.session(at);
+        if (info && info.title && !titles.get(key)) { titles.set(key, info.title); avatarSync(); }
+      });
+    }
+    return titles.get(key);
+  }
+  const named = (at) => (at.her ? "Private chat" : at.id === DRAFT ? "New session" : at.id ? titled(at) : "");
   const focus = () => (avatar.inChat ? null : hers);
   const voiceHere = () => { const held = chat || reading; return !!held && (held.her ? avatar.inChat : held.id === DRAFT ? !hers && !avatar.inChat : held.id === focus()); };
   // Background work counts once its own turn is over.
@@ -213,7 +229,6 @@ function lucy(app) {
     const one = avatar.sessions.get(id);
     if (!active && one && Date.now() - one.at > 3000) avatar.sessions.delete(id);
     if (active && !one) avatar.sessions.set(id, { doing: "thinking", at: Date.now() });
-    // Agents have no events here.
     const running = await app.jobs(at);
     if (running) {
       if (!active) for (const [shell, session] of [...shells]) if (session === id) shells.delete(shell);
@@ -240,13 +255,15 @@ function lucy(app) {
     if (avatar.sessions.has(id) && id === focus()) avatarSend({ type: "alarm" });
   }
 
-  function jobBegins(job, id) {
-    shells.set(job, id);
+  // agent: it is a subagent, else a command
+  function jobBegins(job, id, agent) {
+    (agent ? agents : shells).set(job, id);
     avatarSync();
   }
 
   function jobEnds(job) {
-    if (shells.delete(job)) avatarSync();
+    const shell = shells.delete(job), agent = agents.delete(job);
+    if (shell || agent) avatarSync();
   }
 
   function avatarFromHelper(msg) {
@@ -333,16 +350,22 @@ function lucy(app) {
       const was = avatar.talking;
       avatar.talking = !!msg.open;
       avatar.inChat = avatar.talking || !!app.alone;
+      const moved = msg.open ? !was && !msg.still && !app.alone : was && avatar.front && !avatar.inChat && !msg.ended;
+      if (moved) onWay = true;
       voiceFollows();
       if (msg.open) {
-        if (!was && !msg.still && !app.alone) app.run(() => arrive(true));
+        if (moved) app.run(() => arrive(true));
         app.run(() => talkAbout());
         herSync();
-      } else if (!chat) rest();
+      } else {
+        if (!chat) rest();
+        if (moved) app.run(() => arrive(false));
+      }
       avatarSync();
     } else if (msg.type === "talk") {
       pressTalk();
     } else if (msg.type === "arrived") {
+      onWay = true;
       app.run(() => arrive(avatar.inChat));
     } else if (msg.type === "chat") {
       app.run(() => talkReply(msg));
@@ -413,6 +436,7 @@ function lucy(app) {
   }
 
   let greets = false; // where she came to, not heard yet
+  let onWay = false; // taken there, and not clear yet whether she says so
   let arriving = null; // called from the private chat, she is told of both
   async function arrive(alone) {
     if (arriving?.alone === alone) return;
@@ -420,15 +444,19 @@ function lucy(app) {
     try {
       await arrived(mine);
     } finally {
-      if (arriving === mine) arriving = null;
+      if (arriving === mine) {
+        arriving = null;
+        onWay = false;
+        avatarSync();
+      }
     }
   }
 
   const added = {}; // the last of BREAKS and of STARTS
   async function arrived(mine) {
     const { english, korean, japanese } = app.called, here = () => arriving === mine && avatar.front && avatar.visible && avatar.inChat === mine.alone;
-    // With the voice off she is silent, unless Talk is on: it comes right after.
-    for (let n = 0; n < 15 && !(here() && (aloud() ? voice : chat || n > 0)); n++) await new Promise((go) => setTimeout(go, 200));
+    // With the voice off she is silent, unless Talk is on: it comes right after. With it on she says it at once.
+    for (let n = 0; n < 15 && !(here() && (aloud() || chat || n > 0)); n++) await new Promise((go) => setTimeout(go, 200));
     if (!here()) return;
     if (mine.alone && (answers || ["typed", "working"].includes(state))) return; // the user talks to her already
     const others = (mine.alone ? BREAKS : STARTS).filter((one) => one !== added[mine.alone]);
@@ -463,8 +491,12 @@ function lucy(app) {
     const red = alarm ? { alarm: true } : {};
     if (!heard()) return !!avatarSend({ type: "caption", text: shown || own, silent: true, ...red });
     if (must) {
-      if (greeting) greets = true;
-      send({ do: "read", text, note: true, ...(caption ? { caption } : {}), ...red });
+      if (greeting) {
+        // Where she is now goes before all else: what she is about to say is dropped for it, an older one of these too. What she says goes on until it is ready: the voice cuts it off then.
+        passOver();
+        greets = true;
+      }
+      send({ do: "read", text, note: true, ...(greeting ? { firm: true } : {}), ...(caption ? { caption } : {}), ...red });
     } else if (free()) send({ do: "remark", text, ...(caption ? { caption } : {}), ...red });
   }
 
@@ -524,6 +556,7 @@ function lucy(app) {
   function talkAt(here, held, fresh) {
     if (here) {
       arriving = null;
+      onWay = false;
       if (greets) leaveOff();
     }
     if (here && on) {
@@ -623,6 +656,7 @@ function lucy(app) {
   const early = []; // before her window is there
   const toVoice = (message) => { if (!avatarSend(message)) early.push(message); };
   const tell = (command) => toVoice({ type: "voice", say: command });
+  const trace = (word) => { if (voice) tell({ do: "trace", word }); }; // into the log of the voice, beside what it heard
 
   function start() {
     state = sound = "loading";
@@ -638,6 +672,7 @@ function lucy(app) {
     voice = false;
     chat = reading = null;
     unsaid = late = 0;
+    greets = false;
     state = sound = "ready";
     redraw();
     avatarSync();
@@ -650,6 +685,7 @@ function lucy(app) {
     tell({ do: "leave" });
     voice = false;
     unsaid = late = 0;
+    greets = false;
     state = sound = "ready";
     avatarSync();
   }
@@ -681,9 +717,15 @@ function lucy(app) {
       return;
     }
     if (message.begun) {
-      greets = false;
-      if (late > 0) late--;
+      const old = late > 0; // a line that was left out: the one about her place is still to come
+      if (old) late--;
       else unsaid = Math.max(0, unsaid - 1);
+      avatarSync(); // before greets: that she speaks is told right after this
+      if (!old) greets = false;
+      return;
+    }
+    if (message.cut) { // what was to be heard before the line about her place is not said any more
+      late = 0;
       avatarSync();
       return;
     }
@@ -713,6 +755,8 @@ function lucy(app) {
       rest(); // she reads on
     } else if (message.said && chat) {
       say(message.said);
+    } else if (message.said) {
+      trace("dropped: Talk is off here");
     }
     if (chat || reading) redraw();
     else herSync();
@@ -1115,7 +1159,7 @@ function lucy(app) {
     // what it writes
     writes, wrote, goesOn, stepEnds, moveOn,
     // what the user said and has in the box
-    talksAt: (at) => chat === at && at.id === (onScreen || DRAFT), type, inBox, sentByHand, outOfBox,
+    talksAt: (at) => chat === at && at.id === (onScreen || DRAFT), type, inBox, sentByHand, outOfBox, trace,
   };
 }
 

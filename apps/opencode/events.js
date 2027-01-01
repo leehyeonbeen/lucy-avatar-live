@@ -8,8 +8,13 @@ function hears(lucy, on) {
   at("session.text.started", (id, data) => { lucy.works(id, "coding", "write"); lucy.goesOn(id, data.assistantMessageID); });
   at("session.tool.input.started", (id, data) => { lucy.works(id, "coding", lucy.kindOf(data.name)); lucy.goesOn(id); });
   at("session.tool.called", (id) => { lucy.works(id); lucy.goesOn(id); });
-  // A command that fails still counts as a success, with its exit code in the metadata.
-  at("session.tool.success", (id, data) => { if (data.metadata && data.metadata.exit > 0) lucy.wentWrong(id); lucy.works(id); });
+  // A command that fails still counts as a success, with its exit code in the metadata. A subagent runs on after its tool: its session is in there.
+  at("session.tool.success", (id, data) => {
+    const told = data.metadata || {};
+    if (told.exit > 0) lucy.wentWrong(id);
+    if (told.sessionID && told.status === "running") lucy.jobBegins(told.sessionID, id, true);
+    lucy.works(id);
+  });
   for (const name of ["session.tool.failed", "session.step.failed", "session.retry.scheduled"]) at(name, (id) => { lucy.wentWrong(id); lucy.works(id); });
   at("session.text.delta", (id, data) => lucy.writes(id, data.assistantMessageID, data.delta));
   at("session.text.ended", (id, data) => lucy.wrote(id, data.assistantMessageID));
@@ -30,6 +35,7 @@ function hears(lucy, on) {
     });
   }
   for (const name of ["shell.exited", "shell.deleted", "session.shell.ended"]) on(name, (data = {}) => lucy.jobEnds(data.shell ? data.shell.id : data.id));
+  on("experimental.job.updated", (data = {}) => { if (data.info && data.info.status !== "running") lucy.jobEnds(data.info.id); }); // it tells the end of a job, never its start
 }
 
 const written = (m) => (m.type === "user" ? m.text : m.type === "assistant" ? (m.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n") : "") || "";

@@ -52,6 +52,9 @@ const WHOLE = { alarm: 1, "jack in": 1 };
 const TENDER = { chest: 1, belly: 1, hips: 1 };
 // Work with a picture of its own, owed for so many seconds, as most of it is over in one. The web outlasts a great scene.
 const OWN = { web: 30, agent: 8 };
+const AT_ONE = [1.6, 4.6]; // seconds a small copy stays at one thing
+// 0 to 1, uneven from step to step and the same at each run: by chance two films of one scene would differ.
+const lot = (copy, step) => { const x = Math.sin(step * 7.13 + copy * 3.7) * 43758.5453; return x - Math.floor(x); };
 const LONG = 15, REST_TIME = 120; // seconds of a command until she is bored; until she may be again
 const HARD = 480, WORN_AGAIN = 1500; // the same for being worn out
 const AWAY_FOR = 300; // seconds
@@ -82,7 +85,7 @@ let reaction = null, clicks = [], plugged = false;
 const SOON = 300; // seconds
 let cableIn = -999;
 const UNPLUG = 4; // seconds
-let agentsOut = false, crewSent = false, crewSince = 0, crewMirror = false, crewStep = -1, crewNow = null; // agentsOut: subagents of her session are at work; crewSent: her copies are out for them
+let agentsOut = false, crewSent = false, crewSince = 0, crewMirror = false, crewSteps = [1, 1, 1, 1], crewDue = null, crewNow = null; // agentsOut: subagents of her session are at work; crewSent: her copies are out for them
 let owed = -99, owedKind = "", shownUntil = 0, hurry = false; // owed: when work of OWN came; shownUntil: its motion has its time
 const cursor = { x: 0, y: 0, near: false, at: null, solid: null, button: null, her: null }; // her: whether she is under the mouse, null if not known
 const lips = { level: 0, wide: 0, round: 0, at: -9, now: 0, w: 0, r: 0 };
@@ -300,11 +303,15 @@ function reactionPose(pose, dt) {
 // Her small copies stay at their posts until the last subagent is back, whatever she does meanwhile.
 function withCrew(pose, time) {
   if (!agentsOut) return pose;
-  if (pose.ghosts) { crewSent = true; crewMirror = !!pose.mirror; crewStep = -1; return pose; }
+  if (pose.ghosts) { crewSent = true; crewMirror = !!pose.mirror; crewSteps = [1, 1, 1, 1]; crewDue = null; return pose; } // 1: as she sends them
   if (!crewSent && time - crewSince < OWN.agent) return pose; // she sends them herself first
   crewSent = true;
-  const step = Math.floor(time / 1.9);
-  if (step !== crewStep) { crewStep = step; crewNow = atPosts(step, crewMirror); }
+  // Each goes over to its next thing at uneven times of its own: all four at one moment, or each at an even pace, looked drilled.
+  const due = crewDue || crewSteps.map((_, i) => time + 0.3 + lot(i, 0) * (AT_ONE[1] - 0.3)), over = due.map((at) => time >= at);
+  if (!crewDue || over.includes(true)) {
+    crewSteps = crewSteps.map((step, i) => (over[i] ? step + 1 : step)); crewDue = due.map((at, i) => (over[i] ? time + AT_ONE[0] + lot(i, crewSteps[i]) * (AT_ONE[1] - AT_ONE[0]) : at));
+    crewNow = atPosts(crewSteps, crewMirror);
+  }
   return { ...pose, ghosts: crewNow, flipped: crewMirror };
 }
 
@@ -377,8 +384,7 @@ function feel() {
   }
   const button = !show_ && !closeUp && buttons.over(x * window.innerWidth, y * window.innerHeight, solid, clock(), screens.around); // what a button opens too
   cursor.her = solid;
-  // The rectangle the buttons come in is all hers: the wheel there is her size, as on her.
-  const stops = caption.over(x * window.innerWidth, y * window.innerHeight); if (button || stops || (!show_ && !closeUp && buttons.near)) solid = true;
+  const stops = caption.over(x * window.innerWidth, y * window.innerHeight); if (button || stops) solid = true;
   if (button !== cursor.button) { cursor.button = button; post({ type: "on_button", on: button }); }
   if (buttons.grip !== cursor.grip) { cursor.grip = buttons.grip; post({ type: "slider", on: buttons.grip }); }
   if (solid !== cursor.solid) { cursor.solid = solid; post({ type: "solid", on: solid }); }

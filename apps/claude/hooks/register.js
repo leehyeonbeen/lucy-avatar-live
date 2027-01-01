@@ -72,7 +72,7 @@ async function submit($, text) {
 
 export function register(on) {
   on("session.start", async ($, e, next) => {
-    await $.command.register({ name: "lucy-avatar-toggle", description: "Attach Lucy to this session, or detach her", immediate: true });
+    await $.command.register({ name: "lucy-avatar-toggle", description: "Attach Lucy to this session, or detach Lucy", immediate: true });
     return next(e);
   });
 

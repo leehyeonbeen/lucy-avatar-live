@@ -70,7 +70,7 @@ work() { # WHAT COMMAND...
     line "…" "$what"
     if ! "$@" >> "$LOG" 2>&1 < /dev/null; then # a question in the log would wait for ever
         tail -n "+$((from + 1))" "$LOG" | tail -n 8 | sed 's/^/             /' >&2
-        fail "This did not work: $what" "The lines above say why; all of it is in $LOG" "You can run ./install.sh again: it goes on from here."
+        fail "This did not work: $what" "The lines above say why; all of it is in $LOG" "You can run $0 again: it goes on from here."
     fi
     if [ -t 1 ]; then printf '\033[1A\033[K'; fi
     ok "$what$dim  $((SECONDS - began)) s$plain"
@@ -112,7 +112,7 @@ while [ $# -gt 0 ]; do
         --apps) [ $# -ge 2 ] || fail "--apps needs a list, such as desktop,claude"; apps=$2; shift ;;
         --config) [ $# -ge 2 ] && [ -d "$2" ] || fail "--config needs a folder that is there"; config=$2; shift ;;
         -h | --help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) fail "There is no option $1" "./install.sh --help lists them" ;;
+        *) fail "There is no option $1" "$0 --help lists them" ;;
     esac
     shift
 done
@@ -125,7 +125,7 @@ need() { command -v "$1" >/dev/null 2>&1 || missing+=("  $2"); }
 checked() {
     [ ${#missing[@]} -gt 0 ] || return 0
     command -v brew >/dev/null 2>&1 || missing=("  Homebrew, which installs the rest: see https://brew.sh" "${missing[@]}")
-    fail "Something is missing on this Mac" "Copy these lines into the terminal one by one, then run ./install.sh again:" "${missing[@]}"
+    fail "Something is missing on this Mac" "Copy these lines into the terminal one by one, then run $0 again:" "${missing[@]}"
 }
 
 # The 3D avatar
@@ -302,7 +302,7 @@ no_voice() { # Tells why this Mac cannot have it, or nothing.
 install_voice() {
     local why
     why=$(no_voice)
-    [ -z "$why" ] || fail "$why" "To install without the voice: ./install.sh --no-voice"
+    [ -z "$why" ] || fail "$why" "To install without the voice: $0 --no-voice"
     if command -v brew >/dev/null 2>&1; then
         command -v hex >/dev/null 2>&1 || work "Install Hex" brew install --cask anomalyco/tap/hex
     fi
@@ -468,7 +468,7 @@ choose_apps() {
         elif [ -n "$any" ]; then if installed "$i"; then chosen[$i]=yes; fi
         else chosen[$i]=yes; fi
     done
-    [ "$at" -ge 0 ] || { at=-1; draw_apps; fail "None of these apps was found on this Mac" "Install one of them first: https://opencode.ai or https://claude.com/download" "Then run ./install.sh again."; }
+    [ "$at" -ge 0 ] || { at=-1; draw_apps; fail "None of these apps was found on this Mac" "Install one of them first: https://opencode.ai or https://claude.com/download" "Then run $0 again."; }
     if [ "$apps" = ask ] && [ -t 0 ] && [ -t 1 ]; then
         about "${dim}up, down: move    space: choose    enter: go on$plain" ""
         printf '\033[?25l'

@@ -396,7 +396,9 @@ export class Body {
     const c = [...follow(h.curl, [...curl, p.thumb ?? 0.3], dt, speed)], sign = side === "left" ? -1 : 1;
     h.strokes ||= [];
     FINGERS.forEach((finger, i) => {
-      const stroke = Math.max(0, Math.sin(time * 13 + i * 2.1 + phase * 3)) * h.taps; h.strokes[i] = stroke;
+      // A finger comes down briefly and rests longer, at an uneven pace of its own, and all rest now and then as between words: evenly and twice as often it looked like a machine.
+      const beat = time * 8 + i * 2.1 + phase * 3 + Math.sin(time * 1.3 + i * 1.7 + phase) * 0.9, word = Math.min(1, Math.max(0, 1.6 + 2.2 * Math.sin(time * 0.9 + phase * 2) + Math.sin(time * 2.3 + phase)));
+      const stroke = Math.max(0, Math.sin(beat) * 1.6 - 0.6) * word * h.taps; h.strokes[i] = stroke;
       const tap = stroke * 0.22 + Math.sin(time * 6.2 + i * 0.9) * (i < 2 ? 0.17 : 0.07) * h.rolls + Math.sin(time * 0.9 + i * 0.5 + phase) * 0.025 * Math.max(0, 1 - h.taps - h.rolls);
       for (const [part, amount] of JOINTS) this.bone(side + finger + part)?.quaternion.copy(turned(0, 0, sign * amount * Math.max(0, c[i] + tap)));
     });

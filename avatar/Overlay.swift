@@ -697,8 +697,9 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
     }
 
     private func keep(_ who: String, _ text: String) {
-        talk.append(["who": who, "text": text])
-        guard var line = try? JSONSerialization.data(withJSONObject: ["who": who, "text": text, "at": ISO8601DateFormatter().string(from: Date())]) else { return }
+        let said = ["who": who, "text": text, "at": ISO8601DateFormatter().string(from: Date())]
+        talk.append(said)
+        guard var line = try? JSONSerialization.data(withJSONObject: said) else { return }
         line.append(10)
         if let handle = try? FileHandle(forWritingTo: file) {
             handle.seekToEndOfFile()
@@ -788,6 +789,10 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
 
         Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in if self?.inSight == true { self?.call("pump()") } } // the page's own timer sleeps when it is covered
         NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self] _ in self?.drawWhenSeen() }
+        // An app that is not in front is told late unless it asks to be told at once.
+        for (name, told) in [("Locked", #selector(locks)), ("Unlocked", #selector(unlocks))] {
+            DistributedNotificationCenter.default().addObserver(self, selector: told, name: .init(Self.lockOf + name), object: nil, suspensionBehavior: .deliverImmediately)
+        }
         Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in self?.followCursor() }
         Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in self?.reloadIfChanged() }
         windows.onLine = { [weak self] line, message in self?.handle(message, from: line) }
@@ -929,7 +934,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         handle(last["voicing"] ?? ["type": "voicing", "text": ""])
         handle(last["chat_voice"] ?? ["type": "chat_voice"])
         if let about = last["chat_about"] { handle(about) }
-        emit(["type": "visibility", "visible": !hidden])
+        emit(["type": "visibility", "visible": !hidden && !locked])
         let theirs = windows.all[windows.front]?.models ?? ""
         guard theirs != modelsOf else { return }
         (modelsOf, own) = (theirs, "")
@@ -1038,11 +1043,26 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         hidden = !visible
         if visible { window.orderFrontRegardless() } else { window.orderOut(nil) }
         drawWhenSeen()
-        emit(["type": "visibility", "visible": visible])
+        emit(["type": "visibility", "visible": visible && !locked])
         if !visible { chat.close() }
     }
 
-    private var inSight: Bool { window.isVisible && window.occlusionState.contains(.visible) }
+    // While the Mac is locked she neither speaks nor listens nor moves, as if hidden. Talk that was on goes on after it.
+    // A check locks it by itself: the lock of the Mac is not its own.
+    private static let checked = CommandLine.arguments.last == "--unseen", lockOf = checked ? "app.lucyavatarlive.check.screenIs" : "com.apple.screenIs"
+    private var locked = !checked && ((CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false)
+    @objc private func locks() { lock(true) }
+    @objc private func unlocks() { lock(false) }
+    private func lock(_ on: Bool) {
+        guard on != locked else { return }
+        if on, herVoice.talks(windows.front) { talk = Talk(alone: chat.isPrivate) }
+        locked = on
+        drawWhenSeen()
+        emit(["type": "visibility", "visible": !hidden && !locked])
+        if !on { goOn() }
+    }
+
+    private var inSight: Bool { !locked && window.isVisible && window.occlusionState.contains(.visible) }
     private func drawWhenSeen() { call("shown(\(inSight))") }
 
     // Private: without it WebKit keeps a page at 60 pictures a second.
@@ -1114,7 +1134,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
     // With no program that could say it, it is a bubble without her voice. seen: only if she is in sight. Returns whether it was told.
     // alarm: it tells of something wrong, in a red bubble.
     func say(_ spoken: [String], shown: [String]? = nil, seen: Bool = false, alarm: Bool = false) -> Bool {
-        guard !hidden, !seen || inSight else { return false }
+        guard !hidden, !locked, !seen || inSight else { return false }
         let at = ["Korean": 1, "Japanese": 2][UserDefaults.standard.string(forKey: "language") ?? ""] ?? 0
         if windows.all[windows.front] == nil { handle(["type": "caption", "text": (shown ?? spoken)[at], "silent": true, "alarm": alarm]) }
         else { emit(["type": "remark", "must": true, "english": spoken[0], "korean": spoken[1], "japanese": spoken[2], "shown": shown?[at] ?? "", "alarm": alarm]) }
@@ -1161,7 +1181,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
     }
 
     private func goOn() {
-        guard talk != nil, let one = windows.all[windows.front], one.last["chat_voice"]?["there"] as? Bool == true else { return }
+        guard !locked, talk != nil, let one = windows.all[windows.front], one.last["chat_voice"]?["there"] as? Bool == true else { return }
         talk = nil
         if !talking { windows.send(["type": "talk"], to: windows.front) }
     }
