@@ -671,16 +671,19 @@ function lucy(app) {
     if (!at.id) return null;
     const info = await app.session(at);
     if (!info) return null;
-    const now = { ...at, title: (info.title || "").replace(/["\n]/g, " "), model: info.model, running: !!avatarDoing(), text: "" };
+    const now = { ...at, title: (info.title || "").replace(/["\n]/g, " "), model: info.model, running: !!avatarDoing(), text: "", asked: "", answered: false };
     if (!withText) return now;
-    const last = (await app.messages(at, TALK_MESSAGES)).find((m) => !m.user && m.text.trim());
-    now.text = last ? last.text.trim() : ""; // only the last reply: with 16000 letters of all that was said, each word of the private chat was asked with 25000
+    // Only what was asked last and the last reply: with 16000 letters of all that was said, each word of the private chat was asked with 25000. The newest comes first.
+    const list = await app.messages(at, TALK_MESSAGES), reply = list.findIndex((m) => !m.user && m.text.trim()), asked = list.findIndex((m) => m.user && m.text.trim());
+    now.text = reply < 0 ? "" : list[reply].text.trim();
+    now.asked = asked < 0 ? "" : list[asked].text.trim();
+    now.answered = reply >= 0 && reply < asked;
     return now;
   }
 
   async function talkAbout(now) {
     now ||= await sessionNow(false);
-    avatarSend({ type: "chat_about", title: now ? now.title : "" });
+    avatarSend({ type: "chat_about", title: now ? now.title : "", icons: now ? app.icons : [] });
   }
 
   async function tellOwn() {
@@ -1204,7 +1207,7 @@ function lucy(app) {
   }
 
   function speakPoint(where, reply) {
-    const most = replies > 0 || unsaid > (noted ? 1 : 0) ? 12 : 40;
+    const most = replies > 0 || unsaid > (noted ? 1 : 0) ? 12 : 60;
     inTurn(where, () => Promise.all([reply, lastAsked(where)]).then(([text, asked]) => {
       wasIn(theirs(text, asked));
       const earlier = where.wrote || [], last = earlier.length - 1;

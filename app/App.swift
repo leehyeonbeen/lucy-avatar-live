@@ -499,7 +499,7 @@ struct SettingsView: View {
                 big(withApp ? "Talk on" : "Talk off", attached ?? "Not with an app", withApp ? "mic.fill" : "mic.slash.fill", withApp ? Self.teal : Self.grey, app: attached == nil ? nil : windows.all[windows.front], lucy.talk)
                     .disabled(!canTalk && attached != nil).opacity(canTalk && attached != nil ? 1 : 0.35)
             }.padding(.top, 4)
-            big(alone ? "Private talk on" : "Private talk off", "With Lucy alone, not with the app", alone ? "lock.fill" : "lock", alone ? Self.purple : Self.grey, wide: 392, lucy.privately)
+            big(alone ? "Private talk on" : "Private talk off", "Vent to Lucy. The app can't hear", alone ? "lock.fill" : "lock", alone ? Self.purple : Self.grey, wide: 392, lucy.privately)
                 .disabled(!canTalk).opacity(canTalk ? 1 : 0.35).padding(.top, 4)
             Button {
                 lucy.openChat()

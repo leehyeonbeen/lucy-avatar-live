@@ -5,7 +5,7 @@
 //   show (clip, kind), alarm, lip (level, wide, round), caption (text, silent, alarm: it tells of something wrong), voicing (text, or ""; state, colour: of it; other: the word and the colour of the other of thinking and working, shown while she plays that one; talk; name: of the session; icons: before it, [{ paths: [[d, colour]], line }]), hide and show_window (for the checks), show_order (on), eval (js)
 //   voice_start (script: starts her voice, if it does not run yet), voice (say: a command of voice.py)
 //   wrong (text): an error, for the window of the app; fell (text): why the model chosen gave way to the usual one, or "" when it answers again
-//   chat (id, text or error, voiced), chat_about (title), chat_voice (talk, text, colour, there), chat_hearing, chat_heard (text; keep: it waits in the box of the chat for the user to send, and its window opens), chat_gone (the user emptied that box), chat_said (text: what she added by herself on coming to the private chat; it is told to the model and is no message of the window)
+//   chat (id, text or error, voiced), chat_about (title, icons: as of voicing), chat_voice (talk, text, colour, there), chat_hearing, chat_heard (text; keep: it waits in the box of the chat for the user to send, and its window opens), chat_gone (the user emptied that box), chat_said (text: what she added by herself on coming to the private chat; it is told to the model and is no message of the window)
 //   hearing (text): what the user has said so far, over her head
 //   language (value: Korean, Japanese or English, of the last reply); goes out again to all apps
 //   session_model (model: "providerID/id"), write (id, prompt): to the model chosen, which is one of another app
@@ -540,12 +540,23 @@ final class DragBar: NSView {
 final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
     var onState: ((String, Double) -> Void)? // a state and its seconds; "" for what she did before
     private var panel: NSPanel?, web: WKWebView?
-    private var folder = URL(fileURLWithPath: "/"), character = "", about = "", talk: [[String: String]] = [], number = 0
+    private var folder = URL(fileURLWithPath: "/"), character = "", about = "", aboutIcons: [[String: Any]] = [], talk: [[String: String]] = [], number = 0
     private var ready = false
     private var held: [String] = [] // heard for its box before its page was there
     private let bar = DragBar()
-    private let kept = 1000
-    var doing: (() -> String?)?
+    private let kept = 1000 // of what was said; the notes between do not count
+    private var lately: [[String: String]] {
+        var said = 0, from = talk.count
+        while from > 0 {
+            if talk[from - 1]["who"] != "note" {
+                if said == kept { break }
+                said += 1
+            }
+            from -= 1
+        }
+        return Array(talk[from...])
+    }
+    var doing: (() -> [(name: String, at: Date)])? // what she did by herself in the last minutes
 
     private var file: URL { folder.appendingPathComponent("chat.jsonl") }
 
@@ -651,7 +662,7 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
 
     private func fill() {
         call("open", character.capitalized, talk.filter { $0["who"] != "note" }, character)
-        call("about", about)
+        call("about", about, aboutIcons)
         call("voice", voiced.0, voiced.1, voiced.2, voiced.3)
         call("here", isPrivate)
     }
@@ -670,7 +681,6 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
         case "close": panel?.close()
         case "bar":
             if let all = panel?.contentView?.bounds, let left = body["left"] as? Double, let height = body["height"] as? Double { bar.frame = NSRect(x: 0, y: all.height - height, width: left, height: height) }
-        case "typing": act("listening", 7)
         case "say":
             if let text = body["text"] as? String { ask(text) }
         case "voice": onTalk?()
@@ -685,8 +695,8 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
 
     private func ask(_ text: String) {
         number += 1
-        if let did = doing?() { keep("note", "you were doing this when they wrote: \"\(did)\"") }
-        emit(["type": "chat", "id": number, "text": text, "history": Array(talk.suffix(kept))])
+        for one in doing?() ?? [] { keep("note", "you did this by yourself: \"\(one.name)\"", at: one.at) }
+        emit(["type": "chat", "id": number, "text": text, "history": lately])
         keep("you", text)
         act("thinking", 120)
         let asked = number
@@ -726,15 +736,16 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
         }
     }
 
-    func tell(title: String) {
+    func tell(title: String, icons: [[String: Any]]) {
         about = title
-        call("about", title)
+        aboutIcons = icons
+        call("about", title, icons)
     }
 
     // What happens between them besides the talk is told to the model with it, and not shown in the window.
     func touched(_ part: String, _ reaction: String, said: String) {
         guard isOpen || isPrivate, !part.isEmpty else { return }
-        keep("note", "they touched your \(part); you reacted: \"\(reaction)\"" + (said.isEmpty ? "" : "; you said: \"\(said)\""))
+        keep("note", "the user touched your \(part); you reacted: \"\(reaction)\"" + (said.isEmpty ? "" : "; you said: \"\(said)\""), kind: "touch")
     }
 
     // What she adds by herself on coming here is talk: the user answers it. One that got no answer gives way to the next.
@@ -753,9 +764,10 @@ final class Chat: NSObject, WKScriptMessageHandler, NSWindowDelegate {
         if again, was?["who"] == "her" { fill() } // one of before, when it was a message
     }
 
-    private func keep(_ who: String, _ text: String, greeting: Bool = false) {
-        var said = ["who": who, "text": text, "at": ISO8601DateFormatter().string(from: Date())]
+    private func keep(_ who: String, _ text: String, greeting: Bool = false, at: Date = Date(), kind: String = "") {
+        var said = ["who": who, "text": text, "at": ISO8601DateFormatter().string(from: at)]
         if greeting { said["greeting"] = "1" }
+        if !kind.isEmpty { said["kind"] = kind }
         talk.append(said)
         guard var line = try? JSONSerialization.data(withJSONObject: said) else { return }
         line.append(10)
@@ -810,9 +822,10 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         chat.onTalk = { [weak self] in self?.set("private", nil) }
         chat.onState = { [weak self] state, seconds in self?.call("talkTo('\(state)',\(seconds))") }
         chat.doing = { [weak self] in
-            guard let self, let last = did, Date().timeIntervalSince(last.at) < 120 else { return nil }
-            did = nil
-            return last.name
+            guard let self else { return [] }
+            let lately = did.filter { Date().timeIntervalSince($0.at) < Self.lately }
+            did = []
+            return lately
         }
         window = FreeWindow(contentRect: windowFrame(box: place), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isOpaque = false
@@ -1015,7 +1028,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         case "button": if let name = body["name"] as? String { set(name, body["value"]) }
         case "read": read(body["boxes"] as? [[Double]] ?? [])
         case "touched": chat.touched(body["part"] as? String ?? "", body["reaction"] as? String ?? "", said: body["said"] as? String ?? "")
-        case "doing": if let name = body["motion"] as? String { did = (name, Date()) }
+        case "doing": if let name = body["motion"] as? String { did = did.filter { Date().timeIntervalSince($0.at) < Self.lately } + [(name: name, at: Date())] }
         case "menu": actions = (body["groups"] as? [[Any]] ?? []).compactMap { group in // [title, [[label, name], ...]]
             guard group.count == 2, let title = group[0] as? String, let items = group[1] as? [[String]] else { return nil }
             return (title, items.filter { $0.count == 2 })
@@ -1122,7 +1135,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
             let keep = message["keep"] as? Bool ?? false
             if keep, !chat.isOpen { chat.open(beside: box(window: window.frame), page: page) } // there is no other box to send it from
             chat.heard(message["text"] as? String ?? "", keep: keep)
-        case "chat_about": chat.tell(title: message["title"] as? String ?? "")
+        case "chat_about": chat.tell(title: message["title"] as? String ?? "", icons: message["icons"] as? [[String: Any]] ?? [])
         case "session_model":
             own = message["model"] as? String ?? ""
             NotificationCenter.default.post(name: .lucyChanged, object: nil)
@@ -1330,7 +1343,8 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
 
     private var noApp: String { windows.all.values.first { !$0.call.isEmpty }?.call ?? "I'm not in any session right now." }
     private var asked = "" // noApp as it was shown
-    private var did: (name: String, at: Date)? // what she last did by herself, until the private chat is told
+    private var did: [(name: String, at: Date)] = [] // what she did by herself, until the private chat is told
+    private static let lately = 180.0 // seconds of it that are told
     private(set) var wrong = "" // until Talk is pressed again or an answer comes
     private(set) var fell = "" // why the model chosen gave way to the usual one
 

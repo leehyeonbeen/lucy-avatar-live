@@ -17,6 +17,7 @@
   #name { color: var(--text); font-size: 14px; font-weight: 650; }
   #private { margin-left: 7px; padding: 1px 7px; border-radius: 8px; background: var(--private); color: #fff; font-size: 10.5px; font-weight: 600; vertical-align: 1px; }
   #sees { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #sees svg { width: 12px; height: 12px; margin-right: 3px; vertical-align: -2px; }
   #sees b { font-weight: 600; color: color-mix(in srgb, var(--private) 50%, #fff); }
   textarea.hearing { font-style: italic; color: var(--soft); }
   header button:hover { background: rgba(255, 255, 255, .09); color: var(--text); }
@@ -49,7 +50,7 @@
 <body>
 <header>
   <div id="top"><button id="here"></button><button id="new" title="Clear this chat and begin again"><svg viewBox="0 0 16 16"><path d="M2.8 4.2h10.4M6.3 4.2V2.7h3.4v1.5M4.2 4.2l.6 9.1h6.4l.6-9.1M6.7 6.6v4.4M9.3 6.6v4.4"/></svg></button></div>
-  <div id="who"><img id="face"><div><span id="name"></span><span id="private">Private chat</span><div>Take a break. No tools or tasks here.</div><div id="sees"></div></div></div>
+  <div id="who"><img id="face"><div><span id="name"></span><span id="private">Private chat</span><div>Let it out. No tools or tasks here.</div><div id="sees"></div></div></div>
 </header>
 <main id="list"></main>
 <footer>
@@ -60,7 +61,13 @@
 </footer>
 <script>
   const at = (id) => document.getElementById(id), post = (m) => window.webkit.messageHandlers.chat.postMessage(m), box = at("box"), list = at("list");
-  let waiting = null, typed = 0;
+  // As before the name of a session over the avatar: icon() in caption.js.
+  const SVG = "http://www.w3.org/2000/svg", put = (what, all) => { for (const name in all) what.setAttribute(name, all[name]); return what; };
+  const icon = ({ paths, line }) => {
+    const drawn = put(document.createElementNS(SVG, "svg"), { viewBox: "0 0 24 24", fill: "none", "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round" });
+    drawn.append(...paths.map(([d, colour]) => put(document.createElementNS(SVG, "path"), { d, [line ? "stroke" : "fill"]: colour }))); return drawn;
+  };
+  let waiting = null;
   at("face").onerror = () => { at("face").style.display = "none"; }; // a character without a picture
 
   let told = {}; // the last time that is shown: its day, who said it in which minute, and its line
@@ -81,10 +88,10 @@
 
   window.chat = {
     open: (name, history, id) => { at("name").textContent = name; at("face").style.display = ""; at("face").src = `characters/${id}.webp`; document.querySelector("header").title = `${name} reads this chat and the open session. Nothing said here is sent to the session.`; box.placeholder = `Say something to ${name}`; list.textContent = ""; waiting = null; told = {}; ready(); for (const m of history) add(m.who, m.text, m.at || null); box.focus(); },
-    // title: of the session she knows about
-    about: (title) => {
+    // title: of the session she knows about; icons: of its app, before it
+    about: (title, icons = []) => {
       const one = document.createElement("b"), last = list.scrollHeight - list.scrollTop - list.clientHeight < 2; one.textContent = at("sees").title = title;
-      at("sees").replaceChildren(...(title ? [`${at("name").textContent} can see: `, one] : ["No session open"]));
+      at("sees").replaceChildren(...(title ? [`${at("name").textContent} can see: `, ...icons.map(icon), one] : ["No session open"]));
       if (last) list.scrollTop = list.scrollHeight; // the line makes the top higher: the end of the talk stood 7 px under the box
     },
     reply: (text, wrong) => { waiting?.remove(); waiting = null; add(wrong ? "wrong" : "her", text); ready(); box.focus(); },
@@ -117,7 +124,7 @@
     if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229) return;
     e.preventDefault(); send();
   });
-  box.addEventListener("input", () => { draft = false; box.classList.remove("hearing"); grow(); ready(); if (kept && !box.value.trim()) { kept = false; post({ type: "gone" }); } if (!waiting && box.value && Date.now() - typed > 3000) { typed = Date.now(); post({ type: "typing" }); } });
+  box.addEventListener("input", () => { draft = false; box.classList.remove("hearing"); grow(); ready(); if (kept && !box.value.trim()) { kept = false; post({ type: "gone" }); } });
   at("new").addEventListener("click", () => { if (!waiting) post({ type: "new" }); });
   at("here").addEventListener("mousedown", (e) => { e.preventDefault(); post({ type: "attach" }); });
   // The window is dragged by its top, up to the buttons.

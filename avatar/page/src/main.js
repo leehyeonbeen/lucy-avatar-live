@@ -236,7 +236,7 @@ const isOwed = () => clock() - owed < OWN[owedKind];
 const dull = (time) => state === "coding" && wanted === "coding" && time - busy > LONG && time - lastBored > REST_TIME && !forced && !show_ && !agentsOut;
 
 function begin(next, waits = false, other = false) {
-  if (state === "standby" && !waits && !show_) post({ type: "doing", motion: next.name });
+  if (state === "standby" && !waits && !show_ && !next.quiet) post({ type: "doing", motion: next.name }); // only standing is nothing she did
   const own = next.keys, keys = other && canFlip(next) ? own.map(flip) : own;
   if (!waits) screens?.recast(!!show_, next);
   until = 0; asked = false; motion = { ...next, keys: waits ? [...(bored ? [] : AWAY[Math.floor(Math.random() * AWAY.length)].map((k) => (other ? flip(k) : k))), ...(Math.random() < 0.65 && !forced ? CHECK.map((k) => (other ? k : flip(k))) : []), ...keys] : keys }; bored = waits; tempo = forced ? 1 : 0.92 + Math.random() * 0.2;
