@@ -15,10 +15,10 @@ const ICONS = { // Lucide (ISC), (c) Lucide Contributors; in part Feather (MIT),
   size: ["M15 3h6v6", "m21 3-7 7", "m3 21 7-7", "M9 21H3v-6"],
   hide: ["M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49", "M14.084 14.158a3 3 0 0 1-4.242-4.242", "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143", "m2 2 20 20"],
 };
-const NAMES = { talk: "Talk", private: "Private talk", chat: "Open private chat log", voice: "Voice language", volume: "Voice volume", speed: "Voice speed", front: "Face front", pause: "Pause before sending", fps: "Frames per second", quality: "Rendering", size: "Size", hide: "Hide" };
+const NAMES = { talk: "Talk", private: "Private talk", chat: "Open private chat log", voice: "Voice language", volume: "Voice volume", speed: "Voice speed", front: "Face front", pause: "Talk send delay", fps: "Frames per second", quality: "Rendering", size: "Size", hide: "Hide" };
 const DEFAULTS = { volume: "Medium", speed: "1.0", pause: "3 s", fps: "Auto", quality: "Best", size: "Medium" };
 const ABOUT = { voice: "Qwen3-TTS 1.7B (bf16)" }; // as in VOICES, apps/common/speak.py
-const NOTES = { talk: "Speak to your session\ninstead of typing", private: "Vent to Lucy alone.\nThe session can't hear", fps: "Never goes above your\nscreen's refresh rate", pause: "Enter sends at once,\nat any time" };
+const NOTES = { talk: "Speak to your session\ninstead of typing", private: "Vent to Lucy alone.\nThe session can't hear", fps: "Never goes above your\nscreen's refresh rate" };
 const CHOICES = { // [value, word, what it is]; columns
   voice: [[["off", "Off"], ["english", "English"], ["english-ja", "English (JP tone)"], ["japanese", "Japanese"], ["korean", "Korean"], ["adaptive", "Adaptive", "language of the reply"]], 1],
   pause: [[[1, "1 s"], [3, "3 s"], [5, "5 s"], [10, "10 s"], [0, "Enter only"]], 2],
@@ -28,7 +28,7 @@ const CHOICES = { // [value, word, what it is]; columns
 const BELOW = { voice: [["adaptive", "Adaptive's English", [["english", "English"], ["english-ja", "JP tone"]]], ["translate", "Translate", [[false, "Off"], [true, "On"]], "To the language of\nyour last request"]] }; // under the choices: name, title, [value, word], note
 const SLIDERS = { volume: [0, 1, 1.6], speed: [0.8, 1, 1.2], size: [0.65, 1, 1.9] }; // at the ticks; settings() brings the sizes that fit the screen
 const TICKS = ["Small", "Medium", "Large"], NUMBERS = { volume: ["Off", "Medium", "Large"], speed: ["0.8", "1.0", "1.2"] }, MARKS = [0, 0.25, 0.5, 0.75, 1], CATCH = 0.07; // of the slider's length: so near a tick, it is taken
-const SIDES = [["talk", "private", "chat", "voice", "volume", "speed"], ["pause", "fps", "quality", "size", "front", "hide"]];
+const SIDES = [["talk", "private", "chat", "pause", "volume", "speed"], ["voice", "fps", "quality", "size", "front", "hide"]];
 const STAYS = 0.08; // seconds away before they go: or they would blink at the gaps of her hair
 const ASIDE = 0.22, TOP = 0.56, EDGE = 14; // metres from her middle and from the floor; points around them that still count
 const HIGH = 246, WIDE = 114; // points: a column; at least this far from her middle, or what opens would cover the other column

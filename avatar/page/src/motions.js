@@ -771,6 +771,8 @@ const WORKING = [
         { ...JACK, holo: "agents", send: n, hold: 0.4, left: HAND.pinch, right: HAND.pinch, look: [0, -0.15], head: [0.04, 0, 0] },
       ];
     }),
+    { ...JACK, holo: "agents", send: 6, hold: [1.6, 2.4], left: HAND.type, right: HAND.type, look: [-0.3, 0.1], head: [0.04, 0, 0.04], spine: [0.03, 0, 0] },
+    { ...JACK, holo: "agents", send: 6, hold: [1.2, 1.8], left: HAND.type, right: move(HAND.type, [0, 0.03, 0.01]), look: [0.3, 0.05], head: [0.02, 0, -0.04], spine: [0.03, 0.05, 0] },
     { ...JACK, ...LEFT_LEG, holo: "agents", send: 6, hold: [2.4, 3.4], left: HAND.foldUnder, right: HAND.fold, look: [-0.3, 0.12], head: [0, 0, 0.08] },
     { ...JACK, ...LEFT_LEG, holo: "agents", send: 6, hold: [2, 3], left: HAND.foldUnder, right: HAND.fold, look: [0.35, 0.05], head: [0.02, 0, 0.03] },
   ] },

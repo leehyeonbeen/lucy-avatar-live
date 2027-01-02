@@ -1207,7 +1207,7 @@ function lucy(app) {
   }
 
   function speakPoint(where, reply) {
-    const most = replies > 0 || unsaid > (noted ? 1 : 0) ? 12 : 60;
+    const most = replies > 0 || unsaid > (noted ? 1 : 0) ? 12 : 50;
     inTurn(where, () => Promise.all([reply, lastAsked(where)]).then(([text, asked]) => {
       wasIn(theirs(text, asked));
       const earlier = where.wrote || [], last = earlier.length - 1;

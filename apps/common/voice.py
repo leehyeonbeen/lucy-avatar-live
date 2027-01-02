@@ -611,11 +611,13 @@ def play():
         if isinstance(audio, tuple):
             words = audio[0] or words[0], audio[1] or words[1]
             if player is None and opened is None:
-                opened = SyncedPlayer()
+                opened, since = SyncedPlayer(), time.monotonic()
                 try:
                     opened.open()
                 except Exception:
                     opened = None
+                if time.monotonic() - since > 1:
+                    trace(f"the speaker took {time.monotonic() - since:.1f} s to open")
             continue
         if audio is not None:
             if note == "remark":
@@ -629,8 +631,11 @@ def play():
             if player is None:
                 if note == "remark" and state["turn"]:
                     continue
+                since = time.monotonic()
                 while state["turn"] and generation == state["generation"]:
                     time.sleep(0.05)
+                if time.monotonic() - since > 1:
+                    trace(f"a line waited {time.monotonic() - since:.1f} s for the end of what the user said")
                 skip = note != "remark" and outdated(note, number)
                 if skip or generation != state["generation"]:
                     continue
@@ -1129,6 +1134,8 @@ def follow(command):
         finally:
             leave()
     todo = command["do"]
+    if todo == "turns" and (state["turns"] != bool(command["on"]) or state["turn"] or state["owed"] > time.monotonic()):
+        trace(f"turns {command['on']}: a sentence is {'open' if state['turn'] else 'not open'}, the microphone was shut for {max(0.0, state['owed'] - time.monotonic()):.0f} s more, {state['status']}, {'a line is played' if state['player'] else 'nothing is played'}")
     if todo in ("talk", "turns"):
         state["owed"] = 0.0
     if todo in ("stop", "quiet"):
