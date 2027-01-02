@@ -9,24 +9,26 @@ const ICONS = { // Lucide (ISC), (c) Lucide Contributors; in part Feather (MIT),
   volume: ["M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z", "M16 9a5 5 0 0 1 0 6", "M19.364 18.364a9 9 0 0 0 0-12.728"],
   speed: ["m12 14 4-4", "M3.34 19a10 10 0 1 1 17.32 0"],
   front: ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"],
+  pause: ["M10 2h4", "m12 14 3-3", "M4 14a8 8 0 1 0 16 0 8 8 0 1 0-16 0"],
   fps: ["M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"],
   quality: ["M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"],
   size: ["M15 3h6v6", "m21 3-7 7", "m3 21 7-7", "M9 21H3v-6"],
   hide: ["M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49", "M14.084 14.158a3 3 0 0 1-4.242-4.242", "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143", "m2 2 20 20"],
 };
-const NAMES = { talk: "Talk", private: "Private talk", chat: "Open private chat log", voice: "Voice language", volume: "Voice volume", speed: "Voice speed", front: "Face front", fps: "Frames per second", quality: "Quality", size: "Size", hide: "Hide" };
-const DEFAULTS = { volume: "Medium", speed: "1.0", fps: "Auto", quality: "Medium", size: "Medium" };
+const NAMES = { talk: "Talk", private: "Private talk", chat: "Open private chat log", voice: "Voice language", volume: "Voice volume", speed: "Voice speed", front: "Face front", pause: "Pause before sending", fps: "Frames per second", quality: "Rendering", size: "Size", hide: "Hide" };
+const DEFAULTS = { volume: "Medium", speed: "1.0", pause: "3 s", fps: "Auto", quality: "Best", size: "Medium" };
 const ABOUT = { voice: "Qwen3-TTS 1.7B (bf16)" }; // as in VOICES, apps/common/speak.py
-const NOTES = { talk: "Speak to your session\ninstead of typing", private: "Chat with Lucy alone,\nnot with the session", fps: "Never goes above your\nscreen's refresh rate" };
+const NOTES = { talk: "Speak to your session\ninstead of typing", private: "Chat with Lucy alone,\nnot with the session", fps: "Never goes above your\nscreen's refresh rate", pause: "Enter sends at once,\nat any time" };
 const CHOICES = { // [value, word, what it is]; columns
   voice: [[["off", "Off"], ["english", "English"], ["english-ja", "English (JP tone)"], ["japanese", "Japanese"], ["korean", "Korean"], ["adaptive", "Adaptive", "language of the reply"]], 1],
+  pause: [[[1, "1 s"], [3, "3 s"], [5, "5 s"], [10, "10 s"], [0, "Enter only"]], 2],
   fps: [[[15, "15"], [30, "30"], [60, "60"], [90, "90"], [120, "120"], [-1, "Auto (30–120)"]], 6],
   quality: [[["low", "Low"], ["medium", "Medium"], ["best", "Best"]], 3],
 };
 const BELOW = { voice: [["adaptive", "Adaptive's English", [["english", "English"], ["english-ja", "JP tone"]]], ["translate", "Translate", [[false, "Off"], [true, "On"]], "To the language of\nyour last request"]] }; // under the choices: name, title, [value, word], note
-const SLIDERS = { volume: [0.3, 1, 1.7], speed: [0.8, 1, 1.2], size: [0.65, 1, 1.9] }; // at the ticks; settings() brings the sizes that fit the screen
-const TICKS = ["Small", "Medium", "Large"], NUMBERS = { speed: ["0.8", "1.0", "1.2"] }, MARKS = [0, 0.25, 0.5, 0.75, 1], CATCH = 0.07; // of the slider's length: so near a tick, it is taken
-const SIDES = [["talk", "private", "chat", "voice", "volume", "speed"], ["fps", "quality", "size", "front", "hide"]];
+const SLIDERS = { volume: [0, 1, 1.6], speed: [0.8, 1, 1.2], size: [0.65, 1, 1.9] }; // at the ticks; settings() brings the sizes that fit the screen
+const TICKS = ["Small", "Medium", "Large"], NUMBERS = { volume: ["Off", "Medium", "Large"], speed: ["0.8", "1.0", "1.2"] }, MARKS = [0, 0.25, 0.5, 0.75, 1], CATCH = 0.07; // of the slider's length: so near a tick, it is taken
+const SIDES = [["talk", "private", "chat", "voice", "volume", "speed"], ["pause", "fps", "quality", "size", "front", "hide"]];
 const STAYS = 0.08; // seconds away before they go: or they would blink at the gaps of her hair
 const ASIDE = 0.22, TOP = 0.56, EDGE = 14; // metres from her middle and from the floor; points around them that still count
 const HIGH = 246, WIDE = 114; // points: a column; at least this far from her middle, or what opens would cover the other column
@@ -84,7 +86,7 @@ export class Buttons {
   // name: of what is sent and set
   grid(more, name, list, columns) {
     const grid = part("div", more, "grid"); grid.dataset.name = name; grid.style.gridTemplateColumns = `repeat(${columns}, 1fr)`;
-    for (const [value, word, what] of list) { const e = part("span", grid); e.textContent = word; e.dataset.value = JSON.stringify(value); if (what) part("small", e).textContent = what; if (columns === 6) e.style.gridColumn = value < 0 ? "span 6" : value > 60 ? "span 3" : "span 2"; }
+    for (const [value, word, what] of list) { const e = part("span", grid); e.textContent = word; e.dataset.value = JSON.stringify(value); if (what) part("small", e).textContent = what; if (columns === 6) e.style.gridColumn = value < 0 ? "span 6" : value > 60 ? "span 3" : "span 2"; if (columns === 2 && list.length % 2 && value === list[list.length - 1][0]) e.style.gridColumn = "span 2"; } // the one left over fills its row
   }
 
   slider(more, words) {
@@ -109,7 +111,7 @@ export class Buttons {
     if (now.sizes) this.stops.size = now.sizes;
     if (now.hide !== undefined) this.all.querySelector("[data-name=hide] .note").textContent = now.hide;
     for (const e of this.all.querySelectorAll(".grid span")) e.classList.toggle("now", now[e.closest(".grid").dataset.name] === JSON.parse(e.dataset.value));
-    for (const name of Object.keys(SLIDERS)) { const one = this.all.querySelector(`[data-name=${name}]`); if (one !== this.held && now[name]) this.knob(one, inPoints(this.stops[name], now[name])); }
+    for (const name of Object.keys(SLIDERS)) { const one = this.all.querySelector(`[data-name=${name}]`); if (one !== this.held && now[name] != null) this.knob(one, inPoints(this.stops[name], now[name])); }
   }
 
   // doing: what Talk does, or "" while it is off

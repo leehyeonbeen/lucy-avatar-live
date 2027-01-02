@@ -139,9 +139,15 @@ function talkBox(app) {
     look(0);
   }
 
-  function send(at, said, taken, back) {
+  // byHand: it only waits in the box, for the user to send it; what is said next comes behind it
+  function send(at, said, taken, back, byHand) {
     const live = saying;
     saying = "";
+    if (byHand && app.open() && app.talks(at) && !app.composing()) {
+      const text = whole(said, live);
+      app.trace?.(`${said.length} letters left in the box: the user sends`);
+      return back(() => keep(at, text));
+    }
     through(at, said, live, ({ sent, text, more, press }) => {
       const here = taken();
       app.trace?.(`${said.length} letters ${sent ? "sent from the box" : !here ? "dropped: Talk is elsewhere now" : more || !app.direct ? "left in the box" : "not sent from the box"}`);

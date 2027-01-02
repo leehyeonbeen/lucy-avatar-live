@@ -61,10 +61,9 @@ const AWAY_FOR = 300; // seconds
 const ASIDE = [25, 35]; // seconds
 
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-// rate: pictures a second
-const QUALITY = { low: { pixels: 1, shadows: 0, lamps: false, rate: 20 }, medium: { pixels: 1.5, shadows: 1024, lamps: true, rate: 30 }, best: { pixels: 3, shadows: 1024, lamps: true, rate: 60 } };
-let frames = window.FRAMES || 0; // 0: as the quality has it; -1: Auto
-let quality = { ...(QUALITY[window.QUALITY] || QUALITY.medium), ...(frames && { rate: frames }) };
+const QUALITY = { low: { pixels: 1, shadows: 0, lamps: false }, medium: { pixels: 1.5, shadows: 1024, lamps: true }, best: { pixels: 3, shadows: 1024, lamps: true } };
+let frames = window.FRAMES || -1; // pictures a second; -1: Auto
+let quality = QUALITY[window.QUALITY] || QUALITY.best;
 const points = () => Math.min(quality.pixels, window.devicePixelRatio);
 renderer.setPixelRatio(points());
 document.body.appendChild(renderer.domElement);
@@ -237,6 +236,7 @@ const isOwed = () => clock() - owed < OWN[owedKind];
 const dull = (time) => state === "coding" && wanted === "coding" && time - busy > LONG && time - lastBored > REST_TIME && !forced && !show_ && !agentsOut;
 
 function begin(next, waits = false, other = false) {
+  if (state === "standby" && !waits && !show_) post({ type: "doing", motion: next.name });
   const own = next.keys, keys = other && canFlip(next) ? own.map(flip) : own;
   if (!waits) screens?.recast(!!show_, next);
   until = 0; asked = false; motion = { ...next, keys: waits ? [...(bored ? [] : AWAY[Math.floor(Math.random() * AWAY.length)].map((k) => (other ? flip(k) : k))), ...(Math.random() < 0.65 && !forced ? CHECK.map((k) => (other ? k : flip(k))) : []), ...keys] : keys }; bored = waits; tempo = forced ? 1 : 0.92 + Math.random() * 0.2;
@@ -348,10 +348,12 @@ function update(dt, time) {
   eyes.update(dt, time, camera, pose);
   paint.update(dt, pose, camera, screens);
   paint.lamps(quality.lamps ? lamps(pose, time) : [], camera);
+  sign();
   caption.update(dt, time, wanted === "speaking" || quietFor < 0.5, lips.now, camera, bubble, ["thinking", "coding"].includes(wanted) || (screens.scheme === "alarm" && screens.level > 0.05) ? screens.colours : null, screens.around);
   cable.update(dt, time, pose, plugged);
   for (const extra of extras) extra.update(dt, time, pose, camera);
   smoke.update(dt, time, pose, camera);
+  const read = caption.read(), reads = read.join(); if (reads !== cursor.reads) { cursor.reads = reads; post({ type: "read", boxes: read }); }
   bubble.update(dt, time, ((state === "thinking" && !pose.moon) || !!pose.dream) && !WHOLE[reaction?.name] && !caption.text, camera, pose.dream ? screens.callers[0].picture : null);
 }
 
@@ -395,7 +397,7 @@ function feel() {
 const STILL = 30, CALM = 60, QUICK = 120, SLOW = 15, BRISK = 150, HOLDS = 0.3; // SLOW, BRISK: points of the screen a second; HOLDS: seconds
 const places = new WeakMap(), spot = new THREE.Vector3(), seenBy = new THREE.Matrix4();
 let quickUntil = 0, calmUntil = 0;
-const rate = (now) => (quality.rate > 0 ? quality.rate : now < quickUntil ? QUICK : now < calmUntil ? CALM : STILL);
+const rate = (now) => (frames > 0 ? frames : now < quickUntil ? QUICK : now < calmUntil ? CALM : STILL);
 
 // Speed of `spot` on the screen. What flickers to and fro does not count.
 function pace(thing, n, dt, now) {
@@ -434,7 +436,7 @@ function pump(force) {
   for (let n = steps - 1; n >= 0; n--) update(dt / steps, now - (n * dt) / steps);
   draw(now);
   feel();
-  if (quality.rate < 0 && quickUntil - now < HOLDS / 2) watchSpeed(dt, now);
+  if (frames < 0 && quickUntil - now < HOLDS / 2) watchSpeed(dt, now);
 }
 
 let torn = false;
@@ -460,6 +462,17 @@ function talkTo(name, seconds) {
   const { after } = asides; if (wanted === "speaking" && !asides.until) return;
   asides.until = 0; if (name) { show(name); Object.assign(asides, { until: clock() + seconds, lips: name === "speaking" }); } else show(...after);
   asides.after = after;
+}
+
+// The sign over her says what she plays: she thinks on for seconds after the session has begun to work, and thinks while it only writes.
+let signed = null, signedAs = null;
+function sign() {
+  if (!signed) return;
+  let [text, talk, name, now, colour, icons, other] = signed;
+  const plays = state === "thinking" ? "working" : state === "coding" ? "coding" : "";
+  if (other?.length && plays && plays !== now && ["working", "coding"].includes(now)) { now = plays; [text, colour] = other; }
+  if (now === signedAs) return;
+  signedAs = now; caption.voicing(text, name, now, colour, icons, talk); buttons.talks(talk || !["waiting", "working", "coding"].includes(now) ? text : "", colour, talk); // waiting, working and coding are of the session, not of her voice
 }
 
 // out: subagents of her session are at work, and her copies with them
@@ -559,8 +572,11 @@ const known = {}; let spent = -99; // known: touches each part has in mind; spen
 function remark(name) {
   const at = { standby: "", thinking: "thinking", coding: "working" }[wanted]; if (at === undefined || show_ || Math.random() >= SAYS) return;
   const list = (character.says?.[at && Math.random() < DISTURBED ? at : name] || []).filter(([english]) => !said.includes(english)); if (!list.length) return;
-  const [english, korean, japanese] = list[Math.floor(Math.random() * list.length)]; said.push(english); if (said.length > 4) said.shift(); post({ type: "remark", english, korean, japanese });
+  const [english, korean, japanese] = list[Math.floor(Math.random() * list.length)]; said.push(english); if (said.length > 4) said.shift(); post({ type: "remark", english, korean, japanese }); return english;
 }
+
+// For the private chat: what was touched, what she did and what she said to it, if anything.
+const tell = (part, reaction) => { const line = remark(reaction); if (!show_) post({ type: "touched", part, reaction, said: line || "" }); };
 
 function click(x, y) {
   if (caption.over(x * window.innerWidth, y * window.innerHeight)) { caption.say("", clock()); return post({ type: "voice_stop" }); }
@@ -579,8 +595,8 @@ function click(x, y) {
   const next = list.find((a) => (dice -= weigh(a)) < 0) || list[list.length - 1], out = many || next.last; past.push(next.name); if (past.length > 3) past.shift();
   body.shove(part, side, behind, next.still ? 0.12 : start);
   lastBored = Math.max(lastBored, now - REST_TIME + 20);
-  if (out) { const before = spent; spent = now; clicks = []; if (now - before < 30) { remark("sulk"); return react("sulk", 1); } }
-  remark(next.name);
+  if (out) { const before = spent; spent = now; clicks = []; if (now - before < 30) { tell(part, "sulk"); return react("sulk", 1); } }
+  tell(part, next.name);
   const eased = next.keys.map((k, i) => (i || !k.blush ? k : { ...k, blush: k.blush * start, face: { surprised: start, oh: 0.5 * start }, shrug: k.shrug.map((v) => v * start), speed: 1 + ((k.speed || 1) - 1) * (0.4 + 0.6 * start) }));
   play(out ? "enough" : part, side < 0 && !next.one ? eased.map(flip) : eased);
 }
@@ -609,9 +625,9 @@ window.avatar = {
   carry: (x, y) => body.carried(+x || 0, +y || 0),
   shown: (yes) => { away = !yes; },
   edge: (soft) => paint.edge(soft),
-  quality: (name) => { if (typeof name === "object" && name.rate) frames = name.rate; quality = { ...(typeof name === "object" ? { ...quality, ...name } : QUALITY[name] || quality), ...(frames && { rate: frames }) }; resize(); paint?.detail(quality.shadows); },
+  quality: (name) => { if (typeof name === "object") { const { rate = frames, ...more } = name; frames = rate; quality = { ...quality, ...more }; } else quality = QUALITY[name] || quality; resize(); paint?.detail(quality.shadows); }, // a name of QUALITY, or { rate }: pictures a second
   hears: (text) => caption.hears(text),
-  voicing: (text, talk, name, state, colour, icons) => { caption.voicing(text, name, state, colour, icons); buttons.talks(text, colour, talk); }, // talk: whether Talk is on
+  voicing: (text, talk, name, now, colour, icons, alarm, other) => { signed = [text, talk, name, now, colour, icons, other]; signedAs = null; sign(); }, // talk: whether Talk is on
   caption: (text, silent, name, state, colour, icons, alarm) => caption.say(String(text || ""), clock(), silent, alarm), // silent: without her voice; the four between are of voicing
   rotate: (turn) => { orbitGoal -= turn * Math.PI; },
   // wide, round: how close to "ee" and "oo"

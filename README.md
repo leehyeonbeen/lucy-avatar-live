@@ -11,12 +11,13 @@ With the voice, Lucy reads the replies aloud and talks with you, in English, Jap
 <div align="center">
 
 
-|          Works with          | Local sessions | Remote sessions (SSH) |
-| :---------------------------: | :------------: | :-------------------: |
-|     **OpenCode Mac app**     |       ✓       |          ✓          |
-|       **OpenCode CLI**       |       ✓       |          –          |
-| **Claude Mac app** (Code tab) |       ✓       |          –          |
-|      **Claude Code CLI**      |       ✓       |          –          |
+|         Works with         | Local sessions | Remote sessions (SSH) |
+| :------------------------: | :------------: | :-------------------: |
+|   ***OpenCode Mac app**   |       ✓       |          ✓          |
+|        OpenCode CLI        |       ✓       |          –          |
+| Claude Mac app (Code tab) |       ✓       |                      |
+|      Claude Code CLI      |       ✓       |          –          |
+
 
 </div>
 
@@ -28,7 +29,7 @@ With the voice, Lucy reads the replies aloud and talks with you, in English, Jap
 curl -fsSL https://leehyeonbeen.github.io/lucy.sh | bash
 ```
 
-It needs `xcode-select --install` and `brew install node` once, and says so if one is missing; `brew` is [Homebrew](https://brew.sh). Then choose your apps, and whether you want the voice:
+It needs `xcode-select --install` and `brew install node` once. Choose your apps, and whether you want the voice:
 
 <p align="center"><img src="docs/install.gif" width="70%" alt="The installer asks for the apps and the voice, and builds. Then LucyAvatarLive is opened with Spotlight, Lucy appears, and /lucy-avatar-toggle in Claude attaches Lucy to it"></p>
 
@@ -59,13 +60,9 @@ Rest the mouse on Lucy for the buttons, with Talk among them:
 
 <p align="center"><img src="docs/controls.gif" width="100%" alt="Buttons appear beside the avatar: voice language, volume, Talk. Then Talk: Lucy listens, and your words appear overhead as you speak; then Lucy thinks and answers, and a sign shows which. Then private talk: the sign turns purple, and a press on Talk brings Lucy back to the session"></p>
 
-
-
 With the mouse on Lucy:
 
 <p align="center"><img src="docs/hands.gif" width="100%" alt="Rest the mouse on Lucy: buttons. Drag: move. Scroll or pinch: resize. Swipe sideways: turn. Click: a reaction. Right-click: any motion"></p>
-
-
 
 The rest is in the app **LucyAvatarLive**, which also tells you when there is an update and installs it:
 
@@ -78,14 +75,14 @@ The rest is in the app **LucyAvatarLive**, which also tells you when there is an
 <div align="center">
 
 
-|              | Motions |                                                                      |
-| :----------: | :-----: | :------------------------------------------------------------------: |
-| **Thinking** |   17   |   ![A plan, a cube, a duck that listens, a crouch](docs/think.gif)   |
-| **Working** |   17   |   ![A breach, a double, the monowire, a deep dive](docs/work.gif)   |
-| **Tools** |   2   |   ![Web search: a globe. Subagents: small copies of Lucy fly out and work](docs/tools.gif)   |
-| **Waiting** |   45   |  ![A cigarette, a braindance, the moon, a lighter](docs/breaks.gif)  |
-| **Speaking** |   24   |      ![A slide, a snap, a thumbs up, who knows](docs/talk.gif)      |
-| **Touched** |   78   | ![Clicks: the wire drawn, a kick, an elbow, a smack](docs/touch.gif) |
+|              | Motions |                                                                                          |
+| :----------: | :-----: | :--------------------------------------------------------------------------------------: |
+| **Thinking** |   17   |             ![A plan, a cube, a duck that listens, a crouch](docs/think.gif)             |
+| **Working** |   17   |             ![A breach, a copy, the monowire, a deep dive](docs/work.gif)             |
+|  **Tools**  |    2    | ![Web search: a globe. Subagents: small copies of Lucy fly out and work](docs/tools.gif) |
+| **Waiting** |   44   |            ![A cigarette, a braindance, the moon, a lighter](docs/breaks.gif)            |
+| **Speaking** |   24   |                ![A slide, a snap, a thumbs up, who knows](docs/talk.gif)                |
+| **Touched** |   78   |           ![Clicks: the wire drawn, a kick, an elbow, a smack](docs/touch.gif)           |
 
 </div>
 

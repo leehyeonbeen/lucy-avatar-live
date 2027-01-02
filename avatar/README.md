@@ -6,7 +6,7 @@
 ./install.sh --build    # builds into local/build and puts it into LucyAvatarLive.app; also after every change
 ```
 
-The drawing quality is chosen with the button **Quality** beside the avatar (`QUALITY` in `main.js`): Best is everything; Medium, the usual, has three quarters of the points; Low has half of them, no shadows of body parts on each other and no light from screens and embers. **Frames per second** is Auto unless chosen otherwise: it draws 30 when there is little movement, 60, and 120 in fast motions. A hidden avatar draws nothing.
+The drawing quality is chosen with the button **Rendering** beside the avatar (`QUALITY` in `main.js`): Best, the usual, is everything; Medium has three quarters of the points; Low has half of them, no shadows of body parts on each other and no light from screens and embers. **Frames per second** is Auto unless chosen otherwise: it draws 30 when there is little movement, 60, and 120 in fast motions. A hidden avatar draws nothing.
 
 A running avatar starts again by itself. A change in `apps/` needs `./install.sh` and **Reload** in the plugin settings.
 
@@ -47,7 +47,7 @@ To add one you need a model in the VRM format, 0.x or 1.0, for example from [VRo
 2. Create `characters/<name>/character.json` with at least `{ "name": "Rebecca" }`.
 3. Run `./install.sh --build`, then choose the character in the right-click menu.
 
-All motions work with any model: it is scaled to one height, and hands keep out of the body as measured on the model. How the character talks is in `characters/<name>/personality.md`, as plain instructions in English: manner of speaking and background. All of it goes with everything the character says, except the fixed lines for clicks. Without the file the voice and the chat are friendly and neutral. A square `face.webp` beside it is the picture in the chat window. The rest is optional:
+All motions work with any model: it is scaled to one height, and hands keep out of the body as measured on the model. How the character talks is in `characters/<name>/personality.md`, as plain instructions in English: manner of speaking and background. Its first paragraph, how the character talks, goes with everything the character says except the fixed lines for clicks; the rest only with the private chat. Without the file the voice and the chat are friendly and neutral. A square `face.webp` beside it is the picture in the chat window. The rest is optional:
 
 | Setting | Meaning |
 | --- | --- |

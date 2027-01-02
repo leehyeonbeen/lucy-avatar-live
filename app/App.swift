@@ -374,6 +374,18 @@ final class Installer: ObservableObject {
 }
 
 // The icon of an app on this Mac. In a terminal: with that of the terminal in its corner.
+// A title too long for the button is drawn 7 points further left by AppKit, which takes the room before it: here it begins where the others do.
+// Only a cell with a drawTitle of its own is asked for titleRect at all.
+final class EvenCell: NSPopUpButtonCell {
+    private func even(_ rect: NSRect) -> NSRect {
+        let short = max(0, 12 - rect.minX)
+        return NSRect(x: rect.minX + short, y: rect.minY, width: rect.width - short, height: rect.height)
+    }
+    override func titleRect(forBounds bounds: NSRect) -> NSRect { even(super.titleRect(forBounds: bounds)) }
+    override func drawTitle(_ title: NSAttributedString, withFrame frame: NSRect, in controlView: NSView) -> NSRect { super.drawTitle(title, withFrame: even(frame), in: controlView) }
+}
+final class EvenPopUp: NSPopUpButton { override class var cellClass: AnyClass? { get { EvenCell.self } set {} } }
+
 // A Picker is only as wide as what is chosen in it.
 struct PopUp: NSViewRepresentable {
     let now: String, all: [(String, String)], chosen: (String) -> Void
@@ -385,7 +397,7 @@ struct PopUp: NSViewRepresentable {
 
     func makeCoordinator() -> Taker { Taker() }
     func makeNSView(context: Context) -> NSPopUpButton {
-        let button = NSPopUpButton(frame: .zero, pullsDown: false)
+        let button = EvenPopUp(frame: .zero, pullsDown: false)
         (button.target, button.action) = (context.coordinator, #selector(Taker.take))
         button.setContentHuggingPriority(.init(1), for: .horizontal)
         button.setContentCompressionResistancePriority(.init(1), for: .horizontal)
@@ -513,15 +525,17 @@ struct SettingsView: View {
         let fell = lucy.fell(), good = fell.isEmpty ? link.good : false
         VStack(spacing: 4) {
             pick("App", ofSession ? "" : now.app, [("", now.usual)] + unique(now.models, "app", "appName")) { app in
-                lucy.choose(now.models.first { $0["app"] == app }.map(Writer.key) ?? "", "")
+                let model = app.isEmpty ? "" : now.last(app)
+                lucy.choose(model, now.effort(of: model))
             }
             pick("Provider", now.provider, ofSession ? [(now.provider, now.providerName)] : unique(its, "providerID", "provider")) { provider in
-                lucy.choose(its.first { $0["providerID"] == provider }.map(Writer.key) ?? "", "")
+                let model = now.last("\(now.app)/\(provider)")
+                lucy.choose(model, now.effort(of: model))
             }
             pick("Model", now.chosen, ofSession ? [("", now.modelName)] : ofProvider.map { one in
                 let name = one["name"] ?? "", twice = ofProvider.filter { $0["name"] == name }.count > 1
                 return (Writer.key(one), twice ? "\(name) (\(one["id"] ?? ""))" : name)
-            }) { lucy.choose($0, "") }
+            }) { lucy.choose($0, now.effort(of: $0)) }
             pick("Reasoning", now.reasoning, now.efforts.isEmpty ? [("", "None")] : now.efforts.map { ($0, $0.capitalized) }) { lucy.choose(now.chosen, $0) }
             HStack(alignment: .firstTextBaseline) {
                 Text("Connection")

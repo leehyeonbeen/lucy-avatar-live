@@ -5,7 +5,7 @@
 <style>
   :root { --text: #e9e7f2; --soft: #8d89a3; --private: #7854bf; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: transparent; color: var(--text); font: 13.5px/1.5 -apple-system, "Apple SD Gothic Neo", sans-serif; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: transparent; color: var(--text); font: 13.5px/1.5 -apple-system, "Apple SD Gothic Neo", sans-serif; -webkit-user-select: none; }
   body { display: flex; flex-direction: column; background: rgba(20, 17, 30, .88); }
   header { cursor: default; border-bottom: 1px solid rgba(255, 255, 255, .07); }
   #top { display: flex; align-items: center; justify-content: flex-end; gap: 4px; height: 38px; padding: 0 10px 0 78px; }
@@ -18,35 +18,46 @@
   #private { margin-left: 7px; padding: 1px 7px; border-radius: 8px; background: var(--private); color: #fff; font-size: 10.5px; font-weight: 600; vertical-align: 1px; }
   #sees { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #sees b { font-weight: 600; color: color-mix(in srgb, var(--private) 50%, #fff); }
-  #voice { display: flex; gap: 2px; }
-  #voice button.on { color: #fff; font-weight: 600; border-radius: 11px; padding: 4px 9px; background: var(--fill); }
-  #voice button.on::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: #fff; }
   textarea.hearing { font-style: italic; color: var(--soft); }
   header button:hover { background: rgba(255, 255, 255, .09); color: var(--text); }
-  main { flex: 1; overflow-y: auto; padding: 14px 12px 6px; display: flex; flex-direction: column; gap: 7px; }
+  #here { border: 1px solid rgba(255, 255, 255, .13); }
+  #here.on, #here.on:hover { border-color: transparent; background: var(--private); color: #fff; }
+  main { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 14px 12px 6px; display: flex; flex-direction: column; gap: 7px; }
   main > :first-child { margin-top: auto; }
   .say { max-width: 84%; padding: 7px 11px; border-radius: 13px; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; -webkit-user-select: text; }
   .her { align-self: flex-start; background: rgba(255, 255, 255, .085); border-bottom-left-radius: 4px; }
   .you { align-self: flex-end; background: var(--private); color: #fff; border-bottom-right-radius: 4px; }
-  .day { align-self: center; margin: 8px 0 2px; color: var(--soft); font-size: 11px; }
+  .day { display: flex; align-items: center; gap: 10px; margin: 22px 2px 10px; color: var(--soft); font-size: 11px; }
+  .day::before, .day::after { content: ""; flex: 1; height: 1px; background: rgba(255, 255, 255, .12); }
   .time { margin: -4px 4px 0; background: none; color: var(--soft); font-size: 10.5px; }
   .wrong { align-self: center; color: #ff8f96; font-size: 12px; text-align: center; -webkit-user-select: text; }
   .wait span { display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 3px; background: var(--soft); animation: hop 1.1s infinite; }
   .wait span:nth-child(2) { animation-delay: .15s; } .wait span:nth-child(3) { animation-delay: .3s; }
   @keyframes hop { 0%, 60%, 100% { transform: none; opacity: .5; } 30% { transform: translateY(-4px); opacity: 1; } }
-  footer { padding: 8px 10px 10px; }
-  textarea { display: block; width: 100%; max-height: 120px; resize: none; border: 1px solid rgba(255, 255, 255, .13); border-radius: 11px; background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; padding: 8px 11px; outline: none; }
+  footer { display: flex; align-items: flex-end; gap: 6px; padding: 8px 10px 10px; }
+  footer button { flex: none; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; border: 1px solid rgba(255, 255, 255, .13); border-radius: 11px; background: rgba(255, 255, 255, .06); color: var(--soft); }
+  footer button:hover { color: var(--text); }
+  footer svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #talk.on { border-color: transparent; background: var(--fill); color: #fff; }
+  #send { border-color: transparent; background: var(--private); color: #fff; }
+  #send.idle { opacity: .4; }
+  textarea { display: block; flex: 1; min-width: 0; max-height: 120px; resize: none; border: 1px solid rgba(255, 255, 255, .13); border-radius: 11px; background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; padding: 8px 11px; outline: none; }
   textarea:focus { border-color: color-mix(in srgb, var(--private) 70%, #fff); }
   textarea::placeholder { color: var(--soft); }
 </style>
 </head>
 <body>
 <header>
-  <div id="top"><span id="voice"><button data-what="talk" title="Talk: speak instead of typing">Talk</button></span><button id="new" title="Clear this chat and begin again"><svg viewBox="0 0 16 16"><path d="M2.8 4.2h10.4M6.3 4.2V2.7h3.4v1.5M4.2 4.2l.6 9.1h6.4l.6-9.1M6.7 6.6v4.4M9.3 6.6v4.4"/></svg></button></div>
+  <div id="top"><button id="here"></button><button id="new" title="Clear this chat and begin again"><svg viewBox="0 0 16 16"><path d="M2.8 4.2h10.4M6.3 4.2V2.7h3.4v1.5M4.2 4.2l.6 9.1h6.4l.6-9.1M6.7 6.6v4.4M9.3 6.6v4.4"/></svg></button></div>
   <div id="who"><img id="face"><div><span id="name"></span><span id="private">Private chat</span><div>Take a break. No tools or tasks here.</div><div id="sees"></div></div></div>
 </header>
 <main id="list"></main>
-<footer><textarea id="box" rows="1" maxlength="4000"></textarea></footer>
+<footer>
+  <textarea id="box" rows="1" maxlength="4000"></textarea>
+  <!-- the picture of "private" in buttons.js -->
+  <button id="talk"><svg viewBox="0 0 24 24"><path d="M8 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM14 9.5V11a6 6 0 0 1-12 0V9.5M8 17v4M15 17h7v5h-7zM16.5 17v-2a2 2 0 0 1 4 0v2"/></svg></button>
+  <button id="send" class="idle" title="Send"><svg viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M12 19V5"/></svg></button>
+</footer>
 <script>
   const at = (id) => document.getElementById(id), post = (m) => window.webkit.messageHandlers.chat.postMessage(m), box = at("box"), list = at("list");
   let waiting = null, typed = 0;
@@ -69,42 +80,49 @@
   }
 
   window.chat = {
-    open: (name, history, id) => { at("name").textContent = name; at("face").style.display = ""; at("face").src = `characters/${id}.webp`; document.querySelector("header").title = `${name} reads this chat and the open session. Nothing said here is sent to the session.`; box.placeholder = `Say something to ${name}`; list.textContent = ""; waiting = null; told = {}; for (const m of history) add(m.who, m.text, m.at || null); box.focus(); },
+    open: (name, history, id) => { at("name").textContent = name; at("face").style.display = ""; at("face").src = `characters/${id}.webp`; document.querySelector("header").title = `${name} reads this chat and the open session. Nothing said here is sent to the session.`; box.placeholder = `Say something to ${name}`; list.textContent = ""; waiting = null; told = {}; ready(); for (const m of history) add(m.who, m.text, m.at || null); box.focus(); },
     // title: of the session she knows about
     about: (title) => {
-      const one = document.createElement("b"); one.textContent = at("sees").title = title;
+      const one = document.createElement("b"), last = list.scrollHeight - list.scrollTop - list.clientHeight < 2; one.textContent = at("sees").title = title;
       at("sees").replaceChildren(...(title ? [`${at("name").textContent} can see: `, one] : ["No session open"]));
+      if (last) list.scrollTop = list.scrollHeight; // the line makes the top higher: the end of the talk stood 7 px under the box
     },
-    reply: (text, wrong) => { waiting?.remove(); waiting = null; add(wrong ? "wrong" : "her", text); box.focus(); },
+    reply: (text, wrong) => { waiting?.remove(); waiting = null; add(wrong ? "wrong" : "her", text); ready(); box.focus(); },
   };
 
   let draft = false; // the box shows what is being heard
-  function hear(text) { if (box.value && !draft) return; draft = !!text; box.value = text; box.classList.toggle("hearing", draft); grow(); }
+  let kept = false; // it holds what was heard, for the user to send
+  function hear(text) { if (box.value && !draft) return; draft = !!text; box.value = text; box.classList.toggle("hearing", draft); grow(); ready(); }
+  function ready() { at("send").classList.toggle("idle", !box.value.trim() || !!waiting || draft); }
   Object.assign(window.chat, {
     // there: Talk is installed
-    voice: (talk, text, colour, there) => { at("voice").style.display = there ? "" : "none"; const b = document.querySelector("#voice button"); b.className = talk ? "on" : ""; b.textContent = talk ? `Talk · ${text}` : "Talk"; b.style.setProperty("--fill", colour); if (!talk) hear(""); },
+    voice: (talk, text, colour, there) => { const b = at("talk"); b.style.display = there ? "" : "none"; b.className = talk ? "on" : ""; b.title = talk ? `Talk · ${text}` : "Talk: speak instead of typing"; b.style.setProperty("--fill", colour); if (!talk) hear(""); },
     hearing: hear,
-    // What was in the box goes along.
-    heard: (text) => { const own = draft ? "" : box.value.trim(), whole = own ? own + " " + text : text; hear(""); box.value = ""; grow(); add("you", whole); wait(); post({ type: "say", text: whole }); },
+    // on: she is with this chat and no session, by this button or by Talk
+    here: (on) => { const b = at("here"), name = at("name").textContent; b.className = on ? "on" : ""; b.textContent = `${on ? "Detach" : "Attach"} ${name}`; b.title = on ? `${name} is with this chat. Press to send ${name} back to the session.` : `Bring ${name} to this chat, away from the session. Talk comes along.`; free(); },
+    // What was in the box goes along. keep: it stays there, for the user to send
+    heard: (text, keep) => { const own = draft ? "" : box.value.trim(), whole = own ? own + " " + text : text; hear(""); if (keep) { box.value = whole; kept = true; grow(); ready(); return; } box.value = ""; grow(); add("you", whole); wait(); post({ type: "say", text: whole }); },
   });
-  for (const b of document.querySelectorAll("#voice button")) b.addEventListener("mousedown", (e) => { e.preventDefault(); post({ type: "voice", what: b.dataset.what }); });
+  // Pressed, they leave the caret in the box.
+  at("talk").addEventListener("mousedown", (e) => { e.preventDefault(); post({ type: "voice", what: "talk" }); });
+  at("send").addEventListener("mousedown", (e) => { e.preventDefault(); send(); });
 
-  function wait() { waiting?.remove(); waiting = add("her wait", ""); waiting.append(...[0, 1, 2].map(() => document.createElement("span"))); list.scrollTop = list.scrollHeight; }
+  function wait() { waiting?.remove(); waiting = add("her wait", ""); waiting.append(...[0, 1, 2].map(() => document.createElement("span"))); list.scrollTop = list.scrollHeight; ready(); }
+  function send() { const text = box.value.trim(); if (!text || waiting || draft) return; kept = false; add("you", text); wait(); box.value = ""; grow(); ready(); post({ type: "say", text }); }
   function grow() { box.style.height = "auto"; box.style.height = box.scrollHeight + 2 + "px"; }
 
   // Enter while a Korean syllable is being put together only finishes it (keyCode 229).
   box.addEventListener("keydown", (e) => {
     if (e.key === "Escape") return post({ type: "close" });
     if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229) return;
-    e.preventDefault(); const text = box.value.trim(); if (!text || waiting || draft) return;
-    add("you", text); wait();
-    box.value = ""; grow(); post({ type: "say", text });
+    e.preventDefault(); send();
   });
-  box.addEventListener("input", () => { draft = false; box.classList.remove("hearing"); grow(); if (!waiting && box.value && Date.now() - typed > 3000) { typed = Date.now(); post({ type: "typing" }); } });
+  box.addEventListener("input", () => { draft = false; box.classList.remove("hearing"); grow(); ready(); if (kept && !box.value.trim()) { kept = false; post({ type: "gone" }); } if (!waiting && box.value && Date.now() - typed > 3000) { typed = Date.now(); post({ type: "typing" }); } });
   at("new").addEventListener("click", () => { if (!waiting) post({ type: "new" }); });
+  at("here").addEventListener("mousedown", (e) => { e.preventDefault(); post({ type: "attach" }); });
   // The window is dragged by its top, up to the buttons.
-  const free = () => post({ type: "bar", left: Math.min(at("new").getBoundingClientRect().left, at("voice").getBoundingClientRect().left || 1e9) - 4, height: at("top").offsetHeight });
-  new ResizeObserver(free).observe(at("top")); new ResizeObserver(free).observe(at("voice")); addEventListener("resize", free);
+  const free = () => post({ type: "bar", left: at("here").getBoundingClientRect().left - 4, height: at("top").offsetHeight });
+  new ResizeObserver(free).observe(at("top")); addEventListener("resize", free);
   post({ type: "ready" }); free();
 </script>
 </body>

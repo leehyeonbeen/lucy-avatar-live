@@ -12,7 +12,8 @@ deaf                  Talk ends, but what she says goes on
 drop                  the sentence that is being said was sent already
 turns (on)            in Talk, whether she hears nothing from the end of a sentence to the end of the answer
 speed (value)         0.8 to 1.2
-volume (value)        0.3 to 1.7
+pause (value)         seconds of silence that end a sentence
+volume (value)        0 to 1.6
 ears (played)         whether what this Mac plays is taken out of the microphone; else it is a plain one
 models (mode)
 
@@ -46,7 +47,7 @@ RATE, FRAME = 16000, 512  # 32 ms, as Silero VAD takes
 TEN = 160  # 10 ms, as WebRTC's echo canceller takes
 VAD = "mlx-community/silero-vad"
 START_FRAMES = 3  # 0.1 s
-END_FRAMES = 94  # 3 s
+ENDS = 3.0  # seconds of silence that end a sentence, unless "pause" tells another
 KEEP_FRAMES = 16  # 0.5 s
 LIVE_FRAMES = 25  # 0.8 s
 TAIL_FRAMES = 12  # 0.4 s
@@ -250,6 +251,7 @@ class SyncedPlayer:
         self.queued = 0
         self.dry = 0.0  # seconds in which the next phrase was not there yet
         self.leaving = self.left = False
+        self.gain = 1.0  # of limited()
 
     def open(self):
         """Opened while the first words are made, they are heard at once."""
@@ -374,10 +376,22 @@ class SyncedPlayer:
             data = np.concatenate([data, gone])
         self.end = data[-1]
         self.silent = None if np.any(data) else self.silent or max(time.monotonic(), self.until)
-        outdata[:, 0] = np.clip(data * speak.VOLUME * speak.TURNED, -1, 1)
+        outdata[:, 0] = self.limited(data * speak.VOLUME * speak.TURNED)
         rms = float(np.sqrt(np.mean(data ** 2)))
         level = min(1.0, max(0.0, (rms - 0.008) / 0.085)) ** 0.6
         return words, level, vowel(data) if level > 0 else (0.0, 0.0)
+
+    def limited(self, samples):
+        """Turns a block down as far as its loudest sample asks, and slowly up again: only bent (rounded()), a loud syllable sounded torn."""
+        peak = float(np.abs(samples).max())
+        need = min(1.0, CEILING / peak) if peak else 1.0
+        if need < self.gain:
+            curve = np.full(len(samples), need, dtype=np.float32)
+            curve[:ATTACK] = np.linspace(self.gain, need, ATTACK, dtype=np.float32)[:len(curve)]
+        else:
+            curve = np.linspace(self.gain, min(need, self.gain * RELEASE), len(samples), dtype=np.float32)
+        self.gain = float(curve[-1])
+        return rounded(samples * curve)
 
     def rings(self):
         """Until when the room rings with her voice: HUSH after its last sound, though closing takes longer."""
@@ -692,8 +706,20 @@ def keep(text, caption, said):
     sf.write(name + ".wav", np.concatenate(said), speak.RATE)
     with open(name + ".txt", "w", encoding="utf8") as file:
         file.write(text + "\n" + (caption + "\n" if caption else ""))
-    for old in sorted(name for name in os.listdir(SPOKEN) if name != "player.log")[:-2 * KEEP]:
+    # By age: the names begin anew with the year, and every line of January was removed at once.
+    for old in sorted((name for name in os.listdir(SPOKEN) if name != "player.log"), key=lambda name: os.path.getmtime(os.path.join(SPOKEN, name)))[:-2 * KEEP]:
         os.remove(os.path.join(SPOKEN, old))
+
+
+CEILING = 0.9  # of full scale: what her voice is kept under
+ATTACK = 48  # samples, 2 ms: in which a block is turned down
+RELEASE = 1.12  # a block, 50 ms: 1 dB up again
+
+
+def rounded(samples, knee=CEILING):
+    """Samples that never pass full scale: above the knee they bend towards it, where cutting them off would crackle."""
+    over = np.abs(samples) - knee
+    return np.where(over > 0, np.sign(samples) * (knee + (1 - knee) * np.tanh(np.maximum(over, 0) / (1 - knee))), samples).astype(np.float32)
 
 
 def listen(frames, vad, is_open):
@@ -751,7 +777,7 @@ def listen(frames, vad, is_open):
                 turn, loud, state["turn"] = None, 0, False
                 before.clear()
                 continue
-        if quiet >= END_FRAMES or len(turn) * FRAME > 60 * RATE:
+        if quiet * FRAME >= state.get("ends", ENDS) * RATE or len(turn) * FRAME > 60 * RATE:
             if live:
                 live.join()  # a late partial text must not follow the whole one
             return np.concatenate(turn[:len(turn) - max(0, quiet - TAIL_FRAMES)])
@@ -1045,7 +1071,7 @@ def take_turns(frames, vad, is_open):
         said = heard_well or state["live"]
         if number != state["heard"]:
             continue
-        trace(f"heard {len(samples) / RATE:.1f} s, {len(said)} letters{', broke in' if state['broke'] else ''}")
+        trace(f"heard {len(samples) / RATE:.1f} s, {len(said)} letters, after {state.get('ends', ENDS):g} s of silence{', broke in' if state['broke'] else ''}")
         if state["broke"] and is_hers(said, state["broke"]):
             trace("it was her own voice: from now on she is not interrupted")
             state["ears"] = PLAIN
@@ -1147,10 +1173,12 @@ def follow(command):
         threading.Thread(target=run_talk, daemon=True).start()
     elif todo in ("quiet", "deaf"):
         talking.clear()
+    elif todo == "pause":
+        state["ends"] = min(30.0, max(1.0, float(command["value"])))
     elif todo == "speed":
         speak.SPEED = min(1.2, max(0.8, float(command["value"])))
     elif todo == "volume":
-        speak.TURNED = min(1.7, max(0.3, float(command["value"])))
+        speak.TURNED = min(1.6, max(0.0, float(command["value"])))
     elif todo == "leave":
         leave()
     elif todo == "models":

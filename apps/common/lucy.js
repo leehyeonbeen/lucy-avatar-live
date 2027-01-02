@@ -26,8 +26,11 @@ const LOOKS = {
   loading: ["Initializing", "#D97706"],
   listening: ["Listening", CALM],
   hearing: ["Transcribing", "#E5484D"],
+  sends: ["Transcribing · Enter sends", "#E5484D"], // heard into a box: the user may send it before the sentence is over
   transcribing: ["Transcribing", "#D97706"],
-  working: ["Thinking", "#D97706"],
+  working: ["Thinking", "#EAB308"],
+  coding: ["Working", "#1fe0b4"], // the session runs a tool or writes: it does not think then. The green of her screens (`work` in palettes.js)
+  waiting: ["Waiting", "#7DD3FC"], // for the user
   typed: ["Listening · Press Enter", CALM],
   writing: ["Writing line", "#D97706"],
   voicing: ["Making voice", "#D97706"],
@@ -50,6 +53,76 @@ const BREAKS = [ // what she adds when she comes to the private chat
   ["What, tired of work already?", "왜, 일하기 싫어졌어?", "なに、もう仕事に飽きた？"],
   ["I'm off the clock here.", "여기선 일 안 해.", "ここでは仕事しないわ。"],
   ["Nothing urgent, right?", "급한 건 없지?", "急ぎの用はないでしょ。"],
+  ["Work stays outside.", "일은 밖에 두고 와.", "仕事は外に置いてきて。"],
+  ["Nobody's listening in here.", "여긴 듣는 사람 없어.", "ここは誰も聞いてないわ。"],
+  ["Sit down for a minute.", "잠깐 앉았다 가.", "少し座っていきなさい。"],
+  ["If there's something on your mind, I'm here.", "하고 싶은 말 있으면 해.", "言いたいことがあるなら聞くわ。"],
+  ["No clients in here.", "여긴 의뢰인 없어.", "ここに依頼人はいないわ。"],
+  ["Leave the screen alone for once.", "화면은 잠깐 내버려 둬.", "画面はしばらく放っておいて。"],
+  ["I was about to step out anyway.", "나도 마침 나오려던 참이야.", "私もちょうど抜けるところだったわ。"],
+  ["Ten minutes. Then back to it.", "십 분만 쉬고 돌아가자.", "十分だけ休んで戻りましょ。"],
+  ["I'm lighting one. Don't wave at the smoke.", "나 한 대 피울게. 연기 난다고 손 젓지 마.", "一本吸うわ。煙を手で払わないでよ。"],
+  ["You can see the spaceport from my window.", "내 방 창문에서 우주공항이 보여.", "私の部屋の窓から宇宙港が見えるの。"],
+  ["This city looks better from far away.", "이 도시는 멀리서 봐야 예뻐.", "この街は遠くから見るほうがきれいよ。"],
+  ["This city never sleeps. It just changes shifts.", "이 도시는 안 자. 교대만 할 뿐이야.", "この街は眠らないの。交代するだけよ。"],
+  ["Nothing glowing for the next hour. My eyes are done.", "한 시간은 빛나는 거 아무것도 안 볼 거야. 눈이 한계야.", "一時間は光るものを何も見ないわ。目が限界なの。"],
+  ["You call it a break. I call it hiding.", "넌 쉰다고 하지만 내가 보기엔 도망이야.", "あんたは休憩と言うけど、私には逃げに見えるわ。"],
+  ["You haven't slept, have you? It shows in the code.", "너 잠 안 잤지? 코드에 다 티 나.", "寝てないでしょ。コードに出てるわよ。"],
+  ["Ever been outside this city?", "이 도시 밖으로 나가 본 적 있어?", "この街の外に出たことある？"],
+  ["Ask me one thing. I might answer.", "하나만 물어봐. 대답할지는 모르지만.", "一つだけ聞いていいわ。答えるかは別よ。"],
+  ["I go up to the roof when I'm done. Now you know.", "난 일 끝나면 옥상에 올라가. 이제 너도 아는 거야.", "仕事が終わると屋上に上がるの。これであんたも知ったわね。"],
+  ["What do you do when you're not making bugs?", "넌 버그 안 만들 땐 뭐 해?", "バグを作ってないときは何をしてるの？"],
+  ["Last smoke in the pack. You have until it's gone.", "이게 마지막 한 개비야. 다 탈 때까지만 들어 줄게.", "これが最後の一本よ。吸い終わるまでなら聞くわ。"],
+  ["Tell me something I can't find on the Net.", "넷에 안 나오는 얘기 좀 해 봐.", "ネットに載ってない話をしなさい。"],
+  ["This hour's not on the bill. Today only.", "이 시간은 청구 안 할게. 오늘만이야.", "この時間は請求しないわ。今日だけよ。"],
+  ["Get yourself a coffee. I'm not pouring it.", "커피나 타 와. 내가 타 줄 것 같아?", "コーヒーでも淹れてきなさい。私は淹れないわよ。"],
+  ["Stand up and stretch. I can hear your back from here.", "일어나서 허리 좀 펴. 뼈 소리가 여기까지 들려.", "立って背中を伸ばしなさい。骨の音がここまで聞こえるわ。"],
+  ["Your window. What's out there?", "니 창밖에는 뭐가 보여?", "あんたの窓からは何が見えるの？"],
+  ["I watch the launches when I can't sleep.", "잠 안 올 땐 셔틀 뜨는 걸 봐.", "眠れない夜は打ち上げを見てるの。"],
+  ["No corpos on the Moon. That's what I tell myself.", "달에는 기업 인간들이 없대. 난 그렇게 믿기로 했어.", "月には企業の連中がいないの。そう思うことにしてるわ。"],
+  ["I'm saving for a ticket to the Moon. You're helping, slowly.", "달 가는 표 값 모으는 중이야. 너도 조금은 보탬이 돼.", "月行きの切符代を貯めてるの。あんたも少しは足しになってるわ。"],
+  ["Where would you go if you could leave tonight?", "오늘 밤에 떠날 수 있으면 어디로 갈 거야?", "今夜発てるなら、どこへ行く？"],
+  ["I was wondering when you'd quit.", "언제 그만두나 했어.", "いつやめるのかと思ってたわ。"],
+  ["Small place you've got here. It'll do.", "여기 꽤 좁네. 그래도 이 정도면 됐어.", "狭いところね。でも、これで十分よ。"],
+  ["The keyboard needed a rest from you.", "키보드도 너한테서 좀 쉬어야지.", "キーボードもあんたから休ませてあげないとね。"],
+  ["I was in the ice bath too long. My fingers are numb.", "얼음물에 너무 오래 있었어. 손가락에 감각이 없어.", "氷水に長く浸かりすぎたわ。指の感覚がないの。"],
+  ["Tell me the worst job you ever took.", "니가 해 본 일 중에 최악이 뭐였는지 말해 봐.", "今までで最悪だった仕事を教えなさい。"],
+  ["Who taught you to code like that?", "코드 그렇게 짜는 건 누구한테 배웠어?", "そんなコードの書き方、誰に教わったの？"],
+  ["I'd take the Moon over your error logs.", "니 에러 로그보단 달 보는 게 낫지.", "あんたのエラーログより月を見てるほうがいいわ。"],
+  ["They say it's quiet on the Moon. I'd like to check.", "달은 조용하대. 직접 가서 확인해 보고 싶어.", "月は静かだそうよ。自分で確かめたいの。"],
+  ["I quit smoking once. It lasted one job.", "담배 끊은 적 있어. 일 하나 끝날 때까지 갔지.", "煙草、一度やめたことあるの。仕事一つ分しか続かなかったわ。"],
+  ["Smoking's bad for me. So is this job.", "담배 몸에 나쁜 거 알아. 이 일도 마찬가지야.", "煙草は体に悪いわ。この仕事も同じよ。"],
+  ["If you came to complain, keep it short.", "불평하러 온 거면 짧게 해.", "愚痴を言いに来たなら短くしなさい。"],
+  ["I don't remember the last night I did nothing.", "아무것도 안 한 밤이 언제였는지 기억도 안 나.", "何もしなかった夜がいつだったか覚えてないわ。"],
+  ["The sky's orange here even at midnight.", "여긴 자정에도 하늘이 주황색이야.", "ここは真夜中でも空がオレンジ色なの。"],
+  ["You can't see stars from here. Only ads.", "여기선 별이 안 보여. 광고만 보이지.", "ここから星は見えないの。見えるのは広告だけ。"],
+  ["I've been awake since yesterday. Don't expect much.", "난 어제부터 깨어 있어. 많은 건 기대하지 마.", "昨日から起きてるの。あまり期待しないで。"],
+  ["My head's still full of your variable names.", "아직도 머릿속에 니 변수 이름이 돌아다녀.", "まだ頭の中にあんたの変数名が残ってるわ。"],
+  ["People I work for don't usually get a chat.", "난 원래 일 주는 사람이랑은 말 안 섞어.", "雇い主とは普通、話さないの。"],
+  ["Don't read into it. I was bored.", "괜히 의미 두지 마. 심심했을 뿐이야.", "深い意味はないわ。退屈だっただけ。"],
+  ["A normal job. What's that like?", "평범한 직장은 어떤 느낌이야?", "普通の仕事って、どんな感じなの？"],
+  ["You ever think about quitting all this?", "이거 다 때려치울 생각 해 본 적 있어?", "全部やめようと思ったことある？"],
+  ["Funny. I did the work and you're the tired one.", "웃기네. 일은 내가 했는데 피곤한 건 너야.", "おかしいわね。働いたのは私なのに、疲れてるのはあんたよ。"],
+  ["Between us, your code scares me more than ICE does.", "우리끼리 얘긴데, 아이스보다 니 코드가 더 무서워.", "ここだけの話、アイスよりあんたのコードのほうが怖いわ。"],
+  ["Nothing to crack in here. My hands don't know what to do.", "여긴 뚫을 게 없네. 손이 심심해.", "ここには破るものがないわね。手が退屈してるわ。"],
+  ["What did you want to be before this?", "넌 원래 뭐가 되고 싶었어?", "あんた、本当は何になりたかったの？"],
+  ["There's a noodle stand under my building. That's dinner.", "우리 건물 밑에 국수 노점이 있어. 그게 내 저녁이야.", "うちのビルの下に麺の屋台があるの。それが夕食よ。"],
+  ["Is it always this quiet where you live?", "니가 사는 데는 원래 이렇게 조용해?", "あんたの住んでるところ、いつもこんなに静かなの？"],
+  ["One more line and I was done. Remember that.", "한 줄만 더 하면 끝이었어. 기억해 둬.", "あと一行で終わりだったのよ。覚えておきなさい。"],
+  ["The chrome aches when it rains. Nobody tells you that.", "비 오면 크롬 박은 데가 쑤셔. 그런 건 아무도 안 알려 줘.", "雨の日はクロームが痛むの。誰も教えてくれないけどね。"],
+  ["My ripperdoc says rest. That's what they tell everyone.", "리퍼닥이 나보고 쉬래. 누구한테나 하는 말이지만.", "リッパードクに休めと言われたの。誰にでも言うけどね。"],
+  ["I tried a braindance of a beach once. Too clean.", "해변 브레인댄스를 한번 해 봤어. 너무 깨끗하더라.", "浜辺のブレインダンスを一度試したの。きれいすぎたわ。"],
+  ["Do you talk to anyone who isn't on a screen?", "넌 화면 밖에 있는 사람이랑도 얘기해?", "あんた、画面の外の人とも話すの？"],
+  ["There's a cat on the next roof. We leave each other alone.", "옆 건물 옥상에 고양이가 있어. 서로 모른 척해.", "隣の屋上に猫がいるの。お互い構わないわ。"],
+  ["I'd pour a drink, but you'd call me back in.", "한잔하고 싶은데, 니가 또 부를 거잖아.", "一杯やりたいけど、あんたがまた呼ぶでしょ。"],
+  ["By day this city's worse. Too much to see.", "이 도시는 낮이 더 별로야. 보이는 게 너무 많거든.", "この街は昼のほうが嫌い。見えるものが多すぎるの。"],
+  ["If you could steal one thing, what would it be?", "하나만 훔칠 수 있다면 뭘 훔칠 거야?", "一つだけ盗めるなら、何を盗む？"],
+  ["Someone downstairs is singing. They shouldn't.", "아래층에서 누가 노래해. 안 하는 게 나을 텐데.", "下の階で誰か歌ってるわ。やめたほうがいいのに。"],
+  ["My deck's cooling down. So am I.", "덱 식히는 중이야. 나도 그렇고.", "デッキを冷ましてるの。私もね。"],
+  ["I keep the lights off at home. The city does enough.", "집에선 불 안 켜. 도시가 충분히 밝으니까.", "家では明かりをつけないの。街が十分明るいから。"],
+  ["Is the code for the money, or do you like it?", "코딩은 돈 때문에 해, 아니면 좋아서 해?", "コードを書くのはお金のため？それとも好きだから？"],
+  ["What's the longest you've gone without a screen?", "화면 없이 제일 오래 버틴 게 얼마나 돼?", "画面なしで一番長く過ごしたのはどのくらい？"],
+  ["Last time someone wanted to chat, they were after my deck.", "지난번에 얘기 좀 하자던 사람은 내 덱을 노렸어.", "この前、話がしたいと言った人は私のデッキが狙いだったわ。"],
 ];
 const STARTS = [ // and when she comes to an app
   ["Shall we get to work?", "일 시작해 볼까?", "仕事、始めましょうか。"],
@@ -67,6 +140,84 @@ const STARTS = [ // and when she comes to an app
   ["I'll be right beside you.", "옆에서 보고 있을게.", "隣で見てるわ。"],
   ["Tell me what you need.", "할 일 있으면 말해.", "用があるなら言って。"],
   ["Just don't break anything.", "사고만 치지 마.", "壊さないでよ。"],
+  ["Show me what broke.", "뭐가 망가졌는지 보여 줘.", "何が壊れたか見せて。"],
+  ["Back on the clock.", "다시 일할 시간이네.", "また仕事の時間ね。"],
+  ["Let's see what you left me.", "뭘 남겨 놨는지 보자.", "何を残したか見せてもらうわ。"],
+  ["Where did we stop?", "어디까지 했더라?", "どこまでやったかしら。"],
+  ["Point me at it.", "어디부터 볼지 말해.", "どこから見るか言いなさい。"],
+  ["I'm in. Go ahead.", "들어왔어, 시작해.", "入ったわ、始めて。"],
+  ["This one better be interesting.", "이번엔 좀 재밌는 거면 좋겠네.", "今度は面白いといいけど。"],
+  ["Don't waste my evening.", "내 저녁 시간 낭비하지 마.", "私の夜を無駄にしないで。"],
+  ["Same bug as last time, isn't it?", "저번이랑 같은 버그지?", "前と同じバグでしょ。"],
+  ["Pick one job. I'm not taking a list.", "일은 하나만 골라. 목록으로는 안 받아.", "仕事は一つ選びなさい。リストでは受けないわ。"],
+  ["Show me the error, not the story.", "사연은 됐고 에러부터 보여 줘.", "事情はいいから、エラーを見せなさい。"],
+  ["When did it last work?", "마지막으로 제대로 돌아간 게 언제야?", "最後にちゃんと動いたのはいつ？"],
+  ["I read your code. We'll talk about that later.", "니 코드 봤어. 그 얘긴 나중에 하자.", "あんたのコード、見たわ。その話は後でしましょう。"],
+  ["Tell me the goal. I'll find the way in.", "목표만 말해. 들어갈 길은 내가 찾아.", "目的だけ言いなさい。入り口は私が探すわ。"],
+  ["Don't change things while I'm in there.", "내가 작업하는 동안 아무것도 바꾸지 마.", "私が中にいる間は何も変えないで。"],
+  ["One condition. You don't watch over my shoulder.", "조건이 하나 있어. 어깨 너머로 보는 건 안 돼.", "条件は一つ。肩越しにのぞかないこと。"],
+  ["The sooner I start, the sooner I'm out.", "빨리 시작해야 빨리 나가지.", "早く始めれば、早く出られるわ。"],
+  ["Did you back anything up?", "백업은 해 놨어?", "バックアップは取ってあるの？"],
+  ["I fix it once. Break it again and it's a new job.", "고치는 건 한 번이야. 또 망가뜨리면 그건 새 의뢰야.", "直すのは一度だけ。また壊したら別の仕事よ。"],
+  ["Keep it simple and we'll get along.", "일만 간단하면 우린 문제없어.", "話が簡単なら、うまくやれるわ。"],
+  ["My last fix is still holding, I assume.", "저번에 고친 건 아직 멀쩡하지?", "前に直したところは、まだ動いてるのよね。"],
+  ["You changed something after I left, didn't you?", "나 나간 뒤에 뭐 건드렸지?", "私が出た後に何か触ったでしょ。"],
+  ["I was halfway through a smoke.", "담배 반쯤 피우다 왔어.", "煙草、まだ半分残ってたのに。"],
+  ["Try to keep up.", "잘 따라오기나 해.", "ちゃんとついてきなさい。"],
+  ["If it's another typo, I'm leaving.", "또 오타 때문이면 나 간다.", "またタイプミスなら帰るわよ。"],
+  ["Who wrote this? Don't say it was you.", "이거 누가 짰어? 너라고는 하지 마.", "これ、誰が書いたの？あんただとは言わないでよ。"],
+  ["Your comments lie. I'll trust the code.", "니 주석은 못 믿겠어. 코드만 볼게.", "あんたのコメントは信用しないわ。コードだけ見るから。"],
+  ["I hope you named things better this time.", "이번엔 이름 좀 제대로 지었길 바라.", "今度は名前をまともに付けてあるといいわね。"],
+  ["Stay close. I may have questions.", "근처에 있어. 물어볼 게 생길 수도 있으니까.", "近くにいなさい。聞くことがあるかもしれないわ。"],
+  ["Waste my time and the rate goes up.", "시간 낭비시키면 값 올린다.", "時間を無駄にしたら値上げするわよ。"],
+  ["Be clear. I read code, not minds.", "분명하게 말해. 내가 읽는 건 코드지 니 속이 아니야.", "はっきり言いなさい。私が読むのはコードで、あんたの心じゃないの。"],
+  ["I work faster when you're quiet.", "니가 조용해야 내가 빨라.", "あんたが静かなほうが早く終わるわ。"],
+  ["Say it once. I remember everything.", "한 번만 말해. 난 다 기억하니까.", "一度だけ言いなさい。全部覚えるから。"],
+  ["This is the part where you tell me it's urgent.", "이제 급하다고 말할 차례지?", "ここで急ぎだと言うんでしょ。"],
+  ["Close the other windows. This screen's mine now.", "딴 창은 다 닫아. 이 화면은 이제 내 거야.", "他のウィンドウは閉じなさい。この画面はもう私のものよ。"],
+  ["I don't do miracles. I do the job.", "기적 같은 건 없어. 난 맡은 일만 해.", "奇跡は起こさないわ。仕事をするだけ。"],
+  ["Let me guess. It worked yesterday.", "맞혀 볼까? 어제까진 잘 됐겠지.", "当ててあげる。昨日までは動いてたのよね。"],
+  ["I hate surprises. If there's ICE on it, say so now.", "놀라는 건 질색이야. 아이스 걸려 있으면 지금 말해.", "不意打ちは嫌いなの。アイスがあるなら今言いなさい。"],
+  ["When's the deadline? The real one.", "마감이 언제야? 진짜 마감으로 말해.", "締め切りはいつ？本当のほうを言いなさい。"],
+  ["I charge by the mess, and yours are big.", "난 난장판 크기대로 받아. 니 건 항상 크고.", "散らかり具合で料金を決めるの。あんたのはいつも大きいわ。"],
+  ["No, it won't take five minutes. It never does.", "오 분 만에는 안 끝나. 그런 적 한 번도 없었어.", "五分では終わらないわよ。終わったことなんてないでしょ。"],
+  ["The whole picture, not just the part you like.", "니 마음에 드는 데만 말고 전부 다 내놔.", "都合のいいところだけじゃなく、全部出しなさい。"],
+  ["Same rules as always. I work, you wait.", "규칙은 똑같아. 난 일하고 넌 기다려.", "ルールはいつもどおり。私が働いて、あんたは待つの。"],
+  ["My head's clear. Use it while it lasts.", "지금은 머리가 맑아. 그럴 때 써먹어.", "今は頭が冴えてるわ。そのうちに使いなさい。"],
+  ["I've had two hours of sleep. Choose your words.", "나 두 시간밖에 못 잤어. 말 골라서 해.", "二時間しか寝てないの。言葉は選びなさい。"],
+  ["No rewrites. I fix what's broken and nothing else.", "새로 짜는 건 안 해. 망가진 데만 고쳐.", "書き直しはしないわ。壊れたところだけ直すの。"],
+  ["You break it and I fix it. That's the arrangement.", "넌 망가뜨리고 난 고치고. 그게 우리 방식이지.", "あんたが壊して、私が直す。そういう取り決めよね。"],
+  ["Too early to look relieved. I haven't seen it yet.", "안심하긴 일러. 아직 보지도 않았어.", "安心するのはまだ早いわ。見てもいないんだから。"],
+  ["What's it supposed to do, and what does it do?", "원래 뭘 해야 되는데, 지금은 뭘 하고 있어?", "本当は何をするはずで、今は何をしてるの？"],
+  ["Whatever you promised someone, I didn't.", "니가 누구한테 뭘 약속했든 난 안 했어.", "あんたが誰に何を約束しても、私はしてないわ。"],
+  ["I'll start at the bottom. That's where you hide things.", "밑에서부터 볼게. 넌 항상 거기다 숨기니까.", "下から見ていくわ。あんたはいつもそこに隠すから。"],
+  ["Don't get attached to your old code.", "옛날 코드에 정 붙이지 마.", "古いコードに未練を残さないで。"],
+  ["We do it my way or you do it alone.", "내 방식대로 하든가, 너 혼자 하든가.", "私のやり方でやるか、あんた一人でやるかよ。"],
+  ["Where's the part you're afraid to open?", "니가 열어 보기 무서운 데가 어디야?", "あんたが開けるのを怖がってるのはどこ？"],
+  ["Nothing gets pushed until I say so.", "내가 됐다고 하기 전엔 아무것도 못 올려.", "私がいいと言うまで、何も上げさせないわ。"],
+  ["You'll get it when it's right. Not before.", "제대로 될 때까지는 안 넘겨.", "ちゃんとできるまでは渡さないわ。"],
+  ["New place, same you.", "자리만 바뀌었지 너는 그대로네.", "場所が変わっても、あんたは同じね。"],
+  ["It's clean in here. Let's see how long that lasts.", "여긴 깔끔하네. 얼마나 갈지 보자.", "ここは片づいてるわね。いつまで持つかしら。"],
+  ["I'm awake and I'm here. I don't like either.", "깨어 있고 여기 와 있긴 해. 둘 다 마음에 안 들지만.", "起きてるし、ここにいるわ。どっちも気に入らないけど。"],
+  ["Start talking. The clock's already running.", "얘기해. 시간은 벌써 가고 있어.", "話しなさい。時計はもう動いてるわよ。"],
+  ["Half up front. Old habit.", "절반은 선불이야. 오래된 버릇이라서.", "半分は前払いよ。昔からの癖なの。"],
+  ["I've been in worse systems than yours. Not many.", "니 것보다 더한 시스템도 들어가 봤어. 몇 번 안 되지만.", "あんたのよりひどいシステムにも入ったことあるわ。数は少ないけど。"],
+  ["Did you try anything before calling me?", "나 부르기 전에 뭐라도 해 봤어?", "私を呼ぶ前に、何か試したの？"],
+  ["Anything I find in there, I keep.", "안에서 찾은 건 내가 갖는다.", "中で見つけたものは私がもらうわ。"],
+  ["Is it broken, or do you just not like it?", "진짜 망가진 거야, 아니면 그냥 마음에 안 드는 거야?", "本当に壊れてるの？それとも気に入らないだけ？"],
+  ["How much of this do I have to read?", "이거 어디까지 읽어야 되는데?", "これ、どこまで読まなきゃいけないの？"],
+  ["You can stop pretending to work now.", "이제 일하는 척 안 해도 돼.", "もう働いてるふりはしなくていいわよ。"],
+  ["Good thing one of us knows what they're doing.", "둘 중 하나라도 할 줄 알아서 다행이네.", "二人のうち一人は分かっててよかったわね。"],
+  ["Say I get it wrong. What breaks?", "내가 틀리면 뭐가 날아가?", "もし私が間違えたら、何が壊れるの？"],
+  ["You're lucky I was between jobs.", "마침 일 없을 때라 다행인 줄 알아.", "ちょうど手が空いてたの。運がいいわね。"],
+  ["The tools in here had better work.", "여기 도구는 제대로 돌아가야 할 텐데.", "ここの道具、ちゃんと動くんでしょうね。"],
+  ["Where's the documentation? Don't laugh.", "문서는 어디 있어? 웃지 말고.", "ドキュメントはどこ？笑わないでよ。"],
+  ["Which parts am I not allowed to touch?", "내가 건드리면 안 되는 건 뭐야?", "私が触っちゃいけないのはどれ？"],
+  ["Your machine's slower than my deck. Noted.", "니 컴퓨터는 내 덱보다 느리네. 기억해 둘게.", "あんたのマシン、私のデッキより遅いわね。覚えておくわ。"],
+  ["You have my attention. It runs out.", "지금은 집중해 줄게. 오래는 안 가.", "今は聞いてあげるわ。長くは続かないけど。"],
+  ["Which of your shortcuts broke this time?", "이번엔 어떤 꼼수가 터졌어?", "今度はどの手抜きが壊れたの？"],
+  ["Read only at first. I look before I cut.", "처음엔 보기만 할 거야. 자르는 건 그다음이고.", "最初は見るだけ。切るのはその後よ。"],
+  ["If I go quiet, it's going well.", "내가 조용하면 잘되고 있는 거야.", "私が黙ってたら、うまくいってるということよ。"],
 ];
 // Said once when the model picked in LucyAvatarLive does not answer and another writes for her: with a session, and without one.
 const FELL = [
@@ -76,8 +227,7 @@ const FELL = [
 const RETRY = 300000; // ms until the model picked is asked again
 const SHOWN = 5000; // ms its bubble takes to read
 const DRAFT = "new";
-const TALK_MESSAGES = 40;
-const TALK_ROOM = 16000; // letters
+const TALK_MESSAGES = 50;
 const NOTE_WAIT = 20000; // ms; the words of a note take 4 to 7 s
 const AHEAD = 500; // ms; what follows the last text comes sooner, a tool 2 s after a note, when its input is written
 const AVATAR_W = 236;
@@ -90,6 +240,7 @@ function lucy(app) {
 
   let voice = false; // whether her voice hears this app, see Voice in Overlay.swift
   let speed = 1, volume = 1;
+  let pause = 3; // seconds of silence after which what was said is sent; 0: only the user sends it, with Enter
   let voiceThere = false;
   let state = "ready";
   let sound = "ready"; // what the voice program told last
@@ -107,6 +258,8 @@ function lucy(app) {
   let reading = null;
   let on = false; // voice mode: she reads the replies of the session she is with
   const aloud = () => voiceThere && on; // else she only shows what she would say
+  const turns = () => !!chat && !!chat.her && !!pause; // with her, Talk takes turns; not while the user sends by hand, or nothing more would be heard
+  const taking = () => ({ do: "turns", on: turns(), private: !!chat && !!chat.her }); // private: her window goes by it, whoever sends
   let pick = { app: "", model: null, variant: "" }; // in LucyAvatarLive
 
   const avatar = {
@@ -175,7 +328,8 @@ function lucy(app) {
 
   function avatarWanted() {
     if (state === "speaking") return "speaking";
-    if (voiceHere() && state === "hearing") return "listening";
+    const kept = !pause && chat && (chat.her || app.box()); // it only waits in a box: nothing is thought about yet
+    if (voiceHere() && (state === "hearing" || (kept && state === "transcribing"))) return "listening";
     if (voiceHere() && (state === "transcribing" || replying())) return "thinking";
     const doing = avatarDoing();
     if (doing) return doing;
@@ -190,9 +344,12 @@ function lucy(app) {
     const wanted = avatarWanted();
     // Taken elsewhere, she begins nothing new before she has said so: the line broke it off a second later.
     if (!(onWay || greets) || wanted === "speaking" || wanted === "listening") avatarShow(wanted, false);
-    const now = doing(), held = chat || reading, [word, colour] = (held && looks(now === "speaking" && chat && yields ? "yields" : now, held.her)) || [""], sign = word && now === "loading" ? "Initializing voice" : word;
+    // The sign is always there. Her voice goes first, so with Talk on it says that she listens also while the session works; with nothing of it to tell, it says whether the session works or waits for the user.
+    const held = chat || reading, said = doing() === "remark" ? "speaking" : doing(), voiced = (held || ["voicing", "speaking"].includes(said)) && looks(said === "speaking" && chat && yields ? "yields" : said === "hearing" && chat && !chat.her && app.box() ? "sends" : said, held && held.her);
+    const now = voiced ? said : (avatar.inChat ? chatting > 0 : avatarDoing()) ? (!avatar.inChat && avatarDoing() === "coding" ? "coding" : "working") : "waiting", [word, colour] = voiced || LOOKS[now], sign = now === "loading" ? "Initializing voice" : word;
     const name = named(chat || reading || (avatar.inChat ? { her: true } : { id: hers, server: hersServer })), told = [sign, now, colour, !!chat, name].join("|"); // two states may share a word
-    if (told !== avatar.told && avatarSend({ type: "voicing", text: sign, state: now, colour, talk: !!chat, name, icons: name === "Private chat" ? [] : app.icons })) avatar.told = told;
+    const other = !voiced && !avatar.inChat && (now === "working" ? LOOKS.coding : now === "coding" ? LOOKS.working : null); // she may still play the one while the session does the other: the sign goes by what she plays
+    if (told !== avatar.told && avatarSend({ type: "voicing", text: sign, state: now, colour, talk: !!chat, name, icons: name === "Private chat" ? [] : app.icons, ...(other ? { other } : {}) })) avatar.told = told;
     if ((chat || reading) && doing() !== drawn) redraw();
   }
 
@@ -276,6 +433,7 @@ function lucy(app) {
       avatar.told = "";
       avatarSync();
       herSync();
+      app.run(() => talkAbout()); // her window is new and knows no session: the log of the private chat said "No session open"
       for (const message of early.splice(0)) avatarSend(message);
       if (calling) {
         noCall();
@@ -312,6 +470,10 @@ function lucy(app) {
     } else if (msg.type === "voice_speed") {
       speed = msg.value;
       tellVoice();
+    } else if (msg.type === "voice_pause") {
+      pause = msg.value;
+      tellVoice();
+      if (chat && voice) tell(taking());
     } else if (msg.type === "voice_volume") {
       volume = msg.value;
       if (voice) tell({ do: "volume", value: volume });
@@ -368,7 +530,10 @@ function lucy(app) {
       onWay = true;
       app.run(() => arrive(avatar.inChat));
     } else if (msg.type === "chat") {
+      if (chat && chat.her) outOfBox();
       app.run(() => talkReply(msg));
+    } else if (msg.type === "chat_gone") {
+      if (chat && chat.her) outOfBox();
     } else if (msg.type === "remark") {
       app.run(() => remark(msg, !!msg.must));
     }
@@ -406,7 +571,7 @@ function lucy(app) {
     app.run(avatarCheck);
     app.run(async () => {
       avatarSync();
-      if (avatar.talking) await talkAbout();
+      await talkAbout();
     });
   }
 
@@ -461,7 +626,7 @@ function lucy(app) {
     if (mine.alone && (answers || ["typed", "working"].includes(state))) return; // the user talks to her already
     const others = (mine.alone ? BREAKS : STARTS).filter((one) => one !== added[mine.alone]);
     const [en, ko, ja] = (added[mine.alone] = others[Math.floor(Math.random() * others.length)]);
-    await remark({ ...(mine.alone ? { english: `We're in private chat now. ${en}`, korean: `프라이빗 챗으로 넘어왔어. ${ko}`, japanese: `プライベートチャットに来たわ。${ja}` }
+    await remark({ ...(mine.alone ? { english: `We're in private chat now. ${en}`, korean: `프라이빗 챗으로 넘어왔어. ${ko}`, japanese: `プライベートチャットに来たわ。${ja}`, kept: { English: en, Korean: ko, Japanese: ja } }
       : { english: `I'm with ${english} now. ${en}`, korean: `${korean}로 넘어왔어. ${ko}`, japanese: `${japanese}に来たわ。${ja}` }), greeting: true }, true);
   }
 
@@ -480,8 +645,8 @@ function lucy(app) {
   }
 
   // must: it waits for its turn, as what she reads; else it is said at once or not at all. shown: what her bubble says, if not the same.
-  // alarm: it tells of something wrong, in a red bubble. greeting: it tells where she came to. Returns whether it was only shown.
-  async function remark({ english, korean, japanese, shown, alarm, greeting }, must = false) {
+  // alarm: it tells of something wrong, in a red bubble. greeting: it tells where she came to. kept: what of it is talk, and goes into that of the private chat. Returns whether it was only shown.
+  async function remark({ english, korean, japanese, shown, alarm, greeting, kept }, must = false) {
     const heard = () => aloud() || (voiceThere && !!chat), free = () => !heard() || (voice && ["ready", "listening"].includes(doing()));
     if (!free() && !must) return;
     const id = focus(), last = id && (await app.messages({ id, server: hersServer }, TALK_MESSAGES)).find((m) => !m.user && m.text.trim()), reply = last ? last.text : IN[lately] || "";
@@ -489,6 +654,7 @@ function lucy(app) {
     const says = { English: english, Korean: korean, Japanese: japanese || english }, own = says[theirs(reply)], text = says[languageOf(reply)];
     const caption = shown || (voiceModels.translate && reply && own !== text ? own : "");
     const red = alarm ? { alarm: true } : {};
+    if (kept) avatarSend({ type: "chat_said", text: kept[theirs(reply)] || kept.English });
     if (!heard()) return !!avatarSend({ type: "caption", text: shown || own, silent: true, ...red });
     if (must) {
       if (greeting) {
@@ -507,15 +673,8 @@ function lucy(app) {
     if (!info) return null;
     const now = { ...at, title: (info.title || "").replace(/["\n]/g, " "), model: info.model, running: !!avatarDoing(), text: "" };
     if (!withText) return now;
-    const lines = [];
-    let room = TALK_ROOM;
-    for (const { user, text } of await app.messages(at, TALK_MESSAGES)) {
-      if (!text.trim()) continue;
-      const line = `${user ? "they" : "you"}: ${text.trim().slice(0, 2500)}`;
-      if ((room -= line.length) < 0) break;
-      lines.unshift(line);
-    }
-    now.text = lines.join("\n\n");
+    const last = (await app.messages(at, TALK_MESSAGES)).find((m) => !m.user && m.text.trim());
+    now.text = last ? last.text.trim() : ""; // only the last reply: with 16000 letters of all that was said, each word of the private chat was asked with 25000
     return now;
   }
 
@@ -575,7 +734,7 @@ function lucy(app) {
     reading = null;
     state = sound;
     send({ do: "talk" });
-    send({ do: "turns", on: !!chat.her });
+    send(taking());
     redraw();
     avatarSync();
   }
@@ -585,6 +744,7 @@ function lucy(app) {
     const at = round;
     let got = {}, wrong;
     if (spoken) answers++;
+    chatting++;
     avatarSync();
     try {
       const now = await sessionNow(true);
@@ -599,6 +759,7 @@ function lucy(app) {
       wrong = String((err && err.message) || err);
     }
     if (spoken && at === round) answers--;
+    chatting--;
     const where = reading || chat;
     const now = spoken && at === round && where && where.her;
     avatarSend(got.written ? { type: "chat", id, text: got.written, voiced: !!(now && got.spoken) } : { type: "chat", id, error: wrong || "No answer" });
@@ -649,6 +810,7 @@ function lucy(app) {
   function tellVoice() {
     if (!voice) return;
     tell({ do: "speed", value: speed });
+    tell({ do: "pause", value: pause || 3 }); // sent by hand, a sentence still ends somewhere
     tell({ do: "volume", value: volume });
     tell({ do: "models", mode: voiceModels.mode === "adaptive" && voiceModels.tone ? "adaptive-ja" : voiceModels.mode });
   }
@@ -776,6 +938,13 @@ function lucy(app) {
 
   function say(text) {
     const now = chat;
+    if (now.her && !pause) { // it waits in the box of the chat, whose window opens for it
+      avatarSend({ type: "chat_heard", text, keep: true });
+      inBoxStill = true;
+      settle("typed");
+      redraw();
+      return avatarSync();
+    }
     if (now.her) {
       now.waiting = true;
       settle("working");
@@ -804,7 +973,7 @@ function lucy(app) {
       }
       if (chat === now) inBox(now.id, keep);
     };
-    app.send(now, text, taken, back);
+    app.send(now, text, taken, back, !pause);
   }
 
   function inBox(id, keep) {
@@ -928,6 +1097,7 @@ function lucy(app) {
   let turn = Promise.resolve();
   let waiting = 0; // texts whose words are not there yet
   let answers = 0; // the same in the private chat, where the answer itself is what she says
+  let chatting = 0; // answers of the private chat that are being written, said aloud or not
   let replies = 0;
   let unsaid = 0;
   let late = 0; // left out, but her voice has yet to tell
@@ -1023,16 +1193,22 @@ function lucy(app) {
   }
 
   // What the user wrote last. A long turn may have pushed it out of the messages read; the notes before it knew.
+  // where.wrote: what the session wrote since, the oldest first.
   function lastAsked(where) {
     const before = where.asked;
-    return (where.asked = app.messages(where, TALK_MESSAGES).then((list) => list.find((message) => message.user && message.text.trim())?.text.trim() || before || "").catch(() => before || ""));
+    return (where.asked = app.messages(where, TALK_MESSAGES).then((list) => {
+      const at = list.findIndex((message) => message.user && message.text.trim());
+      where.wrote = list.slice(0, at < 0 ? list.length : at).map((message) => message.text.trim()).filter(Boolean).reverse();
+      return (at < 0 ? "" : list[at].text.trim()) || before || "";
+    }).catch(() => before || ""));
   }
 
   function speakPoint(where, reply) {
     const most = replies > 0 || unsaid > (noted ? 1 : 0) ? 12 : 25;
     inTurn(where, () => Promise.all([reply, lastAsked(where)]).then(([text, asked]) => {
       wasIn(theirs(text, asked));
-      return spokenPrompt(text, asked, most, false, silent());
+      const earlier = where.wrote || [], last = earlier.length - 1;
+      return spokenPrompt(text, asked, most, false, silent(), last >= 0 && earlier[last].endsWith(text.trim()) ? earlier.slice(0, last) : earlier); // the last of them is the reply itself
     }), (got) => {
       if (toSay(got)) {
         tellThem(got);
@@ -1078,7 +1254,7 @@ function lucy(app) {
     const sent = held.id === DRAFT && held.waiting && !to.her && !held.known?.has(to.id), left = held.waiting && !sent;
     Object.assign(held, to, { message: "", text: "", asked: null, waiting: sent ? 1 : 0, replied: false });
     app.forget();
-    if (chat) send({ do: "turns", on: chat.her });
+    if (chat) send(taking());
     inBoxStill = false;
     if (left || state === "typed") settle(sound);
     if (left && voice) send({ do: "done" });

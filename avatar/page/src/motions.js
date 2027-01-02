@@ -118,9 +118,9 @@ const TAP = { from: "chest", taps: 1, at: [-0.004, 0.044, 0.036], elbow: [0.55, 
 const WIPE = { from: "head", at: [0.02, 0.055, 0.16], elbow: [0.75, -0.8, 0.45], fingers: [-0.9, 0.42, 0], palm: [0.05, 0.1, 1], curl: 0.35, thumb: 0.3 };
 const STANDBY = [
   // Quiet: one comes between any two others.
-  { name: "stand", quiet: 1, keys: [{ hold: [2.5, 3.5] }] },
-  { name: "rest on one leg", quiet: 1, keys: [{ ...LEFT_LEG, hold: [2.5, 3.5], left: HAND.hangLoose, right: HAND.hangLoose, head: [0.01, 0, 0.05] }] },
-  { name: "rest with a hand on her hip", quiet: 1, keys: [{ ...RIGHT_LEG, hold: [2.5, 3.5], left: HAND.hangLoose, right: HAND.hip, head: [0, 0, -0.05] }] },
+  { name: "stand", quiet: 1, keys: [{ hold: [1.5, 2.2] }] },
+  { name: "rest on one leg", quiet: 1, keys: [{ ...LEFT_LEG, hold: [1.5, 2.2], left: HAND.hangLoose, right: HAND.hangLoose, head: [0.01, 0, 0.05] }] },
+  { name: "rest with a hand on her hip", quiet: 1, keys: [{ ...RIGHT_LEG, hold: [1.5, 2.2], left: HAND.hangLoose, right: HAND.hip, head: [0, 0, -0.05] }] },
   { name: "switch legs", keys: [
     { ...LEFT_LEG, hold: [2.2, 3.6], head: [0, 0, 0.05], right: HAND.hangLoose },
     { hold: 0.35, hips: [0, -0.012, 0], left: HAND.hangLoose },
@@ -397,7 +397,8 @@ const STANDBY = [
   { name: "smoke", keys: [
     { ...LEFT_LEG, hold: 0.9, right: HAND.smokeRest, left: HAND.foldUnder, cigarette: 1 },
     ...[0, 1].flatMap(() => [
-      { ...LEFT_LEG, hold: 2, right: HAND.smokeMouth, left: HAND.foldUnder, cigarette: 1, head: [0.03, 0, 0.05], face: { blink: 0.45, ou: 0.12 }, follow: 0.3 },
+      { ...LEFT_LEG, hold: 0.35, right: move(HAND.smokeRest, [0.02, 0.18, 0.06]), left: HAND.foldUnder, cigarette: 1 }, // straight to her mouth the hand crosses her chest, which pushes the arm out and lets it back in
+      { ...LEFT_LEG, hold: 1.65, right: HAND.smokeMouth, left: HAND.foldUnder, cigarette: 1, head: [0.03, 0, 0.05], face: { blink: 0.45, ou: 0.12 }, follow: 0.3 },
       { ...LEFT_LEG, hold: 0.55, right: HAND.smokeRest, left: HAND.foldUnder, cigarette: 1, face: { blink: 0.2 }, follow: 0.4 },
       { ...LEFT_LEG, hold: 1.5, right: HAND.smokeRest, left: HAND.foldUnder, cigarette: 1, exhale: 1, head: [-0.06, -0.16, 0.05], look: [-0.25, 0.12], face: { ou: 0.55, blink: 0.35 }, follow: 0.2 },
       { ...LEFT_LEG, hold: [1.4, 2.4], right: HAND.smokeRest, left: HAND.foldUnder, cigarette: 1, look: [0.2, 0.05] },
@@ -863,15 +864,16 @@ const BORED = [
     { ...RIGHT_LEG, hold: 2, exhale: 1, left: HAND.hip, right: HAND.hangLoose, spine: [0.13, 0.05, 0.1], shrug: [-0.09, -0.09], look: [0, -0.25], head: [0.15, 0, 0.09], follow: 0, speed: 0.75, face: { blink: 0.85, ou: 0.55 } },
     { ...RIGHT_LEG, hold: [1.2, 2], left: HAND.hip, right: HAND.hangLoose, spine: [0.05, 0.06, 0.1], look: [0.35, 0.05], head: [0.05, 0, 0.1], face: { blink: 0.35 } },
   ] },
-  { name: "think of someone", keys: [
-    { ...RIGHT_LEG, hold: 1.1, left: HAND.hangLoose, right: HAND.clasp, look: [0.25, -0.15], head: [0.04, 0, -0.05], follow: 0 },
-    { ...RIGHT_LEG, dream: 1, hold: [2.6, 3.4], left: HAND.aside, right: HAND.heart, look: [0.3, 0.42], head: [-0.04, 0, -0.1], follow: 0 },
-    { ...RIGHT_LEG, dream: 1, hold: [2.2, 2.8], left: HAND.back, right: HAND.heart, spine: [-0.02, 0.1, 0.12], look: [0.22, 0.3], head: [0, 0, -0.17], follow: 0, face: { happy: 0.75, blink: 0.35 } },
-    { ...LEFT_LEG, dream: 1, hold: 0.6, left: HAND.back, right: HAND.aside, look: [0.2, 0.33], head: [-0.02, 0, 0], follow: 0, face: { happy: 0.6 } },
-    { ...LEFT_LEG, dream: 1, hold: 1.8, left: HAND.back, right: HAND.back, spine: [-0.02, -0.08, -0.12], exhale: 1, look: [0.2, 0.35], head: [-0.03, 0, 0.12], follow: 0, face: { happy: 0.5, ou: 0.3 } },
-    { ...LEFT_LEG, hold: 0.6, left: HAND.aside, right: HAND.aside, look: [0, 0], follow: 0.3 },
-    { ...LEFT_LEG, hold: 1.2, left: HAND.hangLoose, right: HAND.hair, look: [-0.1, -0.2], head: [0.06, 0, 0.05], face: { blink: 0.4 } },
-  ] },
+  // Taken out, asked for: the bubble with the picture of who she thinks of, and her hand on her heart.
+  // { name: "think of someone", keys: [
+  //   { ...RIGHT_LEG, hold: 1.1, left: HAND.hangLoose, right: HAND.clasp, look: [0.25, -0.15], head: [0.04, 0, -0.05], follow: 0 },
+  //   { ...RIGHT_LEG, dream: 1, hold: [2.6, 3.4], left: HAND.aside, right: HAND.heart, look: [0.3, 0.42], head: [-0.04, 0, -0.1], follow: 0 },
+  //   { ...RIGHT_LEG, dream: 1, hold: [2.2, 2.8], left: HAND.back, right: HAND.heart, spine: [-0.02, 0.1, 0.12], look: [0.22, 0.3], head: [0, 0, -0.17], follow: 0, face: { happy: 0.75, blink: 0.35 } },
+  //   { ...LEFT_LEG, dream: 1, hold: 0.6, left: HAND.back, right: HAND.aside, look: [0.2, 0.33], head: [-0.02, 0, 0], follow: 0, face: { happy: 0.6 } },
+  //   { ...LEFT_LEG, dream: 1, hold: 1.8, left: HAND.back, right: HAND.back, spine: [-0.02, -0.08, -0.12], exhale: 1, look: [0.2, 0.35], head: [-0.03, 0, 0.12], follow: 0, face: { happy: 0.5, ou: 0.3 } },
+  //   { ...LEFT_LEG, hold: 0.6, left: HAND.aside, right: HAND.aside, look: [0, 0], follow: 0.3 },
+  //   { ...LEFT_LEG, hold: 1.2, left: HAND.hangLoose, right: HAND.hair, look: [-0.1, -0.2], head: [0.06, 0, 0.05], face: { blink: 0.4 } },
+  // ] },
   { name: "nails", keys: [
     { ...LEFT_LEG, hold: [1.6, 2.4], right: { ...HAND.count, at: [0.05, 0.02, 0.21], palm: [0, 0, 1], curl: 0.4 }, left: HAND.foldUnder, look: [-0.12, -0.28], head: [0.07, 0, 0.1], follow: 0, face: { blink: 0.2 } },
     { ...LEFT_LEG, hold: 1.1, exhale: 1, right: { ...HAND.count, at: [0.02, 0.075, 0.23], palm: [0, 0, 1], curl: 0.4 }, left: HAND.foldUnder, look: [-0.05, -0.25], head: [0.08, 0, 0.05], follow: 0, face: { ou: 0.7, blink: 0.4 } },
@@ -1544,7 +1546,7 @@ export const ENOUGH = [
 // [title, [[label, what to ask for], ...]]
 const BREAKS = ["flick her lighter", "fidget spinner","blow a bubble", "a braindance", "worn out", "it is late", "glitch", "drink water", "smoke", "squat and smoke", "gaze at the moon", "phone call", "sneeze"];
 const LABELS = { cube: "turn the cube", chin: "chin in hand", scratch: "scratch head", scan: "read a page", assemble: "assemble the pieces", globe: "turn the globe", dispatch: "send out windows", type: "type fast", expand: "open a large screen", "jacked in": "work jacked in", neck: "rub neck", ankle: "roll an ankle", twist: "twist the waist", tilt: "tilt head", nails: "look at nails", "squat and smoke": "crouch and smoke", "legs crossed, arms folded": "legs crossed and arms folded",
-  "rest with a hand on her hip": "rest with a hand on the hip", "play with her hair": "play with hair", "flick her lighter": "flick the lighter", "go through her notes": "go through notes", "hands on her hips": "hands on hips", "rub her forehead": "rub forehead", "count on her fingers": "count on fingers", "bite her nails": "bite nails", "work with her double": "work with a double",
+  "rest with a hand on her hip": "rest with a hand on the hip", "play with her hair": "play with hair", "flick her lighter": "flick the lighter", "go through her notes": "go through notes", "hands on her hips": "hands on hips", "rub her forehead": "rub forehead", "count on her fingers": "count on fingers", "bite her nails": "bite nails", "work with her double": "work with a copy",
   "snap her fingers": "snap fingers", "a thumb over her shoulder": "point back with a thumb", "her nails meanwhile": "look at nails", "a hand to her forehead": "a hand to the forehead",
   "both on hips": "hands on hips", "hands behind": "hands behind the back", "look far": "look into the distance", "over the shoulder": "look over the shoulder", "switch legs": "shift weight", "toe taps": "tap toes",
   "a braindance": "braindance", "it is late": "check the time", "tap and wait": "tap a foot and wait", "a closer look": "look closer", "an idea": "get an idea",
