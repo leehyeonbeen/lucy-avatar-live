@@ -1204,7 +1204,7 @@ function lucy(app) {
   }
 
   function speakPoint(where, reply) {
-    const most = replies > 0 || unsaid > (noted ? 1 : 0) ? 12 : 25;
+    const most = replies > 0 || unsaid > (noted ? 1 : 0) ? 12 : 40;
     inTurn(where, () => Promise.all([reply, lastAsked(where)]).then(([text, asked]) => {
       wasIn(theirs(text, asked));
       const earlier = where.wrote || [], last = earlier.length - 1;
@@ -1220,7 +1220,7 @@ function lucy(app) {
   }
 
   function speakNote(where, text, early) {
-    const most = waiting + unsaid > 1 ? 8 : 18;
+    const most = waiting + unsaid > 1 ? 8 : 25;
     inTurn(where, () => (where.asked || lastAsked(where)).then((asked) => spokenPrompt(text, asked, most, true, silent())), (got) => {
       if (toSay(got)) tellThem(got, true);
     }, false, early);

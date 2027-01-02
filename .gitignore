@@ -2,15 +2,14 @@
 node_modules/
 __pycache__/
 # Of the videos, all but the scripts. Here and not in devtools/, so that it holds on main too.
-/devtools/videos/films/
 /devtools/videos/recorded/
-/devtools/videos/shorts/*
-!/devtools/videos/shorts/*/
-!/devtools/videos/shorts/*.sh
-!/devtools/videos/shorts/*.py
-!/devtools/videos/shorts/*.swift
-!/devtools/videos/shorts/*.json
-!/devtools/videos/shorts/folder.png
+/devtools/old/shorts/*
+!/devtools/old/shorts/*/
+!/devtools/old/shorts/*.sh
+!/devtools/old/shorts/*.py
+!/devtools/old/shorts/*.swift
+!/devtools/old/shorts/*.json
+!/devtools/old/shorts/folder.png
 .venv/
-# All that is built or downloaded here: the avatar, the voice model and its Python, the downloads her model is made of, her chat.
+# All that is built or downloaded here: the avatar, the finished films, the downloads her model is made of.
 local/

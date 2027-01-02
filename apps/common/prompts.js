@@ -61,7 +61,7 @@ ${line}
 Output only the line in ${lang}, once and finished: no notes, no second try.`;
 // Returns { prompt, shown, lang }: the languages of what is shown and of what is said aloud. asked: what the user wrote last, or ""; most: words; note: written before a tool, not the reply itself; silent: it is only shown;
 // earlier: what the session wrote in this turn before the reply, the oldest first
-const spokenPrompt = (reply, asked, most = 25, note = false, silent = false, earlier = []) => {
+const spokenPrompt = (reply, asked, most = 40, note = false, silent = false, earlier = []) => {
   const before = earlier.join("\n\n").trim(), led = before.length > EARLIER ? `[...]\n${before.slice(-EARLIER)}` : before;
   const lang = silent ? theirs(reply, asked) : languageOf(reply), own = theirs(reply, asked), korean = own === "Korean", apart = voiceModels.translate && own !== lang;
   const rule = apart
@@ -70,7 +70,7 @@ const spokenPrompt = (reply, asked, most = 25, note = false, silent = false, ear
   const prompt = `${persona(true)}
 
 Now it is about their work. Below is a written reply the user is already looking at. Tell them its point out loud, as her.
-- ${note ? `One or two short sentences, under ${most} words in total: what was just found or went wrong, then what happens next. If it only says what happens next, say just that in under 8 words. You are the one doing it, so say it as I'll or I'm, never as an order` : `${most < 25 ? "One short sentence" : "One or two short sentences, never three"}, under ${most} words in total. Lead with what matters most: the result, or what they must decide or do`}. Leave the rest out; it is on the screen.
+- ${note ? `One or two short sentences, under ${most} words in total: what was just found or went wrong, then what happens next. If it only says what happens next, say just that in under 8 words. You are the one doing it, so say it as I'll or I'm, never as an order` : `${most < 25 ? "One short sentence" : "One to three short sentences, never four"}, under ${most} words in total. Lead with what matters most: the result, or what they must decide or do`}. Leave the rest out; it is on the screen.
 - You wrote the reply: what it did, found, suggests or asks is yours, so say I, never he, she or they for its writer. A bug it tells of is the code's doing, not yours.
 - ${rule}
 - It is heard, not read: no markup, symbols, file paths or lists.
